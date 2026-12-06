@@ -30,6 +30,7 @@ POSITION_FRACTION = 0.25  # 25% of equity per entry
 STARTING_CASH = 10_000.0
 
 OKX_HISTORY = "https://www.okx.com/api/v5/market/history-candles"
+OKX_CANDLES = "https://www.okx.com/api/v5/market/candles"
 MS_PER_DAY = 86_400_000
 _BAR_MS = {"1m": 60_000, "5m": 300_000, "15m": 900_000,
            "1H": 3_600_000, "4H": 14_400_000, "1D": 86_400_000}
@@ -86,6 +87,17 @@ def fetch_candles(symbol: str, days: int) -> list[tuple[int, float]]:
     print()
     series = sorted((ts, c) for ts, c in out.items() if ts >= since)
     return series
+
+
+def fetch_recent_closes(symbol: str, bars: int = 300) -> list[float]:
+    """Return the most recent `bars` closes (ascending) in one request."""
+    inst = symbol.replace("/", "-")
+    bars = min(bars, 300)  # OKX candles endpoint caps at 300
+    url = f"{OKX_CANDLES}?instId={inst}&bar={TIMEFRAME}&limit={bars}"
+    rows = _get_json(url).get("data", [])
+    # Newest first -> reverse to ascending.
+    rows = sorted(rows, key=lambda r: int(r[0]))
+    return [float(r[4]) for r in rows]
 
 
 def _get_json(url: str) -> dict:
@@ -190,11 +202,64 @@ def sparkline(series: list[float], width: int = 36) -> str:
     return "".join(blocks[int((v - lo) / (hi - lo) * (len(blocks) - 1))] for v in pts)
 
 
-def main() -> int:
-    print("=" * 40)
-    print(" solbot — phone backtest (simulation)")
-    print("=" * 40)
-    symbol = pick_symbol()
+def signal_now(symbol: str) -> int:
+    """Read-only: current SMA regime and what the strategy would do now."""
+    print(f"\nChecking {symbol} {TIMEFRAME}...")
+    closes = fetch_recent_closes(symbol, bars=300)
+    if len(closes) < SLOW + 2:
+        print("Not enough data. Try another coin.")
+        return 1
+
+    fast = sma(closes, FAST)
+    slow = sma(closes, SLOW)
+
+    def is_long(i: int) -> int:
+        return 1 if (fast[i] is not None and slow[i] is not None and fast[i] > slow[i]) else 0
+
+    price = closes[-1]
+    f, s = fast[-1], slow[-1]
+    long_now = is_long(len(closes) - 1)
+
+    # Find the most recent crossover (change in regime) and how long ago.
+    last_cross = None
+    bars_ago = None
+    for i in range(len(closes) - 1, 0, -1):
+        if is_long(i) != is_long(i - 1):
+            last_cross = "BUY (fast crossed up)" if is_long(i) else "SELL (fast crossed down)"
+            bars_ago = (len(closes) - 1) - i
+            break
+
+    # What the strategy would do on THIS bar.
+    just_crossed = bars_ago == 0
+    if just_crossed and long_now:
+        action = ">> BUY now (fresh cross up)"
+    elif just_crossed and not long_now:
+        action = ">> SELL / go flat now (fresh cross down)"
+    elif long_now:
+        action = "HOLD — stay long (already in)"
+    else:
+        action = "WAIT — stay flat (no long signal)"
+
+    gap = (f - s) / s * 100 if (f and s) else 0.0
+    print("\n" + "-" * 40)
+    print(f" {symbol}  {TIMEFRAME}  SMA {FAST}/{SLOW}")
+    print("-" * 40)
+    print(f" price now     : {price:,.4f}")
+    print(f" fast SMA({FAST}) : {f:,.4f}")
+    print(f" slow SMA({SLOW}) : {s:,.4f}")
+    print(f" fast vs slow  : {gap:+.2f}%  ({'above' if gap>0 else 'below'})")
+    print(f" regime        : {'LONG' if long_now else 'FLAT'}")
+    if last_cross:
+        when = "this bar" if bars_ago == 0 else f"{bars_ago} bar(s) ago"
+        print(f" last signal   : {last_cross}, {when}")
+    print("-" * 40)
+    print(f" {action}")
+    print("-" * 40)
+    print(" Read-only. No orders. Not financial advice.")
+    return 0
+
+
+def run_backtest_flow(symbol: str) -> int:
     days = int(ask("How many days", str(DEFAULT_DAYS)) or DEFAULT_DAYS)
 
     print(f"\nFetching {symbol} {TIMEFRAME} for ~{days}d from OKX...")
@@ -225,6 +290,21 @@ def main() -> int:
     print("-" * 40)
     print(" Simulation only. Past != future.")
     return 0
+
+
+def main() -> int:
+    print("=" * 40)
+    print(" solbot — phone (simulation, no keys)")
+    print("=" * 40)
+    print("What do you want?")
+    print("  1. Signal now  (what would it do right now)")
+    print("  2. Backtest    (how it did over history)")
+    choice = ask("Choose", "1")
+
+    symbol = pick_symbol()
+    if choice.strip() == "2":
+        return run_backtest_flow(symbol)
+    return signal_now(symbol)
 
 
 if __name__ == "__main__":
