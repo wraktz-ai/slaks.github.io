@@ -19,9 +19,7 @@ only move to live once you trust it.
 ```powershell
 cd $HOME\Documents
 git clone https://github.com/wraktz-ai/slaks.github.io
-cd slaks.github.io
-git checkout claude/fervent-hopper-emdoyd
-cd sol-btc-bot
+cd slaks.github.io\sol-btc-bot
 pip install -r requirements.txt
 ```
 
