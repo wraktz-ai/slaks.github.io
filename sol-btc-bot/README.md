@@ -114,6 +114,49 @@ python -m sol_btc_bot live
 Refuses to start unless `live_mode` is true **and** API keys are set. Prints a
 large banner showing the active mode.
 
+## Running live 24/7 on an always-on machine
+
+A live bot must stay running to see both the entry and the exit. **Do not run it
+on a phone or laptop that sleeps** — use an always-on box (a home mini-PC, a
+Raspberry Pi, or a cheap cloud VPS). Recommended order:
+
+1. **Use a dedicated account/subaccount** holding only the quote currency (e.g.
+   USDT) you intend to trade. The bot tracks only the position *it* opens, but a
+   clean account removes all ambiguity.
+2. **Create API keys with _spot trading only_ — no withdrawal permission.**
+   IP-restrict them to the machine if your exchange supports it.
+3. **Dry-run with real data first** (no orders placed):
+   ```bash
+   python -m sol_btc_bot paper --symbol SOL/USDT
+   ```
+   Watch the decisions for a while. `paper` uses live market data but a
+   simulated broker.
+4. **Start tiny.** Lower `starting_cash` isn't used in live (real balances are),
+   so instead fund the account with a small amount and/or lower
+   `position_fraction` for the first real runs. Make sure the order clears the
+   exchange minimum (shown if it doesn't).
+5. **Go live:**
+   ```bash
+   export EXCHANGE_API_KEY="..."      # from the environment only
+   export EXCHANGE_API_SECRET="..."
+   export EXCHANGE_API_PASSWORD="..." # only if your exchange needs it
+   export LIVE_MODE=true
+   python -m sol_btc_bot live --symbol SOL/USDT
+   ```
+6. **Keep it running** with a process manager so it restarts on reboot/crash —
+   e.g. `systemd`, `tmux`/`screen`, `pm2`, or `nohup ... &`. The live broker
+   persists its open position to `logs/live_state_<symbol>.json`, so a restart
+   resumes without losing track.
+
+Live-trading safeguards built in:
+- Refuses to start unless `live_mode` **and** keys are set; prints a loud banner.
+- Tracks only the bot's own position — never sells coins it didn't buy.
+- Rounds orders to the market's precision and checks minimum amount/notional.
+- `STOP` kill switch and daily loss cap apply in live exactly as in paper.
+
+> Order mechanics (market-buy base vs. quote, fees, min sizes) vary by exchange.
+> The paper-on-live-data dry run in step 3 is your safety net — use it.
+
 ## Kill switch
 
 ```bash
