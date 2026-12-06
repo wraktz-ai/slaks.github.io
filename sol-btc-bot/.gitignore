@@ -1,0 +1,20 @@
+# Logs and generated artifacts
+logs/*.log
+logs/*.log.*
+logs/*.csv
+logs/*.png
+
+# Kill switch (operational, not source)
+STOP
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Never commit secrets
+.env
+*.key

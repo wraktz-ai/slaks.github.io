@@ -1,0 +1,40 @@
+# sol-btc-bot configuration
+#
+# Safe by default: live_mode is false, so no real orders are ever placed.
+# API keys are NEVER read from this file. They come only from environment
+# variables (EXCHANGE_API_KEY / EXCHANGE_API_SECRET) and only matter when
+# live_mode is true.
+
+# Trading pair. Default SOL/USDT. Set to BTC/USDT (or any ccxt spot pair) to switch.
+symbol: SOL/USDT
+
+# Candle timeframe used for both signals and polling (e.g. 1m, 5m, 15m, 1h, 4h, 1d).
+timeframe: 1h
+
+# Simple moving average crossover periods (fast must be < slow).
+fast_period: 20
+slow_period: 50
+
+# Trading costs applied by the paper broker and backtest.
+fees: 0.001        # 0.10% taker fee per trade (fraction, not percent)
+slippage: 0.0005   # 0.05% assumed slippage per fill
+
+# Risk controls.
+position_fraction: 0.25   # size each entry at 25% of current equity
+daily_loss_cap: 0.03      # stop trading for the day after a 3% equity loss
+
+# Main-loop polling cadence in seconds (paper/live modes).
+poll_interval_seconds: 60
+
+# Exchange id as understood by ccxt (e.g. okx, binance, coinbaseexchange, kraken).
+# Default okx: widely accessible and offers deep SOL/USDT spot history. Note that
+# binance returns HTTP 451 from some regions (incl. the US) and kraken caps OHLC
+# history to ~720 candles, so they are poor choices for long backtests.
+exchange: okx
+
+# Starting cash for paper trading / backtests, quoted in the pair's quote currency (e.g. USDT).
+starting_cash: 10000
+
+# DANGER ZONE. Leave false unless you fully understand the risk.
+# Even when true, `live` mode also requires API keys in the environment.
+live_mode: false
