@@ -46,6 +46,17 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _resolve_symbol(args: argparse.Namespace, config) -> None:
+    """If no --symbol was given, let the interactive picker choose one."""
+    if getattr(args, "symbol", None):
+        return
+    from .picker import choose_symbol
+    chosen = choose_symbol(config.watchlist, config.symbol)
+    if chosen != config.symbol:
+        config.symbol = chosen
+        config.validate()
+
+
 def _overrides(args: argparse.Namespace) -> dict:
     out: dict = {}
     if getattr(args, "symbol", None):
@@ -63,6 +74,7 @@ def cmd_backtest(args: argparse.Namespace) -> int:
     from .backtest import format_report, run_backtest
 
     config = load_config(args.config, overrides=_overrides(args))
+    _resolve_symbol(args, config)
     print(f"Fetching ~{args.days:g} days of {config.symbol} {config.timeframe} candles "
           f"from {config.exchange} ...", flush=True)
 
@@ -89,6 +101,7 @@ def cmd_paper(args: argparse.Namespace) -> int:
     from .live_broker import print_mode_banner
 
     config = load_config(args.config, overrides=_overrides(args))
+    _resolve_symbol(args, config)
     print_mode_banner(live=False)
     bot = build_paper_bot(config)
     bot.run(max_iterations=args.iterations)
@@ -100,6 +113,7 @@ def cmd_live(args: argparse.Namespace) -> int:
     from .live_broker import LiveBroker
 
     config = load_config(args.config, overrides=_overrides(args))
+    _resolve_symbol(args, config)
 
     if not config.live_mode:
         print(

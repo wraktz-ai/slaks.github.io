@@ -8,6 +8,14 @@
 # Trading pair. Default SOL/USDT. Set to BTC/USDT (or any ccxt spot pair) to switch.
 symbol: SOL/USDT
 
+# Pairs offered by the interactive picker (shown when you run without --symbol).
+watchlist:
+  - SOL/USDT
+  - BTC/USDT
+  - ETH/USDT
+  - XRP/USDT
+  - DOGE/USDT
+
 # Candle timeframe used for both signals and polling (e.g. 1m, 5m, 15m, 1h, 4h, 1d).
 timeframe: 1h
 

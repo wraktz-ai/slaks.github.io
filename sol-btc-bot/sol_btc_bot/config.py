@@ -12,7 +12,7 @@ Security rules enforced here:
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +49,10 @@ class Config:
     exchange: str = "binance"
     starting_cash: float = 10_000.0
     live_mode: bool = False
+
+    watchlist: list[str] = field(
+        default_factory=lambda: ["SOL/USDT", "BTC/USDT", "ETH/USDT", "XRP/USDT", "DOGE/USDT"]
+    )
 
     # Populated from the environment only; never serialized back to disk.
     api_key: str | None = None
