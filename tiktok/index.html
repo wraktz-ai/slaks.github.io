@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Save TikTok videos without watermark at the frame rate you choose, or grab a whole profile.">
+<title>slaks · TikTok saver</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0f1115;--card:#171a21;--line:#262b36;--fg:#e9ecf1;--muted:#8d95a5;--accent:#25f4ee;--accent2:#fe2c55}
+body{margin:0;background:radial-gradient(1200px 500px at 50% -10%,#1b2433,transparent),var(--bg);color:var(--fg);
+ font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;min-height:100vh}
+main{max-width:760px;margin:0 auto;padding:48px 16px 80px}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.1;text-align:center;margin:0 0 8px}
+h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;color:var(--muted);margin:0 0 28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.modes{display:flex;gap:6px;margin-bottom:12px}
+.modes button{flex:1;padding:10px;border:1px solid var(--line);background:none;color:var(--muted);border-radius:10px;font:inherit;cursor:pointer}
+.modes button.on{color:#000;background:var(--accent);border-color:var(--accent);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input,select{font:inherit;color:var(--fg);background:#0c0e13;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0}
+#q{flex:1 1 260px;min-width:0}
+.go{padding:12px 22px;border:0;border-radius:10px;background:linear-gradient(90deg,var(--accent),#7df9f4);color:#001;font:inherit;font-weight:700;cursor:pointer}
+.go:disabled{opacity:.5;cursor:wait}
+.opts{display:flex;gap:12px;align-items:center;margin-top:12px;color:var(--muted);font-size:14px;flex-wrap:wrap}
+.opts select,.opts input{padding:8px 10px}
+#custom{width:84px}
+.msg{margin-top:14px;padding:12px 14px;border-radius:10px;background:#2a1217;border:1px solid #5a1f2b;color:#ff9aae}
+.msg.info{background:#0f2227;border-color:#1d4a55;color:#9ee9ef}
+.res{margin-top:16px;display:flex;gap:14px;align-items:center}
+.res img{width:96px;height:128px;object-fit:cover;border-radius:10px;background:#0c0e13;flex:none}
+.res h3{margin:0 0 4px;font-size:16px;word-break:break-word}
+.res p{margin:0 0 10px;color:var(--muted);font-size:14px}
+.dl{display:inline-block;padding:10px 18px;border-radius:10px;background:var(--accent2);color:#fff;text-decoration:none;font-weight:600;border:0;font:inherit;font-weight:600;cursor:pointer}
+.bar{display:flex;gap:8px;align-items:center;margin:16px 0 10px;flex-wrap:wrap}
+.bar .sp{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.tile{position:relative;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#0c0e13;cursor:pointer;aspect-ratio:3/4}
+.tile.sel{border-color:var(--accent)}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .t{position:absolute;left:0;right:0;bottom:0;padding:18px 6px 5px;font-size:11px;background:linear-gradient(transparent,#000c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile input{position:absolute;top:6px;left:6px;width:18px;height:18px;accent-color:var(--accent)}
+.how{margin-top:36px;color:var(--muted);font-size:14px}
+.how li{margin:4px 0}
+details{margin-top:24px;color:var(--muted);font-size:14px}
+details input{width:100%;margin-top:8px}
+footer{margin-top:30px;text-align:center;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Save TikToks <span>without watermark</span></h1>
+  <p class="sub">Pick your frame rate. Grab one video or a whole profile.</p>
+
+  <div class="card">
+    <div class="modes" role="tablist">
+      <button id="m-video" class="on" role="tab">Video link</button>
+      <button id="m-profile" role="tab">Whole profile</button>
+    </div>
+    <form id="f" class="row">
+      <input id="q" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste TikTok link…" required>
+      <button class="go" id="go" type="submit">Download</button>
+    </form>
+    <div class="opts">
+      <label>FPS
+        <select id="fps">
+          <option value="">Original</option><option>24</option><option>30</option>
+          <option>48</option><option>60</option><option>90</option><option>120</option><option value="custom">Custom…</option>
+        </select>
+      </label>
+      <input id="custom" type="number" min="1" max="120" step="1" placeholder="fps" hidden>
+      <label id="limitWrap" hidden>Max videos <input id="limit" type="number" min="1" max="100" value="30" style="width:84px"></label>
+    </div>
+    <div id="out"></div>
+  </div>
+
+  <ol class="how">
+    <li>Paste a TikTok video link, or switch to <b>Whole profile</b> and enter <code>@username</code>.</li>
+    <li>Choose a frame rate (or keep the original). Raising it duplicates frames; it won't add detail.</li>
+    <li>Hit Download. The file is the clean, watermark-free stream.</li>
+  </ol>
+
+  <details>
+    <summary>Server settings</summary>
+    <p>This page needs the <code>tiktok-dl/server.py</code> API running somewhere (GitHub Pages can't download videos itself).</p>
+    <input id="api" placeholder="https://your-server.example.com or http://localhost:8787">
+  </details>
+  <footer>Only download content you own or have permission to save. Not affiliated with TikTok.</footer>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const apiInput = $('#api');
+const DEFAULT_API = location.hostname === 'localhost' ? 'http://localhost:8787' : '';
+apiInput.value = localStorage.ttApi ?? DEFAULT_API;
+apiInput.addEventListener('change', () => localStorage.ttApi = apiInput.value.trim());
+const base = () => apiInput.value.trim().replace(/\/+$/, '');
+
+let mode = 'video', vids = [], user = '';
+const out = $('#out');
+function setMode(m) {
+  mode = m;
+  $('#m-video').classList.toggle('on', m === 'video');
+  $('#m-profile').classList.toggle('on', m === 'profile');
+  $('#q').placeholder = m === 'video' ? 'Paste TikTok link…' : '@username or profile link';
+  $('#go').textContent = m === 'video' ? 'Download' : 'Find videos';
+  $('#limitWrap').hidden = m !== 'profile';
+  out.innerHTML = '';
+}
+$('#m-video').onclick = () => setMode('video');
+$('#m-profile').onclick = () => setMode('profile');
+$('#fps').onchange = () => $('#custom').hidden = $('#fps').value !== 'custom';
+
+function fpsVal() {
+  const v = $('#fps').value;
+  return v === 'custom' ? ($('#custom').value || '') : v;
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function msg(t, cls = '') { out.innerHTML = `<div class="msg ${cls}">${esc(t)}</div>`; }
+function qs(o) { return new URLSearchParams(Object.entries(o).filter(([, v]) => v !== '' && v != null)).toString(); }
+function startDownload(url) {
+  const a = document.createElement('a');
+  a.href = url; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+}
+async function api(path, params) {
+  if (!base()) throw new Error('Set your server URL under "Server settings" first.');
+  let r;
+  try { r = await fetch(`${base()}${path}?${qs(params)}`); }
+  catch { throw new Error('Cannot reach the server. Is it running, and is the URL right?'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Server error ${r.status}`);
+  return j;
+}
+const fmtDur = (s) => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '';
+
+$('#f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const q = $('#q').value.trim();
+  if (!q) return;
+  $('#go').disabled = true;
+  msg(mode === 'video' ? 'Fetching video info…' : 'Listing videos… this can take a moment.', 'info');
+  try {
+    mode === 'video' ? await doVideo(q) : await doProfile(q);
+  } catch (err) { msg(err.message); }
+  $('#go').disabled = false;
+});
+
+async function doVideo(url) {
+  const i = await api('/api/info', { url });
+  const dl = `${base()}/api/download?${qs({ url: i.url, fps: fpsVal() })}`;
+  out.innerHTML = `<div class="res">
+    <img src="${esc(i.thumbnail)}" referrerpolicy="no-referrer" alt="">
+    <div><h3>${esc(i.title || 'TikTok video')}</h3>
+    <p>@${esc(i.author)} · ${fmtDur(i.duration)}${i.height ? ` · ${i.width}×${i.height}` : ''}${i.fps ? ` · ${i.fps} fps source` : ''}</p>
+    <button class="dl" id="dlb">Download MP4${fpsVal() ? ` @ ${esc(fpsVal())} fps` : ''}</button></div></div>`;
+  $('#dlb').onclick = () => startDownload(dl);
+}
+
+async function doProfile(q) {
+  user = q.replace(/\/+$/, '').split('@').pop().split('/')[0];
+  const j = await api('/api/profile', { user, limit: $('#limit').value });
+  vids = j.videos;
+  const sel = new Set(vids.map((v) => v.id));
+  const render = () => {
+    out.innerHTML = `<div class="bar"><b>@${esc(j.user)}</b> · ${vids.length} videos
+      <span class="sp"></span>
+      <button class="dl" id="zip">Download ${sel.size === vids.length ? 'all' : sel.size} as ZIP</button></div>
+      <div class="grid">${vids.map((v) => `<label class="tile ${sel.has(v.id) ? 'sel' : ''}" data-id="${esc(v.id)}">
+        <input type="checkbox" ${sel.has(v.id) ? 'checked' : ''}>
+        ${v.thumbnail ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(v.thumbnail)}" alt="">` : ''}
+        <div class="t">${esc(v.title || v.id)}</div></label>`).join('')}</div>`;
+    out.querySelectorAll('.tile').forEach((t) => t.querySelector('input').onchange = (ev) => {
+      ev.target.checked ? sel.add(t.dataset.id) : sel.delete(t.dataset.id); render();
+    });
+    $('#zip').onclick = () => {
+      if (!sel.size) return;
+      const p = { user, fps: fpsVal(), limit: vids.length };
+      if (sel.size !== vids.length) p.ids = [...sel].join(',');
+      startDownload(`${base()}/api/profile/zip?${qs(p)}`);
+      msg(`Building ZIP of ${sel.size} video(s)… your download starts when the server finishes.`, 'info');
+      setTimeout(render, 4000);
+    };
+  };
+  render();
+}
+</script>
+</body>
+</html>

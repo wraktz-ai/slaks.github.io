@@ -14,3 +14,6 @@ A Windows Terminal look-alike that runs in Safari on iPhone (built for iPhone 14
 - `theme`, `color 0A`, `font 14`, `title`, `history`, Tab completion, ↑/↓ history, Ctrl+C
 
 It is a simulation: iOS does not allow real Windows or native shells, so everything runs in the browser sandbox.
+
+## TikTok saver (`/tiktok/`)
+A ssstik-style page at `/tiktok/` (paste a link, pick FPS, download; or load a whole `@user` profile and zip it). GitHub Pages is static, so it talks to the API in `tiktok-dl/server.py`. See `tiktok-dl/README.md` for running/deploying the API, then paste its URL into the page's "Server settings".
