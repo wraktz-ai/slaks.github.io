@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claudey says hi</title>
+<meta name="claude:search" content="A short talking cartoon animation: Claudey, a round white mascot with an orange scarf and a sparkle antenna, jumps in, waves and says &quot;Hi, my name is Claudey! I was made by Claude AI!&quot; with lip-synced voice and a speech bubble. Press play to watch and hear it. Like an animated mascot intro or a talking greeting card.">
+<style>
+/* Fredoka: Copyright 2016 The Fredoka Project Authors, SIL Open Font License 1.1 (fonts/OFL.txt) */
+@font-face{font-family:"Fredoka";src:url("fonts/fredoka-600.woff2") format("woff2");font-weight:600;font-display:block}
+:root{color-scheme:light dark;--bg:light-dark(#fbeee2,#1c1613);--ink:light-dark(#2b2522,#f6ece3);--sub:light-dark(#7d6a5f,#bba899);--acc:#d97757}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.5 "Fredoka",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;overflow-x:clip}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.05;margin:0;font-weight:600}
+p{margin:0;color:var(--sub);font-size:15px;text-align:center}
+#frame{position:relative;width:min(100%,calc(100dvh - 150px),760px);aspect-ratio:1;border-radius:28px;overflow:hidden;box-shadow:0 22px 44px -22px rgba(80,40,10,.55);background:#fbe3cc}
+#stage{position:absolute;left:0;top:0;width:1080px;height:1080px;transform-origin:0 0}
+#scene{position:absolute;inset:0;display:block}
+#bubble{position:absolute;left:606px;top:76px;width:448px;padding:26px 30px 30px;background:#fff;border:7px solid #2b2522;border-radius:48px;box-shadow:10px 12px 0 rgba(43,37,34,.13);transform-origin:40px 330px;font:600 52px/1.1 "Fredoka",ui-rounded,sans-serif;color:#2b2522;opacity:0}
+#bubble .w{display:inline-block;transform-origin:50% 80%}
+#tail{position:absolute;left:14px;top:100%;width:120px;height:120px;margin-top:-7px;overflow:visible}
+#play{position:absolute;right:4.5%;bottom:5%;display:flex;align-items:center;gap:10px;padding:12px 26px 12px 18px;min-height:52px;border:0;border-radius:999px;background:var(--acc);color:#fff;font:600 clamp(18px,1.6vw + 10px,26px)/1 "Fredoka",ui-rounded,sans-serif;cursor:pointer;box-shadow:0 10px 0 #a9512f,0 18px 30px -10px rgba(80,30,10,.6)}
+#play:hover{filter:brightness(1.05)}
+#play:active{transform:translateY(5px);box-shadow:0 5px 0 #a9512f}
+#play:focus-visible{outline:4px solid #2b2522;outline-offset:4px}
+#play svg{width:1.15em;height:1.15em}
+#play[hidden]{display:none}
+html.render body{padding:0;display:block;background:#fbe3cc}
+html.render h1,html.render p,html.render #play{display:none}
+html.render #frame{width:1080px;height:1080px;border-radius:0;box-shadow:none}
+</style>
+</head>
+<body>
+<h1>Claudey says hi</h1>
+<div id="frame">
+  <div id="stage">
+    <svg id="scene" viewBox="0 0 1080 1080" width="1080" height="1080" aria-label="Claudey, a round white cartoon character with an orange scarf, waving">
+      <defs>
+        <radialGradient id="bg" cx="38%" cy="46%" r="78%">
+          <stop offset="0" stop-color="#fff7ec"/><stop offset=".62" stop-color="#fde2c8"/><stop offset="1" stop-color="#f6c7a2"/>
+        </radialGradient>
+        <radialGradient id="glow">
+          <stop offset="0" stop-color="#ffd884" stop-opacity=".95"/><stop offset=".45" stop-color="#f7a65f" stop-opacity=".45"/><stop offset="1" stop-color="#f7a65f" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f7cfae"/><stop offset="1" stop-color="#efb48c"/>
+        </linearGradient>
+        <clipPath id="headClip"><path id="headClipPath"/></clipPath>
+        <clipPath id="bodyClip"><path id="bodyClipPath"/></clipPath>
+        <clipPath id="bandClip"><path id="bandClipPath"/></clipPath>
+        <clipPath id="mouthClip"><path id="mouthClipPath"/></clipPath>
+      </defs>
+      <rect width="1080" height="1080" fill="url(#bg)"/>
+      <path id="rays" fill="#fff" opacity=".26"/>
+      <ellipse cx="540" cy="1150" rx="820" ry="250" fill="url(#floor)"/>
+      <g id="sparkles"></g>
+      <ellipse id="shadow" cx="400" cy="1000" rx="150" ry="21" fill="#8a4a26"/>
+      <g id="char" transform="translate(400 1000) scale(.84)">
+        <g id="hop">
+          <g id="squash">
+            <path id="armLo" class="lo"/><path id="armRo" class="lo"/>
+            <path id="bodyFill" fill="#fff"/>
+            <g clip-path="url(#bodyClip)"><rect x="-220" y="-460" width="440" height="480" fill="#e3e2f4"/><path id="bodyLit" fill="#fff" transform="translate(24 -16)"/></g>
+            <path id="bodyLine" class="ol" fill="none"/>
+            <path id="armLf" class="lf"/><path id="armLs" class="ls"/>
+            <path id="armRf" class="lf"/><path id="armRs" class="ls"/>
+            <g id="handL"><path id="mitFill" fill="#fff"/><path id="mitShade" fill="#e3e2f4"/><path id="mitLine" class="ol" fill="none"/></g>
+            <g id="scarf">
+              <path id="band" fill="#d97757"/>
+              <g clip-path="url(#bandClip)"><path id="bandFold" fill="none" stroke="#b5532f" stroke-width="9"/></g>
+              <path id="bandLine" class="ol2" fill="none"/>
+              <path id="tail" fill="#d97757" class="ol2"/>
+              <path id="tailFold" fill="none" stroke="#b5532f" stroke-width="5" stroke-linecap="round"/>
+              <ellipse id="knot" cx="-46" cy="-308" rx="25" ry="21" fill="#e48a68" class="ol2"/>
+            </g>
+            <g id="head">
+              <g id="antenna">
+                <path d="M0,-728 C0,-772 16,-788 18,-818" fill="none" stroke="#2b2522" stroke-width="10" stroke-linecap="round"/>
+                <circle id="sglow" cx="18" cy="-842" r="80" fill="url(#glow)"/>
+                <g id="spark"><path id="sparkShape" fill="#d97757" stroke="#2b2522" stroke-width="6" stroke-linejoin="round"/><circle cx="-7" cy="-9" r="4.5" fill="#fff" opacity=".9"/></g>
+              </g>
+              <path id="headFill" fill="#fff"/>
+              <g clip-path="url(#headClip)"><rect x="-260" y="-800" width="520" height="460" fill="#e3e2f4"/><path id="headLit" fill="#fff" transform="translate(28 -22)"/></g>
+              <path id="headLine" class="ol" fill="none"/>
+              <ellipse cx="-122" cy="-528" rx="31" ry="17" fill="#f6a089" opacity=".6"/>
+              <ellipse cx="126" cy="-528" rx="31" ry="17" fill="#f6a089" opacity=".6"/>
+              <g id="eyes">
+                <g id="eyeL" transform="translate(-60 -598)"><g class="open"><ellipse rx="18" ry="27" fill="#2b2522"/><circle cx="6" cy="-10" r="6.5" fill="#fff"/><circle cx="-5" cy="9" r="3" fill="#fff" opacity=".85"/></g><path class="happy" d="M-22,8 Q0,-24 22,8" fill="none" stroke="#2b2522" stroke-width="9" stroke-linecap="round" opacity="0"/></g>
+                <g id="eyeR" transform="translate(64 -598)"><g class="open"><ellipse rx="18" ry="27" fill="#2b2522"/><circle cx="6" cy="-10" r="6.5" fill="#fff"/><circle cx="-5" cy="9" r="3" fill="#fff" opacity=".85"/></g><path class="happy" d="M-22,8 Q0,-24 22,8" fill="none" stroke="#2b2522" stroke-width="9" stroke-linecap="round" opacity="0"/></g>
+              </g>
+              <g id="mouth">
+                <path id="mouthFill" fill="#3b1d19"/>
+                <g clip-path="url(#mouthClip)"><ellipse id="tongue" fill="#f0735a"/><ellipse id="tongueHi" fill="#f79a84"/></g>
+                <path id="mouthLine" fill="none" stroke="#2b2522" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round"/>
+              </g>
+            </g>
+          </g>
+          <g id="burst"></g>
+        </g>
+      </g>
+    </svg>
+    <div id="bubble">
+      <span class="w">Hi,</span> <span class="w">my</span> <span class="w">name</span> <span class="w">is</span> <span class="w">Claudey!</span> <span class="w">I</span> <span class="w">was</span> <span class="w">made</span> <span class="w">by</span> <span class="w">Claude</span> <span class="w">AI!</span>
+      <svg id="tail" viewBox="0 0 120 120"><path d="M18,0 C22,34 6,62 -30,90 C14,84 50,58 70,0" fill="#fff" stroke="#2b2522" stroke-width="7" stroke-linejoin="round"/><rect x="21" y="-12" width="46" height="14" fill="#fff"/></svg>
+    </div>
+  </div>
+  <button id="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="#fff"/></svg><span>Play</span></button>
+</div>
+<p>Voice by ElevenLabs · lip-synced animation</p>
+<audio id="voice" src="claudey-voice.mp3" preload="auto"></audio>
+
+<script>window.LS = {"fps":60,"total":7.0,"offset":0.8,"open":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.055,0.173,0.323,0.454,0.536,0.768,0.929,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.922,0.83,0.782,0.767,0.763,0.736,0.672,0.509,0.41,0.405,0.49,0.518,0.483,0.434,0.317,0.215,0.407,0.48,0.416,0.319,0.308,0.476,0.755,0.954,0.976,0.906,0.825,0.781,0.766,0.767,0.755,0.737,0.703,0.696,0.685,0.633,0.496,0.313,0.16,0.083,0.079,0.143,0.269,0.447,0.583,0.637,0.594,0.513,0.459,0.443,0.415,0.317,0.216,0.147,0.198,0.322,0.369,0.393,0.386,0.467,0.499,0.498,0.5,0.511,0.51,0.535,0.599,0.723,0.878,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.968,0.831,0.687,0.594,0.579,0.611,0.636,0.633,0.615,0.589,0.549,0.445,0.302,0.206,0.14,0.095,0.065,0.044,0.098,0.232,0.287,0.256,0.178,0.128,0.097,0.073,0.0,0.549,0.739,0.772,0.763,0.748,0.752,0.735,0.695,0.666,0.694,0.809,0.946,1.0,0.911,0.704,0.534,0.445,0.408,0.4,0.386,0.374,0.311,0.236,0.224,0.327,0.496,0.643,0.708,0.703,0.659,0.593,0.528,0.479,0.424,0.342,0.223,0.308,0.487,0.707,0.861,0.876,0.829,0.771,0.709,0.634,0.487,0.331,0.225,0.361,0.482,0.507,0.463,0.417,0.388,0.387,0.567,0.802,0.958,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.878,0.724,0.6,0.532,0.482,0.464,0.451,0.421,0.342,0.29,0.277,0.388,0.502,0.588,0.668,0.727,0.757,0.766,0.766,0.756,0.732,0.701,0.666,0.629,0.619,0.629,0.7,0.743,0.759,0.764,0.782,0.83,0.925,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.918,0.767,0.628,0.541,0.484,0.443,0.401,0.328,0.223,0.152,0.103,0.07,0.048,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"wide":[0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.502,0.507,0.518,0.532,0.543,0.548,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.566,0.617,0.714,0.836,0.933,0.984,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.982,0.926,0.818,0.684,0.581,0.537,0.548,0.609,0.712,0.836,0.933,0.984,1.0,1.0,0.989,0.967,0.935,0.919,0.917,0.893,0.807,0.682,0.574,0.518,0.513,0.552,0.628,0.722,0.793,0.815,0.795,0.755,0.722,0.705,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.682,0.626,0.518,0.382,0.274,0.218,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.218,0.274,0.382,0.529,0.67,0.791,0.891,0.956,0.989,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.984,0.933,0.836,0.731,0.683,0.731,0.836,0.933,0.984,1.0,0.963,0.852,0.635,0.385,0.229,0.237,0.355,0.491,0.585,0.645,0.678,0.695,0.7,0.7,0.693,0.67,0.627,0.591,0.604,0.69,0.818,0.926,0.971,0.956,0.891,0.809,0.744,0.711,0.693,0.67,0.629,0.58,0.564,0.606,0.707,0.834,0.933,0.984,1.0,1.0,1.0,1.0,1.0,0.989,0.956,0.891,0.809,0.744,0.693,0.626,0.518,0.382,0.274,0.218,0.2,0.2,0.2,0.2,0.2,0.218,0.274,0.382,0.518,0.626,0.682,0.7,0.7,0.7,0.7,0.7,0.7,0.7,0.711,0.744,0.809,0.891,0.956,0.989,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.984,0.933,0.836,0.714,0.617,0.566,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.55,0.566,0.617,0.714,0.836,0.933,0.984,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0],"round":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.033,0.133,0.328,0.572,0.767,0.867,0.9,0.9,0.9,0.9,0.9,0.9,0.9,0.9,0.867,0.767,0.572,0.328,0.133,0.033,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.037,0.148,0.365,0.599,0.704,0.599,0.365,0.148,0.037,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.033,0.133,0.328,0.572,0.767,0.867,0.9,0.9,0.9,0.9,0.9,0.867,0.767,0.572,0.328,0.133,0.033,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"env":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.307,0.494,0.569,0.614,0.637,0.845,0.946,0.932,0.914,0.913,0.941,0.957,0.976,0.992,0.997,0.999,1.0,0.994,0.982,0.973,0.983,0.993,0.997,0.999,1.0,1.0,0.994,0.96,0.876,0.663,0.534,0.528,0.64,0.675,0.629,0.566,0.413,0.281,0.549,0.725,0.817,0.887,0.924,0.948,0.982,0.986,0.976,0.979,0.993,0.997,0.999,1.0,0.997,0.997,0.987,0.995,0.998,0.998,0.993,0.984,0.973,0.963,0.947,0.933,0.931,0.976,0.992,0.997,0.95,0.887,0.847,0.848,0.804,0.614,0.418,0.284,0.383,0.624,0.714,0.762,0.748,0.905,0.967,0.964,0.97,0.989,0.988,0.996,0.999,0.999,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.925,0.953,0.984,0.994,0.988,0.966,0.947,0.938,0.932,0.922,0.904,0.871,0.835,0.802,0.768,0.716,0.58,0.394,0.268,0.182,0.124,0.084,0.057,0.128,0.302,0.374,0.334,0.227,0.154,0.105,0.071,0.049,0.535,0.799,0.93,0.975,0.976,0.99,0.996,0.999,1.0,1.0,1.0,1.0,1.0,0.982,0.92,0.865,0.823,0.791,0.776,0.774,0.834,0.89,0.936,0.966,0.976,0.973,0.971,0.967,0.963,0.975,0.977,0.955,0.912,0.849,0.763,0.57,0.779,0.923,0.96,0.986,0.992,0.997,0.985,0.924,0.826,0.635,0.431,0.293,0.477,0.66,0.751,0.762,0.755,0.711,0.644,0.784,0.914,0.956,0.983,0.992,0.997,0.994,0.995,0.998,0.999,1.0,1.0,1.0,1.0,0.991,0.933,0.9,0.875,0.816,0.663,0.561,0.538,0.738,0.908,0.968,0.989,0.996,0.999,1.0,0.999,0.986,0.955,0.915,0.869,0.82,0.807,0.82,0.913,0.969,0.989,0.996,0.999,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.998,0.996,0.999,0.995,0.988,0.972,0.954,0.922,0.881,0.829,0.755,0.691,0.631,0.578,0.523,0.428,0.291,0.198,0.135,0.091,0.062,0.042,0.029,0.02,0.013,0.009,0.006,0.004,0.003,0.002,0.001,0.001,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"words":[{"w":"Hi,","s":0.88,"e":1.36},{"w":"my","s":1.52,"e":1.68},{"w":"name","s":1.76,"e":1.84},{"w":"is","s":1.92,"e":2.08},{"w":"Claudey!","s":2.2,"e":2.8},{"w":"I","s":2.96,"e":3.04},{"w":"was","s":3.12,"e":3.28},{"w":"made","s":3.36,"e":3.52},{"w":"by","s":3.6,"e":3.68},{"w":"Claude","s":3.84,"e":4.16},{"w":"AI!","s":4.32,"e":5.28}]};</script>
+<script>
+{
+  const LS = window.LS, FPS = LS.fps, TOTAL = LS.total;
+  const D2R = Math.PI / 180, TAU = Math.PI * 2;
+  const $ = id => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const smooth = u => { u = clamp(u); return u * u * (3 - 2 * u); };
+  const back = (u, s = 1.9) => { u = clamp(u) - 1; return 1 + u * u * ((s + 1) * u + s); };
+  const bump = (t, c, w) => { const u = (t - c) / w; return Math.abs(u) < 1 ? (1 - u * u) ** 2 : 0; };
+  const f = n => Math.round(n * 10) / 10;
+  const P = p => f(p[0]) + "," + f(p[1]);
+  const rot = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const add = (p, q) => [p[0] + q[0], p[1] + q[1]];
+  const sample = (arr, t) => { const x = clamp(t * FPS, 0, arr.length - 1), i = Math.floor(x), j = Math.min(i + 1, arr.length - 1); return lerp(arr[i], arr[j], x - i); };
+
+  /* ---------- static shapes ---------- */
+  const BODY = "M-90,-356 C-100,-300 -112,-232 -110,-176 C-109,-140 -108,-96 -106,-60 C-120,-56 -132,-42 -132,-25 C-132,-6 -116,2 -90,2 L-42,2 C-26,2 -18,-8 -18,-26 L-18,-100 C-18,-122 18,-122 18,-100 L18,-26 C18,-8 26,2 42,2 L90,2 C116,2 132,-6 132,-25 C132,-42 120,-56 106,-60 C108,-96 109,-140 110,-176 C112,-232 100,-300 90,-356 Z";
+  for (const id of ["bodyFill", "bodyLit", "bodyLine", "bodyClipPath"]) $(id).setAttribute("d", BODY);
+
+  // Mochi head: rounder on top, flatter underneath.
+  const HEAD = (() => {
+    const cx = 0, cy = -565, rx = 205, ry = 178, pts = [];
+    for (let i = 0; i < 160; i++) {
+      const a = i / 160 * TAU, c = Math.cos(a), s = Math.sin(a), n = s > 0 ? 2.75 : 2.1;
+      pts.push([cx + rx * Math.sign(c) * Math.abs(c) ** (2 / n), cy + ry * Math.sign(s) * Math.abs(s) ** (2 / n)]);
+    }
+    return "M" + pts.map(P).join("L") + "Z";
+  })();
+  for (const id of ["headFill", "headLit", "headLine", "headClipPath"]) $(id).setAttribute("d", HEAD);
+
+  const BAND = "M-112,-372 Q0,-328 112,-372 C124,-364 124,-340 115,-330 Q0,-274 -115,-330 C-124,-340 -124,-364 -112,-372 Z";
+  $("band").setAttribute("d", BAND); $("bandLine").setAttribute("d", BAND); $("bandClipPath").setAttribute("d", BAND);
+  $("bandFold").setAttribute("d", "M-120,-324 Q0,-268 120,-324");
+
+  const star = (r, k = .3) => { const b = r * k; return `M0,${-r} Q${f(b)},${f(-b)} ${r},0 Q${f(b)},${f(b)} 0,${r} Q${f(-b)},${f(b)} ${-r},0 Q${f(-b)},${f(-b)} 0,${-r}Z`; };
+  $("sparkShape").setAttribute("d", star(32));
+
+  const MIT = "M-22,6 C-34,-10 -42,-46 -34,-68 C-26,-90 -4,-98 12,-92 C28,-87 35,-72 34,-54 L33,-44 C40,-52 52,-55 60,-47 C68,-39 64,-27 54,-21 C46,-16 34,-6 22,6";
+  $("mitFill").setAttribute("d", MIT + "Z");
+  $("mitLine").setAttribute("d", MIT);
+  $("mitShade").setAttribute("d", "M-22,6 C-34,-10 -42,-46 -34,-68 C-31,-76 -27,-82 -22,-86 C-30,-62 -26,-24 -12,6 Z");
+
+  // Background rays and sparkles
+  let rays = "";
+  for (let i = 0; i < 18; i++) { const a0 = i * 20 * D2R, a1 = a0 + 9 * D2R; rays += `M0,0L${f(1500 * Math.cos(a0))},${f(1500 * Math.sin(a0))}L${f(1500 * Math.cos(a1))},${f(1500 * Math.sin(a1))}Z`; }
+  $("rays").setAttribute("d", rays);
+  const SPARK = [[118,190,17,"#f2b04a"],[246,96,11,"#fff"],[908,520,15,"#f2b04a"],[996,646,10,"#d97757"],[770,470,9,"#fff"],[76,560,13,"#d97757"],[170,836,9,"#fff"],[966,880,14,"#f2b04a"],[842,986,10,"#fff"],[628,650,8,"#d97757"],[330,252,9,"#fff"],[566,190,10,"#f2b04a"]];
+  $("sparkles").innerHTML = SPARK.map((s, i) => `<path id="sp${i}" d="${star(s[2])}" fill="${s[3]}" opacity=".85"/>`).join("");
+  const BURST = Array.from({ length: 10 }, (_, i) => ({ a: (i * 36 + 12) * D2R, c: i % 2 ? "#f2b04a" : "#d97757", r: i % 3 ? 15 : 22 }));
+  $("burst").innerHTML = BURST.map((b, i) => `<path id="bu${i}" d="${star(b.r)}" fill="${b.c}" stroke="#2b2522" stroke-width="4" opacity="0"/>`).join("");
+
+  // limb styles
+  for (const el of document.querySelectorAll(".lo")) Object.assign(el.style, { fill: "none", stroke: "#2b2522", strokeWidth: 52, strokeLinecap: "round" });
+  for (const el of document.querySelectorAll(".lf")) Object.assign(el.style, { fill: "none", stroke: "#fff", strokeWidth: 37, strokeLinecap: "round" });
+  for (const el of document.querySelectorAll(".ls")) Object.assign(el.style, { fill: "none", stroke: "#e3e2f4", strokeWidth: 11, strokeLinecap: "round" });
+  for (const el of document.querySelectorAll(".ol")) Object.assign(el.style, { stroke: "#2b2522", strokeWidth: 7.5, strokeLinejoin: "round", strokeLinecap: "round" });
+  for (const el of document.querySelectorAll(".ol2")) Object.assign(el.style, { stroke: "#2b2522", strokeWidth: 6.5, strokeLinejoin: "round", strokeLinecap: "round" });
+
+  /* ---------- timeline ---------- */
+  // Jump-in from below the frame: ballistic arc that lands at T_IN with a small overshoot.
+  const T_IN = .55, DEPTH = 1000, APEX = 60;
+  const G = (() => { // solve for gravity so the arc starts at -DEPTH, peaks at APEX, lands at T_IN
+    const a = T_IN ** 4 / 4, b = DEPTH * T_IN ** 2 - 2 * (DEPTH + APEX) * T_IN ** 2, c = DEPTH ** 2;
+    return (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+  })();
+  const V0 = (DEPTH + .5 * G * T_IN ** 2) / T_IN;
+  const HOPS = [[2.30, .30, 22], [5.46, .46, 80]]; // takeoff, airtime, height
+  const LANDINGS = [T_IN, ...HOPS.map(h => h[0] + h[1])];
+
+  function height(t) {
+    if (t < T_IN) return -DEPTH + V0 * t - .5 * G * t * t;
+    for (const [t0, d, H] of HOPS) if (t >= t0 && t <= t0 + d) { const u = (t - t0) / d; return H * 4 * u * (1 - u); }
+    return 0;
+  }
+  function squash(t) {
+    let s = .012 * Math.sin(TAU * t / 1.7);
+    if (t < T_IN) s += clamp(Math.abs(V0 - G * t) / 4200) * .11;
+    else { const u = t - T_IN; s += -.15 * clamp(u / .035) * Math.exp(-u * 8) * Math.cos(u * 21); }
+    for (const [t0, d, H] of HOPS) {
+      const k = H / 40;
+      s += -.08 * k * bump(t, t0 - .07, .08);
+      if (t >= t0 && t <= t0 + d) { const u = (t - t0) / d; s += .07 * k * (1 - 4 * u * (1 - u)); }
+      if (t > t0 + d) { const u = t - t0 - d; s += -.11 * k * clamp(u / .035) * Math.exp(-u * 9) * Math.cos(u * 23); }
+    }
+    return s;
+  }
+  const wobble = (t, amp, decay, freq) => LANDINGS.reduce((a, l) => t > l ? a + amp * Math.exp(-(t - l) * decay) * Math.sin(TAU * freq * (t - l)) : a, 0);
+  const talk = t => smooth((t - .8) / .15) * (1 - smooth((t - 5.05) / .2));
+  const happy = t => smooth((t - 5.12) / .14);
+  function headRot(t) {
+    return 1.3 * Math.sin(TAU * .45 * t) + talk(t) * (3 + 2.6 * Math.sin(TAU * 1.6 * (t - .85))) - 9 * smooth((t - 5.15) / .4) + wobble(t, 3, 7, 2.2);
+  }
+
+  function mouth(t, poster) {
+    const tl = t + .033; // mouth leads the sound by two frames, which reads as in sync
+    let o = sample(LS.open, tl), w = sample(LS.wide, tl), r = sample(LS.round, tl);
+    if (t < T_IN + .1) { o = .5 * bump(t, .36, .22); w = .3; r = .8; }           // "whee!" on the jump in
+    const h = happy(t);
+    o = lerp(o, .36 + .05 * Math.sin(t * 5) + .3 * bump(t, 5.69, .26), h); w = lerp(w, .95, h); r = lerp(r, 0, h);
+    if (poster) { o = .18; w = .9; r = 0; }
+    return { o, w, r };
+  }
+  function mouthPath(o, w, r) {
+    const mx = 2, my = -522, hw = lerp(lerp(50, 76, w), 31, r), depth = o * lerp(96, 72, r);
+    const yc = my - 12 * (1 - r), yU = yc + 16 * (1 - .6 * o) * (1 - r) - r * o * 26, yL = yU + depth * 1.33 + 2;
+    const k1 = lerp(.55, .92, r), k2 = lerp(.95, 1.12, r);
+    return { d: `M${f(mx - hw)},${f(yc)} C${f(mx - hw * k1)},${f(yU)} ${f(mx + hw * k1)},${f(yU)} ${f(mx + hw)},${f(yc)} C${f(mx + hw * k2)},${f(yL)} ${f(mx - hw * k2)},${f(yL)} ${f(mx - hw)},${f(yc)}Z`, mx, yc, yL, hw, depth };
+  }
+
+  // de Casteljau: the part of a cubic from t0 to 1
+  function tailOf(p0, p1, p2, p3, t0) {
+    const L = (a, b) => [lerp(a[0], b[0], t0), lerp(a[1], b[1], t0)];
+    const a = L(p0, p1), b = L(p1, p2), c = L(p2, p3), d = L(a, b), e = L(b, c), g = L(d, e);
+    return [g, e, c, p3];
+  }
+  const cubicD = (a, b, c, d) => `M${P(a)}C${P(b)} ${P(c)} ${P(d)}`;
+  function setArm(prefix, p) {
+    const d = cubicD(...p), s = tailOf(...p, .22);
+    $(prefix + "o").setAttribute("d", d);
+    $(prefix + "f").setAttribute("d", d);
+    $(prefix + "s").setAttribute("d", cubicD(...s.map(q => add(q, [-10, 9]))));
+  }
+
+  const SL = [-80, -320], SR = [80, -320];
+  function arms(t) {
+    // waving arm (viewer's left)
+    const raise = smooth((t - .16) / .42), ph = TAU * 2.3 * t;
+    const th = lerp(112, 218 + 7 * Math.sin(ph) - 10 * bump(t, 5.69, .3), raise) * D2R;
+    const R = lerp(165, 250, raise);
+    const H = [SL[0] + R * Math.cos(th), SL[1] + R * Math.sin(th)];
+    const ang = lerp(180, 350 + raise * 24 * Math.sin(ph - .7), raise);
+    const fore = [-Math.sin(ang * D2R) * 82, Math.cos(ang * D2R) * 82];
+    const P1 = add(SL, [lerp(-14, -72, raise), lerp(60, 16, raise)]);
+    setArm("armL", [SL, P1, add(H, fore), H]);
+    $("handL").setAttribute("transform", `translate(${P(H)}) rotate(${f(ang)})`);
+    // hanging arm (viewer's right): small sway, flings up on jumps
+    const a = (-6 + 4 * Math.sin(TAU * .8 * t + 1) - 70 * bump(t, 5.69, .32) - 28 * bump(t, 2.45, .2) - 55 * bump(t, .3, .3)) * D2R;
+    const H2 = add(SR, rot([46, 148], a));
+    setArm("armR", [SR, add(SR, rot([22, 34], a * .5)), add(H2, rot([-4, -62], a)), H2]);
+  }
+
+  function scarfTail(t) {
+    const sway = (6 * Math.sin(TAU * .7 * t + .4) + wobble(t, 16, 4.5, 2) - 22 * bump(t, 5.69, .3)) * D2R;
+    const B = [-56, -300], len = 92, dir = rot([0, 1], .32 + sway);
+    const E = add(B, [dir[0] * len, dir[1] * len]), n = [-dir[1], dir[0]];
+    const C = add(B, rot([dir[0] * len * .5, dir[1] * len * .5], -sway * .8));
+    const w0 = 19, w1 = 18;
+    const bl = add(B, [n[0] * -w0, n[1] * -w0]), br = add(B, [n[0] * w0, n[1] * w0]);
+    const el = add(E, [n[0] * -w1, n[1] * -w1]), er = add(E, [n[0] * w1, n[1] * w1]);
+    const notch = add(E, [-dir[0] * 13, -dir[1] * 13]);
+    const cl = add(C, [n[0] * -w0, n[1] * -w0]), cr = add(C, [n[0] * w0, n[1] * w0]);
+    $("tail").setAttribute("d", `M${P(bl)}Q${P(cl)} ${P(el)}L${P(notch)}L${P(er)}Q${P(cr)} ${P(br)}Z`);
+    $("tailFold").setAttribute("d", `M${P(add(B, [dir[0] * 10, dir[1] * 10]))}Q${P(C)} ${P(add(notch, [-dir[0] * 12, -dir[1] * 12]))}`);
+  }
+
+  const words = [...document.querySelectorAll("#bubble .w")];
+  const bubble = $("bubble");
+
+  /* ---------- one frame ---------- */
+  function render(t, poster = false) {
+    const h = height(t), s = squash(t);
+    $("hop").setAttribute("transform", `translate(0 ${f(-h)})`);
+    $("squash").setAttribute("transform", `scale(${(1 - s * .6).toFixed(4)} ${(1 + s).toFixed(4)})`);
+    const air = clamp(h / 300), vis = smooth((h + 260) / 200);
+    const sh = $("shadow");
+    sh.setAttribute("rx", f(150 * (1 - air * .5) * (1 - s * .5)));
+    sh.setAttribute("ry", f(21 * (1 - air * .45)));
+    sh.setAttribute("opacity", (.17 * (1 - air * .6) * vis).toFixed(3));
+
+    const env = poster ? 0 : sample(LS.env, t) * talk(t);
+    $("head").setAttribute("transform", `translate(0 ${f(48 - 6 * env)}) rotate(${f(headRot(t))} 0 -395)`);
+    $("antenna").setAttribute("transform", `rotate(${f(5 * Math.sin(TAU * .85 * t - .5) + wobble(t, 12, 5, 2.6) - 2 * headRot(t) + 2 * headRot(t - .12))} 0 -738)`);
+    const glowK = bump(t, 4.5, .62) + .8 * bump(t, 5.69, .3);
+    $("spark").setAttribute("transform", `translate(18 -842) rotate(${f(14 * Math.sin(TAU * .5 * t) + 90 * smooth((t - 4.25) / .5))}) scale(${(1 + .07 * Math.sin(TAU * 1.2 * t) + .4 * glowK + wobble(t, .12, 7, 4)).toFixed(3)})`);
+    $("sglow").setAttribute("opacity", (.32 + .6 * glowK + .08 * Math.sin(TAU * 1.2 * t)).toFixed(3));
+    $("sglow").setAttribute("r", f(70 + 60 * glowK));
+
+    // eyes: blinks, excitement, happy arcs at the end
+    const blink = Math.max(bump(t, 1.45, .085), bump(t, 3.32, .085));
+    const hp = poster ? 0 : happy(t), big = 1 + .08 * bump(t, 2.4, .25) + .07 * bump(t, 4.45, .3);
+    for (const id of ["eyeL", "eyeR"]) {
+      const g = $(id), x = id === "eyeL" ? -60 : 64;
+      g.setAttribute("transform", `translate(${x} -598)`);
+      g.querySelector(".open").setAttribute("transform", `scale(${big.toFixed(3)} ${(big * (1 - .92 * blink) * (1 - hp)).toFixed(3)})`);
+      g.querySelector(".happy").setAttribute("opacity", hp.toFixed(3));
+    }
+
+    const m = mouth(t, poster), mp = mouthPath(m.o, m.w, m.r);
+    for (const id of ["mouthFill", "mouthLine", "mouthClipPath"]) $(id).setAttribute("d", mp.d);
+    const ty = mp.yc + (mp.yL - mp.yc) * .66, tr = Math.max(3, mp.depth * .42);
+    const tg = $("tongue"), th = $("tongueHi");
+    tg.setAttribute("cx", f(mp.mx + mp.hw * .12)); tg.setAttribute("cy", f(ty)); tg.setAttribute("rx", f(mp.hw * .62)); tg.setAttribute("ry", f(tr));
+    th.setAttribute("cx", f(mp.mx + mp.hw * .22)); th.setAttribute("cy", f(ty - tr * .25)); th.setAttribute("rx", f(mp.hw * .22)); th.setAttribute("ry", f(tr * .32));
+
+    arms(t);
+    scarfTail(t);
+
+    // background
+    $("rays").setAttribute("transform", `translate(400 520) rotate(${f(t * 7)})`);
+    SPARK.forEach((sp, i) => {
+      const tw = .55 + .45 * Math.sin(TAU * (.6 + i * .07) * t + i * 1.7);
+      const y = ((sp[1] - t * (10 + i % 4 * 4)) % 1080 + 1080) % 1080;
+      $("sp" + i).setAttribute("transform", `translate(${sp[0]} ${f(y)}) rotate(${f(t * 40 + i * 30)}) scale(${tw.toFixed(3)})`);
+    });
+    // sparkle bursts around the head
+    BURST.forEach((b, i) => {
+      let k = 0, u = 0;
+      for (const c of [4.36, 5.69]) if (t >= c && t < c + .8) { u = (t - c) / .8; k = 1; }
+      const r = lerp(190, 360, 1 - (1 - u) ** 3), sc = k * (u < .15 ? u / .15 : 1 - smooth((u - .5) / .5));
+      $("bu" + i).setAttribute("transform", `translate(${f(Math.cos(b.a) * r)} ${f(-517 + Math.sin(b.a) * r * .85)}) rotate(${f(u * 120)}) scale(${sc.toFixed(3)})`);
+      $("bu" + i).setAttribute("opacity", k ? 1 : 0);
+    });
+
+    // speech bubble + words
+    const bi = poster ? 0 : back((t - .55) / .34, 1.05);
+    bubble.style.opacity = poster ? 0 : clamp((t - .55) / .1);
+    bubble.style.transform = `translateY(${f(4 * Math.sin(TAU * .5 * t))}px) scale(${(bi * (1 + .045 * bump(t, 4.42, .16))).toFixed(4)})`;
+    words.forEach((el, i) => {
+      const wd = LS.words[i], p = clamp((t - (wd.s - .03)) / .16), e = back(p, 2.4);
+      el.style.opacity = clamp(p * 1.8);
+      el.style.transform = `translateY(${f((1 - e) * 16)}px) scale(${(.55 + .45 * e).toFixed(3)})`;
+      const speaking = t >= wd.s - .03 && t <= wd.e + .12;
+      el.style.color = speaking || (wd.w === "Claudey!" && t > wd.s) ? "#d97757" : "#2b2522";
+    });
+  }
+
+  /* ---------- player ---------- */
+  const frame = $("frame"), stage = $("stage"), btn = $("play"), audio = $("voice");
+  const fit = () => { stage.style.transform = `scale(${frame.clientWidth / 1080})`; };
+  const ro = new ResizeObserver(fit); ro.observe(frame); fit();
+
+  let playing = false, t0 = 0;
+  function loop(now) {
+    if (!playing) return;
+    let t = (now - t0) / 1000;
+    if (!audio.paused && audio.currentTime > 0 && Math.abs(audio.currentTime - t) > .08) { t0 = now - audio.currentTime * 1000; t = audio.currentTime; }
+    if (t >= TOTAL) { render(TOTAL); playing = false; btn.querySelector("span").textContent = "Replay"; btn.hidden = false; btn.focus({ preventScroll: true }); return; }
+    render(t);
+    requestAnimationFrame(loop);
+  }
+  btn.addEventListener("click", async () => {
+    btn.hidden = true;
+    try { audio.currentTime = 0; await audio.play(); } catch (e) { /* sound blocked: play the animation silently */ }
+    t0 = performance.now(); playing = true; requestAnimationFrame(loop);
+  });
+
+  const setOrigin = () => { bubble.style.transformOrigin = `-9px ${bubble.offsetHeight + 76}px`; };
+  setOrigin(); document.fonts.ready.then(setOrigin);
+  window.renderAt = t => render(t);   // used to export the video frame by frame
+  window.TOTAL = TOTAL;
+  if (window.__RENDER__) document.documentElement.classList.add("render");
+  render(1.0, true);                  // poster frame: Claudey waving, ready to talk
+}
+</script>
+</body>
+</html>
