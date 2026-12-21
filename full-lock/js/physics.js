@@ -1,0 +1,281 @@
+// How a car drives. Planar rigid body on two axles with combined-slip tyres, engine, gearbox and driver aids.
+// Body frame: vx forward, vy left, r = yaw rate (left positive). Runs at a fixed 120 steps a second and needs no DOM.
+import { clamp, lerp, smooth, damp, curve, rad, wrapPi } from './util.js';
+
+export const G = 9.81, DT = 1 / 120;
+
+// red = redline, idle, cyl/bank drive the engine sound, turbo = share of torque that arrives with boost
+export const ENGINES = {
+  '4AGE': { name: '4A-GE 1.6', cyl: 4, hp: 128, nm: 149, red: 7800, turbo: 0, kg: 125 },
+  SR20: { name: 'SR20DET 2.0 Turbo', cyl: 4, hp: 247, nm: 275, red: 7300, turbo: 0.32, kg: 150 },
+  '13B': { name: '13B-REW Twin Rotor', cyl: 2, rotary: 1, hp: 276, nm: 314, red: 8200, turbo: 0.3, kg: 130 },
+  S54: { name: 'S54 3.2 Six', cyl: 6, hp: 338, nm: 365, red: 8100, turbo: 0, kg: 175 },
+  '2JZ': { name: '2JZ-GTE 3.0 Twin Turbo', cyl: 6, hp: 326, nm: 441, red: 7000, turbo: 0.35, kg: 230 },
+  RB26: { name: 'RB26DETT 2.6 Twin Turbo', cyl: 6, hp: 327, nm: 392, red: 8200, turbo: 0.33, kg: 220 },
+  COYOTE: { name: 'Coyote 5.0 V8', cyl: 8, cross: 1, hp: 460, nm: 569, red: 7500, turbo: 0, kg: 200 },
+  HEMI: { name: 'Hellcat 6.2 Supercharged V8', cyl: 8, cross: 1, blower: 1, hp: 717, nm: 881, red: 6400, turbo: 0, kg: 290 },
+  FLAT6: { name: '4.0 Flat Six', cyl: 6, hp: 502, nm: 470, red: 9000, turbo: 0, kg: 190 },
+  LT2: { name: 'LT2 6.2 V8', cyl: 8, cross: 1, hp: 495, nm: 637, red: 6700, turbo: 0, kg: 210 },
+  V10: { name: '5.2 V10', cyl: 10, hp: 631, nm: 600, red: 8600, turbo: 0, kg: 225 },
+  V12: { name: '6.5 V12', cyl: 12, hp: 759, nm: 720, red: 8800, turbo: 0, kg: 235 },
+  F120: { name: '2.9 Twin Turbo V8', cyl: 8, hp: 471, nm: 577, red: 7800, turbo: 0.42, kg: 180 },
+  M840: { name: '4.0 Twin Turbo V8', cyl: 8, hp: 710, nm: 770, red: 8300, turbo: 0.3, kg: 170 },
+  W16: { name: '8.0 Quad Turbo W16', cyl: 16, hp: 1479, nm: 1600, red: 6900, turbo: 0.3, kg: 400 },
+};
+// Engines that can be fitted to any car, with the crate price.
+export const SWAPS = { SR20: 9000, '13B': 14000, '2JZ': 24000, RB26: 26000, COYOTE: 28000, HEMI: 60000, V10: 110000, V12: 160000 };
+
+export const PARTS = {
+  engine: { name: 'Engine', jp: 'エンジン', fx: 'Power', cost: 0.05, base: 900, lv: ['Stock', 'Cams + Head', 'Forged Internals', 'Stroker', 'Full Race'] },
+  turbo: { name: 'Turbo', jp: 'ターボ', fx: 'Power, boost lag', cost: 0.06, base: 1400, lv: ['Stock', 'Bigger Turbo', 'Big Single', 'Anti-lag Monster'] },
+  ecu: { name: 'ECU + Exhaust', jp: '排気', fx: 'Power, louder', cost: 0.022, base: 450, lv: ['Stock', 'Cat-back', 'Straight Pipe', 'Race Map'] },
+  gearbox: { name: 'Gearbox', jp: '変速機', fx: 'Shift speed', cost: 0.025, base: 600, lv: ['Stock', 'Short Shift', 'Dogbox', 'Sequential'] },
+  weight: { name: 'Weight Cut', jp: '軽量化', fx: 'Lighter, faster changes', cost: 0.035, base: 700, lv: ['Stock', 'Strip Interior', 'Carbon Panels', 'Full Shell + Cage'] },
+  tyres: { name: 'Tyres', jp: 'タイヤ', fx: 'Grip', cost: 0.03, base: 500, lv: ['Street', 'Sport', 'Semi-slick', 'Slick', 'Race Slick'] },
+  susp: { name: 'Suspension', jp: '足回り', fx: 'Grip, less body roll', cost: 0.028, base: 650, lv: ['Stock', 'Springs', 'Coilovers', 'Pro Coilovers'] },
+  brakes: { name: 'Brakes', jp: 'ブレーキ', fx: 'Stopping power', cost: 0.02, base: 400, lv: ['Stock', 'Pads', 'Big Brake Kit', 'Carbon'] },
+  angle: { name: 'Steering Angle Kit', jp: '切れ角', fx: 'More drift angle', cost: 0.02, base: 800, lv: ['Stock 40°', '47°', '54°', 'Full Lock 62°'] },
+  diff: { name: 'Differential', jp: 'デフ', fx: 'Traction, easier slides', cost: 0.025, base: 600, lv: ['Stock', '1.5-way', '2-way', 'Welded'] },
+  nitro: { name: 'Nitro', jp: 'ニトロ', fx: 'Boost button', cost: 0.03, base: 900, lv: ['None', '50 Shot', '100 Shot', '200 Shot'] },
+};
+export const partPrice = (def, key, lv) => { const p = PARTS[key]; return Math.round((p.base + p.cost * Math.min(def.price, 400000)) * [0, 1, 2.1, 3.8, 6.2][lv] / 50) * 50; };
+export const defaultTune = () => ({ gear: 0, bal: 0, bias: 0, steer: 0.5, boost: 0.5 });
+
+const HP = [1, 1.12, 1.26, 1.42, 1.62], TB = [1, 1.12, 1.27, 1.46], EC = [1, 1.04, 1.085, 1.14], KG = [1, 0.95, 0.9, 0.84];
+
+// Turns a car and its setup into the numbers the simulation runs on.
+export function derive(def, setup = {}, drift = false) {
+  const p = setup.parts ?? {}, t = { ...defaultTune(), ...(setup.tune ?? {}) }, lv = (k) => p[k] ?? 0, sp = def.spec, st = setup.stance ?? {};
+  const eng = ENGINES[setup.swap ?? sp.engine], base = setup.swap ? eng : sp, stockE = ENGINES[sp.engine];
+  const mul = HP[lv('engine')] * TB[lv('turbo')] * EC[lv('ecu')] * lerp(0.96, 1.04, lv('turbo') || eng.turbo ? t.boost : 0.5);
+  const hp = base.hp * mul, nm = base.nm * mul, help = drift ? 1 + 0.35 * clamp(1 - hp / sp.kg / 0.24, 0, 1) : 1.06, kgFix = setup.swap ? eng.kg - stockE.kg : 0;
+  const kg = (sp.kg + kgFix) * KG[lv('weight')] + 75, turbo = clamp((eng.turbo ?? 0) + lv('turbo') * 0.1, 0, 0.6);
+  const bal = clamp(sp.bal + (def.spec.bal > 0.48 ? kgFix / 9000 : -kgFix / 9000), 0.38, 0.6);
+  const wing = { none: 0, duck: 0.12, street: 0.22, gt: 0.55, swan: 0.65, mega: 0.95 }[setup.kit?.wing ?? 'none'] ?? 0;
+  const frontAero = { stock: 0, lip: 0.12, split: 0.4 }[setup.kit?.front ?? 'stock'] ?? 0, wide = { stock: 0, wide: 0.02, bolt: 0.03 }[setup.kit?.wide ?? 'stock'] ?? 0;
+  const tierGrip = 0.98 + (def.tier - 1) * 0.045, mu = tierGrip + [0, 0.07, 0.14, 0.21, 0.3][lv('tyres')] + lv('susp') * 0.022 + wide - Math.abs((st.camber ?? 1.5) - 2) * 0.006;
+  // A race setup with worn stock parts still needs somewhere to go: top speed follows the cube root of power.
+  const top = sp.top / 3.6 * Math.cbrt(hp / sp.hp), red = eng.red + lv('engine') * 120, w = red * Math.PI / 30;
+  const n = sp.gears ?? (def.tier >= 4 ? 7 : def.year < 1995 ? 5 : 6), v1 = lerp(16.5, 21, clamp((top - 55) / 50, 0, 1)), vg = [];
+  for (let i = 0; i < n; i++) vg.push(v1 * Math.pow(top * 1.06 / v1, Math.pow(i / (n - 1), 0.92)) * (1 + t.gear * 0.14));
+  const Tmax = nm, Tp = Math.min(Tmax * 1.02, hp * 745.7 / (0.9 * w)), xt = eng.turbo ? 0.5 : 0.62;
+  const Tq = Math.min(Tp, Tmax) * help, Tm = Tmax * help, torque = curve([[0, Tm * 0.45], [0.18, Tm * 0.66], [xt, Tm], [0.9, Tq], [1, Tq * 0.9], [1.05, 0]]);
+  const muF = drift ? 1.08 + (mu - 1) * 0.55 : mu, muR = drift ? 0.92 + (mu - 1) * 0.4 : mu * 1.06;
+  return {
+    hp, nm, kg, bal, drive: sp.drive, engine: setup.swap ?? sp.engine, eng, turbo, red, idle: 900, vg, torque, top,
+    a: def.WB * (1 - bal), b: def.WB * bal, WB: def.WB, h: 0.46 + (def.H - 1.2) * 0.3 - (st.height ?? 0) * 0.5, L: def.L, W: def.W, FO: def.FO,
+    muF: muF * (1 + t.bal * 0.03), muR: muR * (1 - t.bal * 0.03), lock: rad([40, 47, 54, 62][lv('angle')]), drag: hp * 745.7 * 0.86 / Math.pow(top, 3), downF: 0.25 + frontAero, downR: 0.3 + wing,
+    shift: [0.26, 0.19, 0.12, 0.06][lv('gearbox')], brake: (drift ? 1.0 : 1.1) + lv('brakes') * 0.16, bias: 0.6 + t.bias * 0.08, diff: lv('diff'), susp: lv('susp'),
+    nitro: [0, 1, 1.5, 2.2][lv('nitro')], nosHp: [0, 70, 130, 230][lv('nitro')], steer: t.steer, drift, awdF: sp.drive === 'AWD' ? (drift ? 0.05 : 0.38) : 0, stiff: lv('susp') / 3, spin: 1.14 + 0.3 * clamp(hp / kg / 0.42, 0, 1) + 0.02 * lv('diff'),
+  };
+}
+
+// One number for how quick a car is, used for matchmaking and the class badge.
+export function rating(def, setup) {
+  const d = derive(def, setup), pw = d.hp / d.kg * 1000;
+  return Math.round(clamp(100 + 260 * Math.log(1 + pw / 130) + (d.muF - 1) * 520 + (d.brake - 1.1) * 90 + (d.downF + d.downR - 0.55) * 28 + (d.drive === 'AWD' ? 18 : 0) + d.nosHp * 0.12, 100, 999));
+}
+export const CLASSES = [['D', 0], ['C', 360], ['B', 440], ['A', 530], ['S', 640], ['X', 780]];
+export const klass = (r) => { let c = 'D'; for (const [k, v] of CLASSES) if (r >= v) c = k; return c; };
+export function stats(def, setup) {
+  const d = derive(def, setup), dr = derive(def, setup, true);
+  return { power: d.hp, weight: d.kg - 75, top: d.top * 3.6, zero: sprint(def, setup), grip: d.muF, lock: d.lock * 180 / Math.PI, rating: rating(def, setup), brake: d.brake, nm: d.nm, drift: clamp((dr.lock / rad(62)) * 55 + clamp(d.hp / d.kg / 0.35, 0, 1) * 30 + d.diff * 5 + (d.drive === 'AWD' ? -12 : 0) + (d.bal > 0.48 ? 5 : 0), 5, 100) };
+}
+// Tyre force from slip, as a share of load. Peaks at a normalised slip of 1 and falls away gently so slides can be held.
+const grip = (s, fall) => (s < 1 ? s * (2 - s) : 1 - fall * (1 - 1 / (1 + (s - 1) * 0.4)));
+
+// Seconds to 100 km/h, taken from the real simulation.
+const runs = new Map();
+export function sprint(def, setup = {}) {
+  const key = JSON.stringify([def.id, setup.parts, setup.swap, setup.tune, setup.kit?.wing, setup.kit?.wide]); if (runs.has(key)) return runs.get(key);
+  const c = new Car(def, setup); let t = 0; c.in.gas = 1; while (c.kmh < 100 && t < 25) { c.step(); t += DT; } if (runs.size > 200) runs.clear(); runs.set(key, t); return t;
+}
+
+let ID = 0;
+export class Car {
+  constructor(def, setup, drift = false, opt = {}) {
+    this.id = ++ID; this.def = def; this.opt = { assist: 1, tcs: true, abs: true, auto: true, ...opt };
+    this.d = derive(def, setup, drift); this.I = this.d.kg * this.d.a * this.d.b * (0.98 - this.d.stiff * 0.06) + 60;
+    this.in = { steer: 0, gas: 0, brake: 0, hand: 0, nos: 0 };
+    this.reset(0, 0, 0);
+  }
+  reset(x, z, psi, v = 0) {
+    Object.assign(this, { x, z, psi, y: 0, vx: v, vy: 0, r: 0, wf: v, wr: v, delta: 0, s: 0, gear: 0, rpm: this.d.idle, shiftT: 0, boost: 0, nos: 1, nosOn: false, ax: 0, ay: 0, beta: 0, dbeta: 0, aF: 0, aR: 0, slipR: 0, slipF: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, surf: 1, off: false, hit: 0, hitX: 0, hitZ: 0, reverse: false, rev: 0, limiter: false, angF: 0, angR: 0, heave: 0, slope: 0, bank: 0, loadF: 0, scrub: 0, stall: 0, bov: 0, dist: 0, px: x, pz: z, ppsi: psi, cut: 0, guide: null, sliding: 0 });
+    while (this.gear < this.d.vg.length - 1 && v > this.d.vg[this.gear] * 0.8) this.gear++;
+  }
+  get speed() { return Math.hypot(this.vx, this.vy); }
+  get kmh() { return this.speed * 3.6; }
+  get dirX() { return Math.sin(this.psi); }
+  get dirZ() { return Math.cos(this.psi); }
+  // World velocity
+  get wx() { return Math.sin(this.psi) * this.vx + Math.cos(this.psi) * this.vy; }
+  get wz() { return Math.cos(this.psi) * this.vx - Math.sin(this.psi) * this.vy; }
+  setWorldVel(x, z) { const s = Math.sin(this.psi), c = Math.cos(this.psi); this.vx = s * x + c * z; this.vy = c * x - s * z; }
+
+  step(dt = DT) {
+    const d = this.d, u = this.in, m = d.kg, o = this.opt, v = this.speed, A = o.assist;
+    this.px = this.x; this.pz = this.z; this.ppsi = this.psi;
+    // ---- pedals and direction ----
+    let gas = clamp(u.gas, 0, 1), brk = clamp(u.brake, 0, 1), dir = 1;
+    if (this.reverse) { if (gas > 0.1 && this.vx > -1.5) this.reverse = false; else { const g = gas; gas = brk; brk = g; dir = -1; } }
+    else if (brk > 0.2 && gas < 0.1 && this.vx < 0.6 && v < 1.5) { this.rev += dt; if (this.rev > 0.18) this.reverse = true; } else this.rev = 0;
+    const hand = u.hand > 0.3;
+
+    // ---- slip angle of the whole car ----
+    const moving = smooth(2.5, 7, v), beta = v > 1 && this.vx > -v * 0.5 ? Math.atan2(-this.vy, Math.max(0.01, this.vx)) : 0; // + = sliding right / pointing left of travel
+    this.dbeta = this.beta === undefined ? 0 : lerp(this.dbeta, clamp(wrapPi(beta - this.beta) / dt, -9, 9), 0.25); this.beta = beta;
+    const ab = Math.abs(beta), sliding = smooth(rad(9), rad(20), ab) * moving;
+    this.sliding = sliding;
+
+    // ---- steering: the front wheels trail towards the direction of travel, the player adds slip on top ----
+    this.s = clamp(u.steer, -1, 1);
+    const apF = d.drift ? 0.185 : 0.165, vf = Math.atan2(this.vy + d.a * this.r, Math.max(Math.abs(this.vx), 3)) * (this.vx < -1 ? -1 : 1);
+    let ask = this.s * (apF * (d.drift ? 1.12 : 1.02) + 0.62 * Math.pow(1 - clamp(v / 15, 0, 1), 2)) * lerp(0.94, 1.08, d.steer);
+    // In a slide the driver aid steers for a target angle: full steer into the drift = big stable angle, released = straighten up, opposite = switch sides.
+    const bMax = d.lock * 0.98, sg = Math.sign(beta) || 1, NF0 = m * G * d.bal, hold1 = A * sliding;
+    if (hold1 > 0.01) {
+      const into = this.s * sg, big = Math.min(bMax, rad(56)), goal = sg * (into > 0 ? lerp(rad(d.drift ? 7 * gas : 0), big, Math.pow(into, 0.8)) : big * into);
+      const acc = clamp((goal - beta) * 17 - this.dbeta * 6.5, -14, 14), q = clamp((this.I * acc + d.b * (this.Fyr ?? 0)) / (d.a * d.muF * this.surf * NF0), -1, 1);
+      ask = lerp(ask, Math.sign(q) * apF * (1 - Math.sqrt(1 - Math.abs(q))), hold1);
+    }
+    const trail = A > 0 ? lerp(0.55, 1, A) : 0.45, fade = smooth(1.5, 5, v);
+    let want = vf * trail * fade + ask;
+    if (this.vx < -1) want = this.s * 0.5;
+    want = clamp(want, -d.lock, d.lock);
+    const rate = (d.drift ? 9 : 6.5) * dt; this.delta += clamp(want - this.delta, -rate, rate);
+
+    // ---- loads ----
+    const v2 = this.vx * this.vx, aero = 0.6 * v2, wt = m * G;
+    const shiftL = clamp(m * this.ax * d.h / d.WB, -wt * 0.28, wt * 0.28);
+    const NF = Math.max(wt * d.bal - shiftL + aero * d.downF, wt * 0.08), NR = Math.max(wt * (1 - d.bal) + shiftL + aero * d.downR, wt * 0.08);
+
+    // ---- engine and gearbox ----
+    if (this.shiftT > 0) this.shiftT -= dt;
+    const vg = d.vg[this.gear], wd = d.awdF ? lerp(this.wr, this.wf, d.awdF) : this.wr, x = Math.abs(wd) / vg;
+    const free = this.shiftT > 0 || hand;
+    const target = free ? d.idle + (d.red - d.idle) * gas * 0.9 : clamp(Math.max(x * d.red, d.idle + gas * 1900 * (1 - smooth(0, 9, Math.abs(wd)))), d.idle, d.red * 1.03);
+    this.rpm = damp(this.rpm, target, free ? 9 : 34, dt);
+    const xr = this.rpm / d.red; this.limiter = xr > 0.985 && !free;
+    if (this.limiter) this.cut = 0.035; else if (this.cut > 0) this.cut -= dt;
+    const spool = gas * smooth(0.25, 0.6, xr), pb = this.boost; this.boost = damp(this.boost, spool, spool > this.boost ? 3.2 - d.turbo * 2.2 : 6, dt);
+    if (pb > 0.45 && gas < 0.2 && this.lastGas > 0.5 && d.turbo) this.bov = pb; else this.bov = 0; this.lastGas = gas;
+    let T = d.torque(Math.max(xr, 0.12)) * gas * (1 - d.turbo * (1 - this.boost) * 0.75);
+    this.nosOn = false;
+    if (u.nos > 0.3 && d.nitro && this.nos > 0 && gas > 0.3 && !this.reverse) { this.nosOn = true; this.nos = Math.max(0, this.nos - dt / (2.6 + d.nitro)); T += d.nosHp * 745.7 / Math.max(this.rpm * Math.PI / 30, 350); }
+    if (this.cut > 0 || hand) T = 0; else if (this.shiftT > 0) T *= sliding * 0.6;
+    const k = (d.red * Math.PI / 30) / vg * (this.reverse ? 1.2 : 1), engBrake = gas < 0.05 && !free ? d.nm * 0.13 * xr * k : 0;
+    let drive = T * k * 0.88 * dir;
+
+    // ---- contact patch velocities ----
+    const cd = Math.cos(this.delta), sd = Math.sin(this.delta), vyf = this.vy + d.a * this.r, vyr = this.vy - d.b * this.r;
+    const vlf = this.vx * cd + vyf * sd, vtf = -this.vx * sd + vyf * cd, vlr = this.vx, vtr = vyr;
+
+    // ---- traction control: hold a useful amount of wheelspin instead of lighting the tyres up ----
+    const surf = this.surf, muF = d.muF * surf, kick = d.drift ? 1 - 0.13 * Math.abs(this.s) * gas * smooth(4, 10, v) * (1 - sliding) * (1 + d.diff * 0.12) : 1;
+    const muR = d.muR * surf * kick * (hand ? 0.86 : 1);
+    const hold = v / Math.max(0.42, Math.cos(beta)); // wheel speed that keeps a slide going at constant pace
+    if (o.tcs && gas > 0) {
+      const spin = d.drift ? lerp(Math.abs(vlr) * 1.1 + 2.4, hold * (d.spin + 0.35 * (1 - smooth(7, 19, v))) + 1.4, Math.max(sliding, 0.35 * Math.abs(this.s))) : lerp(Math.abs(vlr) * 1.12 + 1.5, hold * 1.12 + 1, sliding);
+      const over = Math.abs(this.wr) - spin; if (over > -0.6) drive *= clamp(1 - (over + 0.6) * 0.9, 0.02, 1);
+      if (d.awdF) { const of = Math.abs(this.wf) - Math.abs(vlf) * 1.1 - 1.2; if (of > 0) drive *= clamp(1 - of * 0.5, 0.1, 1); }
+    }
+
+    // ---- wheels: semi-implicit so stiff tyres stay stable ----
+    const kpR = d.drift ? 0.17 : 0.13, apR = d.drift ? 0.165 : 0.135, fallR = d.drift ? 0.1 : 0.16, fallF = 0.1, kpF = 0.13;
+    const Me = 0.16 * (d.nm > 700 ? 1.8 : 1) * k * k * (hand || (free && !sliding) ? 0 : 1), brakeF = m * G * d.brake * 1.05 * brk;
+    const tyre = (w, vl, vt, N, mu, kp, ap, fall, out) => { const vr = Math.max(Math.abs(vl), 2.6), sx = (w - vl) / vr / kp, sy = -vt / vr / ap, s = Math.hypot(sx, sy), f = s > 1e-6 ? mu * N * grip(s, fall) / s : 0; out[0] = sx * f * LX; out[1] = sy * f; out[2] = s; };
+    const LX = d.drift ? 1 : 1.16, o1 = this._a ??= [0, 0, 0], o2 = this._b ??= [0, 0, 0];
+    const spin = (w, F, Fb, vl, vt, N, mu, kp, ap, fall, M, lockable) => {
+      tyre(w, vl, vt, N, mu, kp, ap, fall, o1); tyre(w + 0.05, vl, vt, N, mu, kp, ap, fall, o2);
+      const K = Math.max(0, (o2[0] - o1[0]) / 0.05), D = M + dt * K; let nw = w + dt * (F - o1[0]) / D;
+      if (Fb > 0) { const dv = dt * Fb / D; nw = Math.abs(nw) <= dv ? 0 : nw - Math.sign(nw) * dv; if (!lockable && Math.abs(vl) > 3) { const lim = vl * (1 - kp * 1.15); if (vl > 0 ? nw < lim : nw > lim) nw = lim; } }
+      return nw;
+    };
+    const brakeAmt = (sh) => brakeF * sh, absOn = o.abs;
+    this.wf = spin(this.wf, drive * d.awdF, brakeAmt(d.bias) + 30, vlf, vtf, NF, muF, kpF, apF, fallF, 30 + Me * d.awdF, !absOn);
+    this.wr = spin(this.wr, drive * (1 - d.awdF), brakeAmt(1 - d.bias) + engBrake + (hand ? m * 26 : 0) + 30, vlr, vtr, NR, muR, kpR, apR, fallR, 34 + Me * (1 - d.awdF), hand || !absOn);
+    if (d.awdF && !hand && !brk) { const c = (this.wr - this.wf) * dt * 6 * d.awdF; this.wf += c; this.wr -= c * 0.5; }
+    tyre(this.wf, vlf, vtf, NF, muF, kpF, apF, fallF, o1); tyre(this.wr, vlr, vtr, NR, muR, kpR, apR, fallR, o2);
+    this.Fyr = o2[1]; const Fxf = o1[0] * cd - o1[1] * sd, Fyf = o1[0] * sd + o1[1] * cd, Fxr = o2[0], Fyr = o2[1];
+    this.slipF = Math.hypot(this.wf - vlf, vtf); this.slipR = Math.hypot(this.wr - vlr, vtr); this.aF = o1[2]; this.aR = o2[2]; this.loadR = NR; this.loadF = NF;
+
+    // ---- body ----
+    const dragF = d.drag * v + (this.off ? m * (d.drift ? 0.2 : 0.4) : 0) + (v < 0.5 ? m * 0.6 : 0), roll = 0.012 * wt * Math.sign(this.vx) * smooth(0, 1, Math.abs(this.vx));
+    let gx = Fxf + Fxr, gy = Fyf + Fyr;
+    if (d.drift && A > 0 && sliding > 0.05 && v > 5) {
+      // Line control: in a slide, more steering into the bend tightens the arc and less lets the car float wide.
+      // guide is the sideways acceleration that would follow the road; the aid leans towards it but never invents grip.
+      const ux = this.vx / v, uy = this.vy / v, al = gx * ux + gy * uy, pe = -gx * uy + gy * ux, into = clamp(this.s * sg, -0.2, 1), f = lerp(0.62, 1.14, smooth(-0.1, 1, into));
+      let q = pe * f; if (this.guide !== null) { const g = clamp(this.guide * m, Math.min(pe * 0.1, pe * 1.32), Math.max(pe * 0.1, pe * 1.32)); q = lerp(q, g, 0.62 * A); }
+      q = lerp(pe, q, sliding * A); gx = al * ux - q * uy; gy = al * uy + q * ux;
+    }
+    const Fx = gx - dragF * this.vx - roll - wt * this.slope, Fy = gy - dragF * this.vy + wt * this.bank;
+    let Mz = d.a * Fyf - d.b * Fyr;
+    if (A > 0) { // catch the last few degrees before a spin, and settle the car when it is nearly straight
+      const over = ab - bMax * 1.02; if (over > 0) Mz -= Math.sign(beta) * this.I * A * moving * (over * 26 + Math.max(0, Math.sign(beta) * this.dbeta) * 3.2);
+      Mz -= this.I * A * this.r * (d.drift ? 0.55 : 0.9) * (1 - sliding) * smooth(6, 20, v);
+    }
+    const axn = Fx / m, ayn = Fy / m;
+    this.vx += (axn + this.r * this.vy) * dt; this.vy += (ayn - this.r * this.vx) * dt; this.r += Mz / this.I * dt;
+    if (v < 1.2 && !gas) { this.r *= 1 - 6 * dt; }
+    this.r = clamp(this.r, -5.5, 5.5);
+    this.psi += this.r * dt; const s = Math.sin(this.psi), c = Math.cos(this.psi);
+    this.x += (s * this.vx + c * this.vy) * dt; this.z += (c * this.vx - s * this.vy) * dt; this.dist += v * dt;
+    this.ax = damp(this.ax, axn, 12, dt); this.ay = damp(this.ay, ayn, 14, dt);
+    this.angF += this.wf / this.def.tyre.r * dt; this.angR += this.wr / this.def.tyre.r * dt;
+
+    // ---- automatic gearbox works from road speed so wheelspin does not cause hunting ----
+    if (o.auto && this.shiftT <= 0 && !this.reverse) {
+      const ref = Math.max(Math.abs(this.vx), d.drift ? hold * sliding * 1.02 : Math.min(Math.abs(wd), Math.abs(this.vx) * 1.12)), up = d.vg[this.gear] * (d.drift ? 0.86 : lerp(0.8, 0.965, gas));
+      if (ref > up && this.gear < d.vg.length - 1) this.shift(1); else if (this.gear > 0 && ref < d.vg[this.gear - 1] * (d.drift ? 0.66 : 0.72)) this.shift(-1);
+    }
+    if (this.reverse) this.gear = 0;
+
+    // ---- body movement for the eye: sprung roll and pitch ----
+    const kS = lerp(95, 190, d.stiff), cS = lerp(9, 17, d.stiff), rT = clamp(this.ay * lerp(0.0105, 0.0055, d.stiff), -0.1, 0.1), pT = clamp(-this.ax * lerp(0.0062, 0.0035, d.stiff), -0.06, 0.06);
+    this.rollV += ((rT - this.roll) * kS - this.rollV * cS) * dt; this.roll += this.rollV * dt;
+    this.pitchV += ((pT - this.pitch) * kS - this.pitchV * cS) * dt; this.pitch += this.pitchV * dt;
+  }
+  shift(n) { const g = clamp(this.gear + n, 0, this.d.vg.length - 1); if (g === this.gear || (n < 0 && Math.abs(this.vx) > this.d.vg[g] * 1.02)) return false; this.gear = g; this.shiftT = this.d.shift * (n > 0 ? 1 : 0.6); this.shifted = n; return true; }
+
+  // Impulse at a world point. n points away from the obstacle; other is a second car or null for a wall.
+  impulse(px, pz, nx, nz, e, mu, other = null) {
+    const vel = (c) => { const rx = px - c.x, rz = pz - c.z; return [c.wx + c.r * rz, c.wz - c.r * rx, rx, rz]; }; // v + r x (y-up)
+    const [ax, az, rx, rz] = vel(this); let bx = 0, bz = 0, qx = 0, qz = 0; if (other) [bx, bz, qx, qz] = vel(other);
+    const rvx = ax - bx, rvz = az - bz, vn = rvx * nx + rvz * nz; if (vn >= 0) return 0;
+    const cr = rz * nx - rx * nz, cq = qz * nx - qx * nz, im = 1 / this.d.kg + (other ? 1 / other.d.kg : 0), k = im + cr * cr / (this.I * 1.6) + (other ? cq * cq / (other.I * 1.6) : 0);
+    const j = -(1 + e) * vn / k, tx = -nz, tz = nx, vt = rvx * tx + rvz * tz, jt = clamp(-vt / (im * 2.5), -mu * j, mu * j), ix = nx * j + tx * jt, iz = nz * j + tz * jt;
+    const push = (c, sx, sz, ox, oz) => { c.setWorldVel(c.wx + sx / c.d.kg, c.wz + sz / c.d.kg); c.r += (oz * sx - ox * sz) / (c.I * 1.6); };
+    push(this, ix, iz, rx, rz); if (other) push(other, -ix, -iz, qx, qz);
+    const h = -vn; if (h > this.hit) { this.hit = h; this.hitX = px; this.hitZ = pz; } if (other && h > other.hit) { other.hit = h; other.hitX = px; other.hitZ = pz; }
+    return h;
+  }
+  // Keeps the car between the barriers. q is where the car is on the track: {lat, tx, tz, k, wl, wr}.
+  walls(q) {
+    const nx = q.tz, nz = -q.tx, s = Math.sin(this.psi), c = Math.cos(this.psi), hw = this.d.W / 2, f = this.d.WB / 2 + this.d.FO, b = this.d.L - f;
+    if (q.lat + 3.4 < q.wl && q.lat - 3.4 > -q.wr) return;
+    for (const [ex, ez] of [[hw, f], [-hw, f], [hw, -b], [-hw, -b]]) {
+      const ox = c * ex + s * ez, oz = -s * ex + c * ez, al = ox * q.tx + oz * q.tz, lat = q.lat + ox * nx + oz * nz - 0.5 * q.k * al * al;
+      const pen = lat > q.wl ? lat - q.wl : lat < -q.wr ? lat + q.wr : 0;
+      if (pen) { const sg = Math.sign(pen); this.x -= nx * pen; this.z -= nz * pen; q.lat -= pen; this.impulse(this.x + ox, this.z + oz, -nx * sg, -nz * sg, 0.12, 0.12); }
+    }
+  }
+}
+
+// Pushes two overlapping cars apart (oriented boxes, separating axis test).
+export function collide(A, B) {
+  const dx = B.x - A.x, dz = B.z - A.z; if (dx * dx + dz * dz > 30) return 0;
+  const boxOf = (c) => { const s = Math.sin(c.psi), k = Math.cos(c.psi), off = c.d.WB / 2 + c.d.FO - c.d.L / 2; return { cx: c.x + s * off, cz: c.z + k * off, f: [s, k], l: [k, -s], hl: c.d.L / 2 - 0.06, hw: c.d.W / 2 }; };
+  const a = boxOf(A), b = boxOf(B), rx = b.cx - a.cx, rz = b.cz - a.cz; let best = 1e9, n = null;
+  for (const ax of [a.f, a.l, b.f, b.l]) {
+    const p = rx * ax[0] + rz * ax[1], R = (q) => q.hl * Math.abs(q.f[0] * ax[0] + q.f[1] * ax[1]) + q.hw * Math.abs(q.l[0] * ax[0] + q.l[1] * ax[1]), o = R(a) + R(b) - Math.abs(p);
+    if (o <= 0) return 0; if (o < best) { best = o; const g = p < 0 ? 1 : -1; n = [ax[0] * g, ax[1] * g]; } // points from B to A
+  }
+  // contact point: average of the corners of each car that lie inside the other
+  let px = 0, pz = 0, k = 0;
+  const inside = (q, x, z) => { const ux = x - q.cx, uz = z - q.cz; return Math.abs(ux * q.f[0] + uz * q.f[1]) <= q.hl + 0.05 && Math.abs(ux * q.l[0] + uz * q.l[1]) <= q.hw + 0.05; };
+  for (const [p, q] of [[a, b], [b, a]]) for (const i of [1, -1]) for (const j of [1, -1]) { const x = p.cx + p.f[0] * p.hl * i + p.l[0] * p.hw * j, z = p.cz + p.f[1] * p.hl * i + p.l[1] * p.hw * j; if (inside(q, x, z)) { px += x; pz += z; k++; } }
+  if (k) { px /= k; pz /= k; } else { px = (a.cx + b.cx) / 2; pz = (a.cz + b.cz) / 2; }
+  const mt = A.d.kg + B.d.kg, sa = best * B.d.kg / mt, sb = best * A.d.kg / mt; A.x += n[0] * sa; A.z += n[1] * sa; B.x -= n[0] * sb; B.z -= n[1] * sb;
+  return A.impulse(px, pz, n[0], n[1], 0.1, 0.12, B);
+}
