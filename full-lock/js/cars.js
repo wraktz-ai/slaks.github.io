@@ -10,7 +10,7 @@ const dot = (x, y, r, ry) => ellipse(x, y, r, ry ?? r, 18);
 
 export const CARS = [
 {
-  id: 'ae86', make: 'Toyota', name: 'Sprinter Trueno AE86', year: 1985, color: '#f4f4f1', rhd: true, rim: 'wata', rimColor: '#4a4c51', caliper: '#55585e',
+  id: 'ae86', note: 'Light, simple and rear-driven. The car that made drifting famous.', make: 'Toyota', name: 'Sprinter Trueno AE86', year: 1985, color: '#f4f4f1', rhd: true, rim: 'wata', rimColor: '#4a4c51', caliper: '#55585e',
   spec: { hp: 128, nm: 149, kg: 940, drive: 'RWD', engine: '4AGE', top: 200, bal: .53 }, price: 0, tier: 1,
   L: 4.205, W: 1.625, H: 1.335, WB: 2.4, FO: 0.79, tyre: { r: 0.292, rim: 0.19, wF: 0.195, wR: 0.195 }, flare: [.012, .014], arch: [.345, .345],
   livery: { design: 'panda', colors: ['#f4f4f1', '#141518', '#e0102c', '#ffd400'], plate: '13-954' },
@@ -43,7 +43,7 @@ export const CARS = [
   handles: [[2.42, .79, .15, .03]], plate: { y: .75 }, exhaust: [[.46, .3, .036]], deck: 4.02,
 },
 {
-  id: 's15', make: 'Nissan', name: 'Silvia S15 Spec-R', year: 1999, color: '#1f6fd6', rhd: true, rim: 'te', rimColor: '#d8dade',
+  id: 's15', note: 'The last Silvia. Turbo four, six speeds, born sideways.', make: 'Nissan', name: 'Silvia S15 Spec-R', year: 1999, color: '#1f6fd6', rhd: true, rim: 'te', rimColor: '#d8dade',
   spec: { hp: 247, nm: 275, kg: 1240, drive: 'RWD', engine: 'SR20', top: 245, bal: .55 }, price: 18000, tier: 1,
   L: 4.445, W: 1.695, H: 1.285, WB: 2.525, FO: 0.93, tyre: { r: 0.315, rim: 0.229, wF: 0.225, wR: 0.235 },
   body: {
@@ -79,7 +79,7 @@ export const CARS = [
   handles: [[2.68, .775]], plate: { y: .5 }, exhaust: [[.52, .3, .055]],
 },
 {
-  id: 'rx7', make: 'Mazda', name: 'RX-7 FD3S', year: 1998, color: '#f2c200', rhd: true, rim: 'split', rimColor: '#e6e7ea',
+  id: 'rx7', note: 'Two turbos, one after the other, on a rotary that weighs almost nothing.', make: 'Mazda', name: 'RX-7 FD3S', year: 1998, color: '#f2c200', rhd: true, rim: 'split', rimColor: '#e6e7ea',
   spec: { hp: 276, nm: 314, kg: 1270, drive: 'RWD', engine: '13B', top: 250, bal: .5 }, price: 28000, tier: 2,
   L: 4.285, W: 1.76, H: 1.23, WB: 2.425, FO: 0.905, tyre: { r: 0.313, rim: 0.222, wF: 0.235, wR: 0.255 }, flare: [.03, .035],
   body: {
@@ -111,7 +111,7 @@ export const CARS = [
   handles: [], plate: { y: .53 }, exhaust: [[.5, .29, .06]],
 },
 {
-  id: 'm3', make: 'BMW', name: 'M3 E46', year: 2003, color: '#c5ccd3', rim: 'star', rimColor: '#b9bec6',
+  id: 'm3', note: 'A straight six that sings to eight thousand.', make: 'BMW', name: 'M3 E46', year: 2003, color: '#c5ccd3', rim: 'star', rimColor: '#b9bec6',
   spec: { hp: 338, nm: 365, kg: 1549, drive: 'RWD', engine: 'S54', top: 280, bal: .5 }, price: 32000, tier: 2,
   L: 4.492, W: 1.78, H: 1.372, WB: 2.731, FO: 0.775, tyre: { r: 0.326, rim: 0.235, wF: 0.225, wR: 0.265 }, flare: [.028, .034],
   body: {
@@ -142,7 +142,7 @@ export const CARS = [
   handles: [[2.58, .8]], plate: { y: .8 }, exhaust: [[.42, .3, .042], [.55, .3, .042]],
 },
 {
-  id: 'supra', make: 'Toyota', name: 'Supra A80 RZ', year: 1997, color: '#ff6a13', rhd: true, rim: 'star', rimColor: '#dfe1e5', wing: 'street',
+  id: 'supra', note: 'The 2JZ up front will take nearly anything you bolt to it.', make: 'Toyota', name: 'Supra A80 RZ', year: 1997, color: '#ff6a13', rhd: true, rim: 'star', rimColor: '#dfe1e5', wing: 'street',
   spec: { hp: 326, nm: 441, kg: 1510, drive: 'RWD', engine: '2JZ', top: 285, bal: .53 }, price: 45000, tier: 2,
   L: 4.515, W: 1.81, H: 1.265, WB: 2.55, FO: 0.93, tyre: { r: 0.326, rim: 0.23, wF: 0.235, wR: 0.265 }, flare: [.03, .045],
   body: {
@@ -173,7 +173,7 @@ export const CARS = [
   handles: [[2.62, .76]], plate: { y: .58 }, exhaust: [[.5, .29, .062]], deck: 4.24,
 },
 {
-  id: 'r34', make: 'Nissan', name: 'Skyline GT-R R34', year: 1999, color: '#123aa8', rhd: true, rim: 'te', rimColor: '#5a5e66', wing: 'street',
+  id: 'r34', note: 'All-wheel drive and a twin-turbo six. The GT-R from the bedroom wall.', make: 'Nissan', name: 'Skyline GT-R R34', year: 1999, color: '#123aa8', rhd: true, rim: 'te', rimColor: '#5a5e66', wing: 'street',
   spec: { hp: 327, nm: 392, kg: 1560, drive: 'AWD', engine: 'RB26', top: 270, bal: .55 }, price: 62000, tier: 3,
   L: 4.6, W: 1.785, H: 1.36, WB: 2.665, FO: 0.9, tyre: { r: 0.33, rim: 0.235, wF: 0.245, wR: 0.245 }, flare: [.035, .04],
   body: {
@@ -206,7 +206,7 @@ export const CARS = [
   handles: [[2.6, .83]], plate: { y: .53 }, exhaust: [[.56, .31, .062]], deck: 4.4,
 },
 {
-  id: 'mustang', make: 'Ford', name: 'Mustang GT', year: 2018, color: '#b3121d', rim: 'star', rimColor: '#3c3f45', caliper: '#f0b400', wing: 'duck',
+  id: 'mustang', note: 'Five litres of V8 and a tail that wants to play.', make: 'Ford', name: 'Mustang GT', year: 2018, color: '#b3121d', rim: 'star', rimColor: '#3c3f45', caliper: '#f0b400', wing: 'duck',
   spec: { hp: 460, nm: 569, kg: 1705, drive: 'RWD', engine: 'COYOTE', top: 250, bal: .54 }, price: 42000, tier: 2,
   L: 4.784, W: 1.915, H: 1.381, WB: 2.72, FO: 0.9, tyre: { r: 0.343, rim: 0.245, wF: 0.255, wR: 0.275 }, flare: [.03, .045],
   body: {
@@ -237,7 +237,7 @@ export const CARS = [
   handles: [[2.72, .86]], plate: { y: .57 }, exhaust: [[.6, .34, .05], [.73, .34, .05]], deck: 4.55,
 },
 {
-  id: 'hellcat', make: 'Dodge', name: 'Challenger SRT Hellcat', year: 2019, color: '#5b2a86', rim: 'star', rimColor: '#3a3c42', caliper: '#c8102e', wing: 'duck',
+  id: 'hellcat', note: 'Seven hundred and seventeen horsepower. Two driven wheels.', make: 'Dodge', name: 'Challenger SRT Hellcat', year: 2019, color: '#5b2a86', rim: 'star', rimColor: '#3a3c42', caliper: '#c8102e', wing: 'duck',
   spec: { hp: 717, nm: 881, kg: 2018, drive: 'RWD', engine: 'HEMI', top: 320, bal: .57 }, price: 68000, tier: 3,
   L: 5.022, W: 1.923, H: 1.449, WB: 2.946, FO: 0.95, tyre: { r: 0.355, rim: 0.254, wF: 0.275, wR: 0.275 }, flare: [.022, .035],
   body: {
@@ -267,7 +267,7 @@ export const CARS = [
   handles: [[2.9, .88]], plate: { y: .66 }, exhaust: [[.66, .37, .058]], deck: 4.8,
 },
 {
-  id: 'gt3', make: 'Porsche', name: '911 GT3', year: 2022, color: '#e9ebee', rim: 'multi', rimColor: '#44474d', caliper: '#f0b400', wing: 'swan',
+  id: 'gt3', note: 'A flat six that spins to nine thousand, hung out behind the axle.', make: 'Porsche', name: '911 GT3', year: 2022, color: '#e9ebee', rim: 'multi', rimColor: '#44474d', caliper: '#f0b400', wing: 'swan',
   spec: { hp: 502, nm: 470, kg: 1435, drive: 'RWD', engine: 'FLAT6', top: 318, bal: .4 }, price: 125000, tier: 4,
   L: 4.573, W: 1.852, H: 1.279, WB: 2.457, FO: 0.99, tyre: { r: 0.342, rim: 0.258, wF: 0.255, wR: 0.315 }, flare: [.03, .05],
   body: {
@@ -297,7 +297,7 @@ export const CARS = [
   handles: [[2.36, .75]], plate: { y: .58 }, exhaust: [[.085, .35, .055]], deck: 4.3, seat: 2.5,
 },
 {
-  id: 'c8', make: 'Chevrolet', name: 'Corvette C8 Stingray', year: 2021, color: '#0f7fd1', rim: 'turbine', rimColor: '#4a4d54', wing: 'duck',
+  id: 'c8', note: 'The first production Corvette with its engine behind the seats.', make: 'Chevrolet', name: 'Corvette C8 Stingray', year: 2021, color: '#0f7fd1', rim: 'turbine', rimColor: '#4a4d54', wing: 'duck',
   spec: { hp: 495, nm: 637, kg: 1650, drive: 'RWD', engine: 'LT2', top: 312, bal: .4 }, price: 88000, tier: 3,
   L: 4.63, W: 1.934, H: 1.234, WB: 2.722, FO: 1.0, tyre: { r: 0.338, rim: 0.25, wF: 0.245, wR: 0.305 }, flare: [.03, .04],
   body: {
@@ -328,7 +328,7 @@ export const CARS = [
   handles: [], plate: { y: .67 }, exhaust: [[.62, .42, .046], [.74, .42, .046]], deck: 4.46, seat: 2.24, bulk: 2.72,
 },
 {
-  id: 'huracan', make: 'Lamborghini', name: 'Huracán EVO', year: 2020, color: '#8fd400', rim: 'wye', rimColor: '#4a4d54', caliper: '#f0b400',
+  id: 'huracan', note: 'A V10 with no turbos, driving all four wheels.', make: 'Lamborghini', name: 'Huracán EVO', year: 2020, color: '#8fd400', rim: 'wye', rimColor: '#4a4d54', caliper: '#f0b400',
   spec: { hp: 631, nm: 600, kg: 1422, drive: 'AWD', engine: 'V10', top: 325, bal: .43 }, price: 185000, tier: 4,
   L: 4.52, W: 1.933, H: 1.165, WB: 2.62, FO: 0.985, tyre: { r: 0.342, rim: 0.258, wF: 0.245, wR: 0.305 }, flare: [.02, .03], arch: [.392, .402],
   body: {
@@ -364,7 +364,7 @@ export const CARS = [
   handles: [], plate: { y: .59 }, exhaust: [[.3, .55, .062, .02, '#6d6f75']], deck: 4.36, seat: 2.14, bulk: 2.6, mirror: { w: .1, h: .05, x: 1.0, y: .93, s: 1.72 },
 },
 {
-  id: 'svj', make: 'Lamborghini', name: 'Aventador SVJ', year: 2019, color: '#ff7a00', rim: 'wye', rimColor: '#43464c', caliper: '#111214', wing: 'gt',
+  id: 'svj', note: 'A V12, scissor doors and wings that move on their own.', make: 'Lamborghini', name: 'Aventador SVJ', year: 2019, color: '#ff7a00', rim: 'wye', rimColor: '#43464c', caliper: '#111214', wing: 'gt',
   spec: { hp: 759, nm: 720, kg: 1525, drive: 'AWD', engine: 'V12', top: 350, bal: .43 }, price: 340000, tier: 5,
   L: 4.943, W: 2.098, H: 1.136, WB: 2.7, FO: 1.13, tyre: { r: 0.35, rim: 0.262, wF: 0.255, wR: 0.355 }, flare: [.02, .035], arch: [.4, .415],
   body: {
@@ -400,7 +400,7 @@ export const CARS = [
   handles: [], plate: { y: .43 }, exhaust: [[.11, .66, .075, .02, '#6d6f75']], deck: 4.74, seat: 2.32, bulk: 2.78, mirror: { w: .1, h: .05, x: 1.06, y: .93, s: 1.9 },
 },
 {
-  id: 'f40', make: 'Ferrari', name: 'F40', year: 1989, color: '#c8101e', rim: 'star', rimColor: '#c9ccd1', caliper: '#1b1c1f',
+  id: 'f40', note: 'Twin turbos and no carpets. Built for Ferrari’s fortieth.', make: 'Ferrari', name: 'F40', year: 1989, color: '#c8101e', rim: 'star', rimColor: '#c9ccd1', caliper: '#1b1c1f',
   spec: { hp: 471, nm: 577, kg: 1369, drive: 'RWD', engine: 'F120', top: 324, bal: .42 }, price: 290000, tier: 5,
   L: 4.358, W: 1.97, H: 1.124, WB: 2.45, FO: 1.02, tyre: { r: 0.33, rim: 0.216, wF: 0.245, wR: 0.335 }, flare: [.012, .018],
   body: {
@@ -435,7 +435,7 @@ export const CARS = [
   bigWing: { y: 1.1, s: 4.12, chord: .34 },
 },
 {
-  id: 'p720', make: 'McLaren', name: '720S', year: 2019, color: '#ff5a00', rim: 'multi', rimColor: '#4d5057', caliper: '#ff5a00',
+  id: 'p720', note: 'A carbon tub, doors cut into the roof and a twin-turbo V8.', make: 'McLaren', name: '720S', year: 2019, color: '#ff5a00', rim: 'multi', rimColor: '#4d5057', caliper: '#ff5a00',
   spec: { hp: 710, nm: 770, kg: 1419, drive: 'RWD', engine: 'M840', top: 341, bal: .42 }, price: 230000, tier: 4,
   L: 4.543, W: 1.93, H: 1.196, WB: 2.67, FO: 1.03, tyre: { r: 0.338, rim: 0.25, wF: 0.245, wR: 0.305 }, flare: [.03, .045],
   body: {
@@ -465,7 +465,7 @@ export const CARS = [
   handles: [], plate: { y: .44 }, exhaust: [[.2, .69, .062, .03, '#77797f']], deck: 4.32, seat: 2.12, bulk: 2.58,
 },
 {
-  id: 'chiron', make: 'Bugatti', name: 'Chiron', year: 2018, color: '#1457c8', rim: 'wye', rimColor: '#c4c8ce', caliper: '#1457c8',
+  id: 'chiron', note: 'Sixteen cylinders, four turbos, nearly fifteen hundred horsepower.', make: 'Bugatti', name: 'Chiron', year: 2018, color: '#1457c8', rim: 'wye', rimColor: '#c4c8ce', caliper: '#1457c8',
   spec: { hp: 1479, nm: 1600, kg: 1996, drive: 'AWD', engine: 'W16', top: 420, bal: .45 }, price: 950000, tier: 6,
   livery: { design: 'none', colors: ['#1457c8', '#0b1626', '#ffffff', '#c9ccd1'] },
   L: 4.544, W: 2.038, H: 1.212, WB: 2.711, FO: 0.95, tyre: { r: 0.36, rim: 0.262, wF: 0.285, wR: 0.355 }, flare: [.03, .045],

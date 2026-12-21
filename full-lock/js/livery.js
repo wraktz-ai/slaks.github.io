@@ -234,7 +234,7 @@ export class Painter {
   poly(x, pts, close = true) { x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); if (close) x.closePath(); }
 
   // Glass openings, shut lines and badges: the part of the skin the player cannot paint over.
-  paintDetails(ctx, lv) {
+  paintDetails(ctx, lv, kit = {}) {
     const { def, pr } = this, v = this.views(ctx), g = def.cab, line = 'rgba(0,0,0,0.62)', hi = 'rgba(255,255,255,0.16)', lw = 0.0075;
     const stroke = (x, pts, close, w = lw) => { this.poly(x, roundPoly(pts, close ? 0.03 : 0), close); x.lineWidth = w; x.strokeStyle = line; x.stroke(); x.save(); x.translate(0.005, -0.005); x.lineWidth = w * 0.5; x.strokeStyle = hi; x.stroke(); x.restore(); };
     // soft light-and-shadow strokes that read as pressed creases in the metal
@@ -246,6 +246,9 @@ export class Painter {
     v.front((x) => { for (const l of def.lines?.front ?? []) for (const s of [1, -1]) stroke(x, l.map(([a, b]) => [a * s, b]), false); });
     v.rear((x) => { for (const l of def.lines?.rear ?? []) for (const s of [1, -1]) stroke(x, l.map(([a, b]) => [a * s, b]), false); });
     def.over?.(v, lv, def);
+    if (kit.hood === 'vent' || kit.hood === 'carbon') v.top((x) => { // louvres either side of the bonnet
+      const e = g.ws[0] - 0.14, n = Math.min(0.5, e * 0.42), a = e - n; for (const s of [1, -1]) { const y = 0.33 * s; this.poly(x, roundPoly([[a, 0.24], [e, 0.2], [e, 0.46], [a + 0.06, 0.42]].map(([p, q]) => [p, q * s]), 0.03)); x.fillStyle = '#0a0a0b'; x.fill(); x.save(); x.clip(); const k = 5; for (let i = 0; i < k; i++) { const u = a + n * (i + 0.35) / k; x.fillStyle = '#34363b'; x.fillRect(u, y - 0.2, n / k * 0.42, 0.4); x.fillStyle = 'rgba(255,255,255,.22)'; x.fillRect(u, y - 0.2, 0.008, 0.4); } x.restore(); x.lineWidth = 0.008; x.strokeStyle = 'rgba(0,0,0,.7)'; x.stroke(); }
+    });
     if (def.plate !== false) {
       const p = { x: 1400, y: 1444, w: 360, h: 84 }, S = this.scale, t = lv.plate || 'FL 86'; ctx.save(); ctx.setTransform(S, 0, 0, S, p.x * S, p.y * S);
       ctx.fillStyle = '#f3f3ee'; ctx.fillRect(-6, -6, p.w + 12, p.h + 12); ctx.strokeStyle = '#1c6b3c'; ctx.lineWidth = 4; ctx.strokeRect(5, 4, p.w - 10, p.h - 8);
@@ -270,16 +273,20 @@ export class Painter {
     if (d.p === 'wing') return [d.x * W / 2, d.y * 0.3];
     return [d.x * W / 2, d.y * H];
   }
-  decal(ctx, d) {
-    const [a, b] = this.place(d), sz = d.s, go = (chart, sx, sy, rot) => this.view(ctx, chart, (x) => { x.translate(a, b); x.scale(sx, sy); x.rotate(rot); x.scale(sz * (d.w ?? 1) * (d.fx ? -1 : 1), sz); drawDecal(x, d); });
+  decal(ctx, d, draw = drawDecal) {
+    const [a, b] = this.place(d), sz = d.s, go = (chart, sx, sy, rot) => this.view(ctx, chart, (x) => { x.translate(a, b); x.scale(sx, sy); x.rotate(rot); x.scale(sz * (d.w ?? 1) * (d.fx ? -1 : 1), sz); draw(x, d); });
     const r = d.r ?? 0, sym = d.k === 'shape' && !SHAPES[d.id]?.name.match(/[^\x00-\x7f]/);
     if (d.p === 'side') {
       if (d.on & 1) go('left', 1, -1, r);
       if (d.on & 2) { if (sym) go('right', 1, -1, r); else go('right', -1, -1, -r); } // keep lettering readable on both flanks
-    } else if (d.p === 'top') { go('top', 1, 1, r); if (d.m) { const e = { ...d, y: -d.y, m: 0 }; if (sym) { const [a2, b2] = this.place(e); this.view(ctx, 'top', (x) => { x.translate(a2, b2); x.scale(1, -1); x.rotate(r); x.scale(sz * (d.w ?? 1) * (d.fx ? -1 : 1), sz); drawDecal(x, d); }); } else this.decal(ctx, e); } }
-    else if (d.p === 'front') { go('front', 1, -1, r); if (d.m) this.decal(ctx, { ...d, x: -d.x, r: -r, m: 0, fx: sym ? !d.fx : d.fx }); }
-    else if (d.p === 'rear') { go('rear', -1, -1, r); if (d.m) this.decal(ctx, { ...d, x: -d.x, r: -r, m: 0, fx: sym ? !d.fx : d.fx }); }
-    else go('wing', 1, 1, r);
+    } else if (d.p === 'top') { go('top', 1, 1, r); if (d.m) { const e = { ...d, y: -d.y, m: 0 }; if (sym) { const [a2, b2] = this.place(e); this.view(ctx, 'top', (x) => { x.translate(a2, b2); x.scale(1, -1); x.rotate(r); x.scale(sz * (d.w ?? 1) * (d.fx ? -1 : 1), sz); draw(x, d); }); } else this.decal(ctx, e, draw); } }
+    else if (d.p === 'front') { go('front', 1, -1, r); if (d.m) this.decal(ctx, { ...d, x: -d.x, r: -r, m: 0, fx: sym ? !d.fx : d.fx }, draw); }
+    else if (d.p === 'rear') { go('rear', -1, -1, r); if (d.m) this.decal(ctx, { ...d, x: -d.x, r: -r, m: 0, fx: sym ? !d.fx : d.fx }, draw); }
+    else go('wing', -1, 1, r); // read from behind the car
+  }
+  // Dashed frame round the selected decal, drawn straight onto the paint.
+  outline(ctx, d) {
+    const S = P * this.scale; this.decal(ctx, d, (x) => { const [w, h] = decalBox(d), g = 0.012 / d.s; x.beginPath(); x.rect(-w - g / (d.w ?? 1), -h - g, (w + g / (d.w ?? 1)) * 2, (h + g) * 2); x.setTransform(S, 0, 0, S, 0, 0); x.lineWidth = 0.013; x.strokeStyle = '#14151a'; x.stroke(); x.setLineDash([0.045, 0.035]); x.strokeStyle = '#ffffff'; x.stroke(); });
   }
   // Repaints everything. While a decal is being dragged only the decals change, so the rest is kept in layers.
   paint(lv, kit = {}, fast = false) {
@@ -287,16 +294,17 @@ export class Painter {
     if (!fast) {
       this.under = this.over = null; this.key = key;
       const c = this.ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over';
-      this.paintBase(c, lv, kit); this.paintDecals(c, lv); this.paintDetails(c, lv);
+      this.paintBase(c, lv, kit); this.paintDecals(c, lv); this.paintDetails(c, lv, kit);
     } else {
       if (!this.under || this.key !== key) {
         this.under = this.layer(); this.paintBase(this.under, lv, kit); this.over = this.layer(); this.mask = this.layer();
         // details drawn on their own layer; window holes are recovered as a mask
-        const m = this.mask; m.fillStyle = '#000'; m.fillRect(0, 0, m.canvas.width, m.canvas.height); this.paintDetails(m, lv); this.paintDetails(this.over, lv); this.key = key;
+        const m = this.mask; m.fillStyle = '#000'; m.fillRect(0, 0, m.canvas.width, m.canvas.height); this.paintDetails(m, lv, kit); this.paintDetails(this.over, lv, kit); this.key = key;
       }
       const c = this.ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.drawImage(this.under.canvas, 0, 0); this.paintDecals(c, lv);
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in'; c.drawImage(this.mask.canvas, 0, 0); c.globalCompositeOperation = 'source-over'; c.drawImage(this.over.canvas, 0, 0);
     }
+    if (this.sel) this.outline(this.ctx, this.sel);
     this.texture.needsUpdate = true;
   }
   dispose() { this.texture.dispose(); this.under = this.over = this.mask = null; this.canvas.width = this.canvas.height = 1; }
@@ -319,3 +327,25 @@ export function hitPanel(uv, def) {
 }
 export const contrast = (h) => (luma(h) > 0.55 ? '#111214' : '#ffffff');
 export { mix, alpha };
+
+// Which decal lies under a point on a panel? Later ones sit on top, so they win.
+export function decalAt(lv, hit, def, slack = 0.03) {
+  const { L, W, H } = def, scale = { side: [L, H], top: [L, W / 2], front: [W / 2, H], rear: [W / 2, H], wing: [W / 2, 0.3] };
+  for (let i = lv.decals.length - 1; i >= 0; i--) {
+    const d = lv.decals[i]; if (d.p !== hit.p || (d.p === 'side' && !(d.on & hit.on))) continue; const [kx, ky] = scale[d.p], sym = d.k === 'shape' && !SHAPES[d.id]?.name.match(/[^\x00-\x7f]/), tries = [[d.x, d.y, 0]]; if (d.m && d.p === 'top') tries.push([d.x, -d.y, 1]); if (d.m && (d.p === 'front' || d.p === 'rear')) tries.push([-d.x, d.y, 1]);
+    for (const [x, y, mir] of tries) {
+      let u = (hit.x - x) * kx, v = (hit.y - y) * ky, r = d.r ?? 0; if (d.p === 'side') { v = -v; if (hit.on === 2 && !sym) { u = -u; r = -r; } } else if (d.p === 'front') { v = -v; if (mir) r = -r; } else if (d.p === 'rear') { u = -u; v = -v; if (mir) r = -r; } else if (d.p === 'top' && mir && sym) v = -v; else if (d.p === 'wing') u = -u;
+      const c = Math.cos(-r), s = Math.sin(-r), a = (u * c - v * s) / (d.w ?? 1), b = u * s + v * c, [w, h] = decalBox(d); if (Math.abs(a) <= w * d.s + slack && Math.abs(b) <= h * d.s + slack) return i;
+    }
+  }
+  return -1;
+}
+// Small side-on drawing of a design in the player's colours, for the picker.
+export function designThumb(key, lv, def, w = 132, h = 46) {
+  const c = document.createElement('canvas'), k = 2; c.width = w * k; c.height = h * k; const x = c.getContext('2d'), { L, H } = def, z = c.width / L, no = () => {}, put = (fn) => { x.save(); x.setTransform(z, 0, 0, -z, 0, c.height); fn(x); x.restore(); };
+  x.fillStyle = lv.colors[0]; x.fillRect(0, 0, c.width, c.height); (DESIGNS[key] ?? DESIGNS.none).d({ side: put, left: put, right: no, top: no, front: no, rear: no, wing: no }, L, def.W / 2 + 0.12, H, lv.colors); return c;
+}
+// Decal drawn on its own, for buttons and the layer list.
+export function decalThumb(d, px = 56, bg) {
+  const c = document.createElement('canvas'); c.width = c.height = px * 2; const x = c.getContext('2d'), [w, h] = decalBox(d), k = c.width * 0.42 / Math.max(w, h, 0.2); if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); } x.translate(px, px); x.scale(k, k); drawDecal(x, { ...d, o: 1 }); return c;
+}

@@ -1,6 +1,6 @@
 // Computer drivers. Racers use the same physics as the player; the tandem partner follows a drawn drift line.
 import { clamp, lerp, smooth, damp, wrapPi, rad } from './util.js';
-import { G, DT } from './physics.js';
+import { G, DT, Car } from './physics.js';
 
 // Shared per-track line data, worked out once.
 export function lineFor(track) {
@@ -104,4 +104,13 @@ export class DriftBot {
     Object.assign(c.in, { steer: st, gas, brake, hand, nos: 0 }); const along = c.wx * q.tx + c.wz * q.tz; this.stuck = along < 1.5 ? this.stuck + dt : 0;
     if (this.stuck > 1.6) { c.reset(q.x, q.z, Math.atan2(q.tx, q.tz), 8); this.stuck = 0; this.resets = (this.resets ?? 0) + 1; }
   }
+}
+
+// Lap time of a tidy computer lap in the same car, used to set the medal times.
+const refs = new Map();
+export function refLap(def, setup, track) {
+  const key = JSON.stringify([def.id, setup.parts, setup.swap, setup.tune, setup.kit?.wing, track.def.id, !!track.def.reverse]); if (refs.has(key)) return refs.get(key);
+  const c = new Car(def, setup), r = new Racer(c, track, { skill: 0.86 }), q = {}, s = track.fill({}, track.n - 40); r.wob = 0; c.reset(s.x, s.z, Math.atan2(s.tx, s.tz), 15); let t = 0, from = null, last = null, best = null;
+  while (t < 400 && best === null) { r.think(DT, [c], c); track.locate(c.x, c.z, q); c.walls(q); const over = Math.abs(q.lat) - q.hw - 0.9; c.surf = track.grip * (over > 0 ? track.def.off : 1); c.slope = q.slope * Math.cos(c.psi - Math.atan2(q.tx, q.tz)); c.step(DT); c.hit = 0; t += DT; if (last !== null && last > track.len * 0.75 && q.s < track.len * 0.25) { if (from !== null) best = t - from; from = t; } last = q.s; }
+  refs.set(key, best ?? 120); return refs.get(key);
 }

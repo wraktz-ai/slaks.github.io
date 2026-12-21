@@ -1,0 +1,80 @@
+// Starts everything and swaps between the garage and the road.
+import * as THREE from '../vendor/three.module.min.js';
+import { store } from './store.js';
+import { Sound } from './audio.js';
+import { Input } from './input.js';
+import { Stage } from './stage.js';
+import { Session, CAMS } from './session.js';
+import { UI } from './ui.js';
+import { paint } from './dom.js';
+import { clamp } from './util.js';
+
+const PRESET = {
+  low: { id: 'low', pr: 1.25, aa: false, car: 0.6, tex: 0.5, stageTex: 0.75, world: { shadows: false, shadowMap: 512, trees: 0.55, std: false, sky: 1024, air: 0.5 }, fx: { smoke: 200, marks: 700, rate: 0.6 } },
+  med: { id: 'med', pr: 1.6, aa: true, car: 0.85, tex: 0.75, stageTex: 1, world: { shadows: true, shadowMap: 1024, trees: 0.8, std: false, sky: 2048, air: 0.8 }, fx: { smoke: 320, marks: 1200, rate: 0.85 } },
+  high: { id: 'high', pr: 2, aa: true, car: 1, tex: 1, stageTex: 1, world: { shadows: true, shadowMap: 2048, trees: 1, std: true, sky: 2048, air: 1 }, fx: { smoke: 460, marks: 1800, rate: 1 } },
+};
+const FONTS = ["italic 900 40px 'Barlow Condensed'", "700 40px 'Barlow Condensed'", "600 16px 'Barlow Semi Condensed'", "40px 'Racing Sans One'", "40px 'Permanent Marker'", "40px 'Black Ops One'", "40px 'Dela Gothic One'", "40px 'Anton'", "40px 'Monoton'", "40px 'Press Start 2P'"];
+
+class App {
+  constructor() {
+    this.store = store; this.canvas = document.getElementById('gl'); this.hudRoot = document.getElementById('hud'); this.session = null; this.world = null; this.scale = 1; this.ft = 1 / 60; this.held = false; this.dirty = true;
+    this.demoted = 0; this.q = PRESET[this.pickQuality()]; let r; try { r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.q.aa, powerPreference: 'high-performance', stencil: false }); } catch { throw new Error('webgl'); }
+    this.r = r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.info.autoReset = true;
+    this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => location.reload());
+    this.snd = new Sound({ master: this.opt.master, engine: this.opt.engine, fx: this.opt.fx, music: this.opt.music }); this.input = new Input(this.opt);
+    Object.assign(this.input.on, { camera: () => this.camera(), pause: () => this.pause(), reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1) });
+  }
+  get opt() { return store.opt; }
+  pickQuality() {
+    const o = store.opt.quality; if (PRESET[o]) return o; const mem = navigator.deviceMemory ?? 4, cpu = navigator.hardwareConcurrency ?? 4, small = matchMedia('(pointer: coarse)').matches; if (store.d.seen.slow) return 'low'; if (mem <= 2 || cpu <= 2) return 'low'; return small ? 'med' : 'high';
+  }
+  setQuality() { this.q = PRESET[this.pickQuality()]; this.scale = 1; this.cap = 1; this.world?.w.dispose(); this.world = null; const st = this.stage; if (st.view) { st.view.dispose(); st.view = null; } st.show(store.def, store.setup); this.resize(); }
+  async start() {
+    const bar = document.getElementById('bar'), msg = document.getElementById('boot-msg'), step = async (p, t) => { bar.style.transform = `scaleX(${p})`; if (t) msg.textContent = t; await paint(); };
+    await step(0.15, 'Unpacking the paint'); await Promise.race([Promise.allSettled(FONTS.map((f) => document.fonts.load(f, 'FULL LOCK 86'))).then(() => document.fonts.load("40px 'FL Kanji'", '全開峠')), new Promise((r) => setTimeout(r, 6000))]);
+    await step(0.45, 'Rolling the car in'); this.stage = new Stage(this); await step(0.7); this.stage.show(store.def, store.setup); this.resize(); await step(0.9, 'Lights on');
+    this.ui = new UI(this); this.ui.go('home', {}, true); this.stage.frame(0, this.w, this.h); this.r.compile(this.stage.scene, this.stage.cam); await step(1);
+    addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus()) this.pause(true); });
+    const wake = () => { this.snd.unlock(); this.tune(); }; for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
+    document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));
+  }
+  // Plays whichever track suits the moment.
+  tune() { const s = this.session; this.snd.music(this.loading ? null : s ? (s.cfg.mode === 'race' || s.cfg.mode === 'time' ? 'race' : 'drift') : 'menu'); }
+  resize() {
+    const w = Math.max(1, innerWidth), hh = Math.max(1, innerHeight); this.w = w; this.h = hh; const pr = Math.min(devicePixelRatio || 1, this.q.pr) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, hh, false); this.session?.resize(w / hh); this.ui?.layout(); this.dirty = true;
+  }
+  loop(now) {
+    requestAnimationFrame((t) => this.loop(t)); const raw = (now - this.last) / 1000; this.last = now; if (this.lost || this.loading || document.hidden) return; const dt = clamp(raw, 0, 0.09), s = this.session;
+    if (s) { if (this.held && !this.dirty) return; if (!this.held) s.frame(dt, this.h * this.r.getPixelRatio()); this.r.toneMappingExposure = s.exposure; this.r.render(s.scene, s.cam); }
+    else { if (this.ui.solid && !this.dirty) return; this.stage.frame(dt, this.w, this.h); this.r.toneMappingExposure = this.stage.exposure; this.r.render(this.stage.scene, this.stage.cam); }
+    this.dirty = false; if (raw < 0.25) this.adapt(raw, now);
+  }
+  // Trades resolution for frame rate, slowly, so the picture never pumps.
+  adapt(dt, now) {
+    this.ft += (dt - this.ft) * 0.04; if (now - (this.at ?? 0) < 1600) return; if (this.ft > 1 / 47 && this.scale > 0.55) { this.scale = Math.max(0.55, this.scale * 0.87); this.cap = Math.min(this.cap ?? 1, this.scale * 1.08); this.at = now; this.resize(); }
+    else if (this.ft < 1 / 56 && this.scale < (this.cap ?? 1) - 0.01 && now - (this.at ?? 0) > 9000) { this.scale = Math.min(this.cap ?? 1, this.scale * 1.08); this.at = now; this.resize(); }
+    else if (this.ft > 1 / 34 && this.scale <= 0.56 && this.opt.quality === 'auto' && this.session && this.q.id !== 'low') { this.slow = (this.slow ?? 0) + 1; this.at = now; if (this.slow > 3) { store.d.seen.slow = 1; store.save(); } }
+  }
+
+  // ---------- going out on track ----------
+  async drive(cfg) {
+    if (this.loading) return; this.loading = true; this.tune(); this.held = false; const step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
+    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low') this.q = { ...PRESET.low, pr: this.q.pr }; const s = new Session(this, cfg);
+    try { await s.load(step); } catch (e) { console.error(e); s.dispose(); this.loading = false; this.ui.go('home', {}, true); this.ui.toast('That track would not load. Try again.'); return; }
+    this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.el, this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.clear(); this.snd.unlock(); await step(1, 'Go'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save();
+  }
+  leave(to = 'home', arg) { this.held = false; const s = this.session; this.session = null; s?.dispose(); this.input.live = false; this.input.clear(); this.hudRoot.replaceChildren(); this.hudRoot.className = ''; this.stage.show(store.def, store.setup); this.dirty = true; this.tune(); this.ui.go(to, arg ?? {}, true); }
+  retry() { this.held = false; this.session.reset(); this.input.live = true; this.hudRoot.className = 'on'; this.ui.driving(); }
+  pause(auto) { const s = this.session; if (!s || this.held || this.loading || s.state === 'done' || s.state === 'hold') return; this.held = true; this.input.clear(); s.hush(); this.ui.go('pause', { auto }, true); }
+  resume() { this.held = false; this.last = performance.now(); this.ui.driving(); }
+  camera() { const s = this.session; if (!s || this.held) return; this.opt.cam = (this.opt.cam + 1) % CAMS.length; store.save(); s.hud.say(CAMS[this.opt.cam] + ' camera', 1.2); this.snd.ui('tap'); }
+  shift(d) { const s = this.session; if (s && this.opt.manual && s.state === 'run') s.me.car.shift?.(d); }
+  onFinish(r) { this.input.live = false; this.hudRoot.className = 'over'; this.ui.go('results', { r }, true); }
+  onPass(p) { this.hudRoot.className = 'over'; this.ui.go('pass', p, true); }
+}
+
+const boot = async () => {
+  try { const app = new App(); globalThis.FL = app; await app.start(); } catch (e) { console.error(e); document.getElementById('boot-msg').textContent = e.message === 'webgl' ? 'This browser cannot draw 3D. Try Chrome or Safari with hardware acceleration on.' : 'Something broke while loading. Refresh to try again.'; document.getElementById('boot').classList.add('bad'); }
+};
+boot();

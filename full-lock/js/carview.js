@@ -41,7 +41,7 @@ export class CarView {
   // Rebuilds only what changed between two setups.
   apply(setup, fast = false) {
     const s = this.setup = setup, def = this.def, wide = KITS.wide[s.kit.wide]?.w ?? 0;
-    const kitKey = JSON.stringify([s.kit, s.popup]), rimKey = JSON.stringify([s.rim.style, wide]);
+    const kitKey = JSON.stringify([s.kit, s.popup, s.parts?.weight >= 3]), rimKey = JSON.stringify([s.rim.style, wide]);
     if (kitKey !== this.kitKey) { this.kitKey = kitKey; this.buildShell(s, wide); }
     if (rimKey !== this.rimKey) { this.rimKey = rimKey; this.buildWheels(s, wide); }
     const f = FINISHES[s.livery.finish] ?? FINISHES.gloss;

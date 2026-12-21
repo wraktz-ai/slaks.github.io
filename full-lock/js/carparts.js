@@ -19,7 +19,7 @@ export const RIMS = {
   fan: { name: 'Aero Disc', fan: 20, dish: 0.012, price: 3000 },
 };
 
-function rimHoles(st, Rr) {
+export function rimHoles(st, Rr) {
   const holes = [], arc = (r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [Math.cos(a) * r, Math.sin(a) * r]; });
   if (st.spokes) {
     const { n, w, split, ri = 0.3, fork, twist = 0 } = st.spokes, angs = [];
@@ -191,6 +191,11 @@ export function addAero(S, def, pr, kit) {
     blade(S, pts, race ? 0.09 : 0.03, 0.02, 0.0, dark, 'trim', 0.2);
     const y = pr.map(1, 0.02, 0).y, z = pr.zF - pr.map(1, 0.02, 0).s, n = race ? 4 : 2;
     for (let i = 0; i < n; i++) { const x = (i + 0.5) * def.W * 0.32 / n; for (const s of [1, -1]) plate(S.trim, [[z + 0.24, y - 0.045], [z - (race ? 0.09 : 0.03), y - 0.05], [z - (race ? 0.09 : 0.03), y + (race ? 0.09 : 0.06)], [z + 0.05, y + 0.06]], s * x, 0.01, dark); }
+  }
+  if (kit.hood === 'scoop') { // ram scoop, open at the front and faired into the bonnet at the back
+    const e = def.cab.ws[0] - 0.13, n = Math.min(0.66, e * 0.45), a = e - n, h = 0.095, y = (s, x) => pr.yTop(s, Math.min(1, Math.abs(x) / pr.f.hw(s))), P = (s, x, d, m, k = 1) => ({ x, y: y(s, x) + d, z: pr.zF - s, nx: m[0], ny: m[1], nz: m[2], k }), U = [FLAT_UV, FLAT_UV, FLAT_UV], w0 = 0.23, w1 = 0.28, N = 6, up = [0, 0.99, -0.14], quad = (S2, A, B, C, D, c, u) => { S2.tri(A, B, C, c, u); S2.tri(A, C, D, c, u); };
+    const H = (t) => h * (1 - t * t * 0.55 - t * 0.45) + 0.004; for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, s0 = a + n * t0, s1 = a + n * t1, q0 = lerp(w0, w1, t0), q1 = lerp(w0, w1, t1); for (const [f0, f1] of [[-1, 0], [0, 1]]) quad(S.paint, P(s0, f0 * q0, H(t0), up), P(s0, f1 * q0, H(t0), up), P(s1, f1 * q1, H(t1), up), P(s1, f0 * q1, H(t1), up), paint, U); for (const s of [1, -1]) quad(S.paint, P(s0, s * q0, H(t0), [s, 0.25, 0]), P(s0, s * (q0 + 0.03), -0.01, [s, 0.25, 0], 0.8), P(s1, s * (q1 + 0.03), -0.01, [s, 0.25, 0], 0.8), P(s1, s * q1, H(t1), [s, 0.25, 0]), paint, U); }
+    const fr = [0, 0, 1]; quad(S.trim, P(a, -w0, H(0), fr), P(a, w0, H(0), fr), P(a, w0 + 0.03, -0.01, fr), P(a, -w0 - 0.03, -0.01, fr), [0.004, 0.004, 0.005]); for (const s of [-0.5, 0, 0.5]) S.trim.add(new THREE.BoxGeometry(0.008, h * 0.85, 0.01), [0.1, 0.1, 0.1], mat(s * w0, y(a, s * w0) + h * 0.45, pr.zF - a + 0.004));
   }
   if (kit.wide > 1.2) { // riveted arch rings
     for (const i of [0, 1]) for (const s of [1, -1]) {

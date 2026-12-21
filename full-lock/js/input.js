@@ -1,0 +1,52 @@
+// Steering and pedals from touch, tilt, keyboard or gamepad, blended into one set of controls.
+import { clamp } from './util.js';
+import { h, icon } from './dom.js';
+
+export class Input {
+  constructor(opt) {
+    this.opt = opt; this.steer = 0; this.gas = this.brake = this.hand = this.nos = 0; this.keys = new Set(); this.ptr = new Map(); this.on = {}; this.el = h('div.ctl'); this.tiltV = 0; this.tilt0 = null; this.look = { x: 0, y: 0, held: false }; this.pad = {}; this.touch = matchMedia('(pointer: coarse)').matches; this.stick = null; this.wheelA = 0; this.live = false; this.build();
+    const L = (t, e, f, o) => t.addEventListener(e, f, o); this.kd = (e) => { if (!this.live || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.code; if (/^(Arrow|Space)/.test(k)) e.preventDefault(); if (e.repeat) return; this.keys.add(k); const m = { KeyC: 'camera', KeyR: 'reset', Escape: 'pause', KeyP: 'pause', KeyE: 'up', KeyQ: 'down' }[k]; if (m) this.on[m]?.(); this.used('keys'); }; this.ku = (e) => this.keys.delete(e.code); L(window, 'keydown', this.kd); L(window, 'keyup', this.ku); L(window, 'blur', () => { this.keys.clear(); this.ptr.clear(); this.paint(); });
+    L(this.el, 'pointerdown', (e) => this.down(e)); L(this.el, 'pointermove', (e) => this.move(e)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) L(this.el, t, (e) => this.up(e)); L(this.el, 'contextmenu', (e) => e.preventDefault()); L(this.el, 'touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    this.ori = (e) => { const a = screen.orientation?.angle ?? window.orientation ?? 0; let v = a === 90 ? e.beta : a === -90 || a === 270 ? -e.beta : a === 180 ? -e.gamma : e.gamma; if (v == null) return; if (this.tilt0 == null) this.tilt0 = 0; this.tiltV = v; };
+    L(window, 'deviceorientation', (e) => this.opt.steer === 'tilt' && this.ori(e));
+  }
+  used(k) { const t = k === 'touch'; if (this.touch === t) return; this.touch = t; this.el.classList.toggle('off', !t); }
+  // iOS asks for permission before it shares tilt, and only from a tap.
+  static async askTilt() { try { const D = window.DeviceOrientationEvent; if (!D) return false; if (D.requestPermission) return (await D.requestPermission()) === 'granted'; return true; } catch { return false; } }
+
+  build() {
+    const o = this.opt, b = (c, label, ic) => h('div.k.k-' + c, { 'data-c': c, role: 'button', 'aria-label': label }, icon(ic), c === 'gas' ? h('span', 'GAS') : c === 'brake' ? h('span', 'BRAKE') : null), L = h('div.side.s-l'), R = h('div.side.s-r');
+    if (o.steer === 'pads') L.append(b('left', 'Steer left', 'left'), b('right', 'Steer right', 'right')); else if (o.steer === 'stick') L.append(h('div.stick', { 'data-c': 'stick', 'aria-label': 'Steering slider' }, h('i', icon('left')), this.knob = h('b'), h('i', icon('right')))); else if (o.steer === 'wheel') L.append(this.wheel = h('div.wheel', { 'data-c': 'wheel', 'aria-label': 'Steering wheel' }, icon('wheel')));
+    const drv = h('div.drv', h('div.col', this.nosEl = b('nos', 'Nitro', 'nitro'), b('hand', 'Handbrake', 'hand')), h('div.row', b('brake', 'Brake', 'pedal'), o.autogas ? null : b('gas', 'Gas', 'pedal'))); R.append(drv); if (o.manual) R.prepend(h('div.shift', b('down', 'Shift down', 'minus'), b('up', 'Shift up', 'plus')));
+    this.el.replaceChildren(L, R); this.el.classList.toggle('off', !this.touch); this.el.classList.toggle('flip', !!o.side); this.nosEl.hidden = true;
+  }
+  showNos(on) { this.nosEl.hidden = !on; }
+  hit(x, y, group) { for (const k of this.el.querySelectorAll('[data-c]')) { if (k.hidden || !group.includes(k.dataset.c)) continue; const r = k.getBoundingClientRect(), p = 14; if (x > r.left - p && x < r.right + p && y > r.top - p && y < r.bottom + p) return k.dataset.c; } return null; }
+  down(e) {
+    this.used(e.pointerType === 'mouse' ? 'touch' : 'touch'); const c = e.target.closest?.('[data-c]')?.dataset.c; try { this.el.setPointerCapture(e.pointerId); } catch {}
+    const p = { c: c ?? 'look', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; if (c === 'up' || c === 'down') this.on[c]?.(); if (c === 'stick') { const r = e.target.closest('[data-c]').getBoundingClientRect(); p.x0 = r.left + r.width / 2; p.w = r.width * 0.36; } if (c === 'wheel') { const r = this.wheel.getBoundingClientRect(); p.cx = r.left + r.width / 2; p.cy = r.top + r.height / 2; p.a = Math.atan2(p.y - p.cy, p.x - p.cx); }
+    this.ptr.set(e.pointerId, p); if (this.opt.buzz && c && c !== 'stick' && c !== 'wheel') navigator.vibrate?.(8); this.paint();
+  }
+  move(e) {
+    const p = this.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (p.c === 'left' || p.c === 'right') p.c = this.hit(p.x, p.y, ['left', 'right']) ?? p.c; else if (['gas', 'brake', 'hand', 'nos', 'slip'].includes(p.c)) p.c = this.hit(p.x, p.y, ['gas', 'brake', 'hand', 'nos']) ?? p.c; else if (p.c === 'wheel') { const a = Math.atan2(p.y - p.cy, p.x - p.cx); let d = a - p.a; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; p.a = a; this.wheelA = clamp(this.wheelA + d, -2.1, 2.1); } else if (p.c === 'look') { this.look.x += dx; this.look.y += dy; }
+    this.paint();
+  }
+  up(e) { if (this.ptr.delete(e.pointerId)) this.paint(); }
+  has(c) { for (const p of this.ptr.values()) if (p.c === c) return true; return false; }
+  paint() { for (const k of this.el.querySelectorAll('.k')) k.classList.toggle('on', this.has(k.dataset.c)); this.look.held = this.has('look'); }
+
+  // + steer = left, like the physics.
+  read(dt) {
+    const K = (...a) => a.some((k) => this.keys.has(k)), o = this.opt; let dig = (K('ArrowLeft', 'KeyA') || this.has('left') ? 1 : 0) - (K('ArrowRight', 'KeyD') || this.has('right') ? 1 : 0), ana = null; let gas = K('ArrowUp', 'KeyW') || this.has('gas') ? 1 : 0, brake = K('ArrowDown', 'KeyS') || this.has('brake') ? 1 : 0, hand = K('Space') || this.has('hand') ? 1 : 0, nos = K('ShiftLeft', 'ShiftRight', 'KeyN') || this.has('nos') ? 1 : 0;
+    for (const p of this.ptr.values()) if (p.c === 'stick') ana = -clamp((p.x - p.x0) / p.w, -1, 1);
+    if (o.steer === 'wheel') { if (!this.has('wheel')) this.wheelA *= Math.exp(-9 * dt); if (Math.abs(this.wheelA) > 0.01 || this.has('wheel')) ana = -clamp(this.wheelA / 1.9, -1, 1); if (this.wheel) this.wheel.firstChild.style.transform = `rotate(${this.wheelA}rad)`; }
+    if (o.steer === 'tilt' && this.touch) { const v = this.tiltV * (o.tilt ?? 1), d = Math.abs(v) < 1.5 ? 0 : (Math.abs(v) - 1.5) * Math.sign(v); ana = -clamp(d / 21, -1, 1); }
+    const g = navigator.getGamepads ? [...navigator.getGamepads()].find((q) => q && q.connected && q.mapping === 'standard') : null;
+    if (g) { const x = g.axes[0], B = (i) => g.buttons[i]?.value ?? 0; if (Math.abs(x) > 0.12) { ana = -Math.sign(x) * Math.pow((Math.abs(x) - 0.12) / 0.88, 1.3); this.used('pad'); } if (B(7) > 0.05) { gas = Math.max(gas, B(7)); this.used('pad'); } if (B(6) > 0.05) brake = Math.max(brake, B(6)); if (B(0) > 0.5) hand = 1; if (B(2) > 0.5) nos = 1; for (const [i, m] of [[3, 'camera'], [9, 'pause'], [5, 'up'], [4, 'down'], [8, 'reset']]) { const v = B(i) > 0.5; if (v && !this.pad[i]) this.on[m]?.(); this.pad[i] = v; } }
+    if (ana != null && !dig) { const r = 14 * dt; this.steer += clamp(ana - this.steer, -r, r); } else { const same = dig * this.steer >= 0, r = (dig ? (same ? 3.9 : 8) : 6.5) * dt; this.steer += clamp(dig - this.steer, -r, r); }
+    if (this.knob) this.knob.style.transform = `translateX(${(-this.steer * 100).toFixed(1)}%)`;
+    if (o.autogas && !brake) gas = 1; const ramp = (a, b, u, d) => a + clamp(b - a, -d * dt, u * dt); this.gas = ramp(this.gas, gas, 9, 14); this.brake = ramp(this.brake, brake, 7, 14); this.hand = hand; this.nos = nos; this.raw = { gas, brake }; return this;
+  }
+  clear() { this.keys.clear(); this.ptr.clear(); this.steer = this.gas = this.brake = this.hand = this.nos = this.wheelA = 0; this.look.x = this.look.y = 0; this.paint(); }
+}
