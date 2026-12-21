@@ -158,7 +158,7 @@ export class Car {
     const xr = this.rpm / d.red; this.limiter = xr > 0.985 && !free;
     if (this.limiter) this.cut = 0.035; else if (this.cut > 0) this.cut -= dt;
     const spool = gas * smooth(0.25, 0.6, xr), pb = this.boost; this.boost = damp(this.boost, spool, spool > this.boost ? 3.2 - d.turbo * 2.2 : 6, dt);
-    if (pb > 0.45 && gas < 0.2 && this.lastGas > 0.5 && d.turbo) this.bov = pb; else this.bov = 0; this.lastGas = gas;
+    if (pb > 0.45 && gas < 0.2 && this.lastGas > 0.5 && d.turbo) this.bov = pb; this.lastGas = gas; // the sound code clears bov
     let T = d.torque(Math.max(xr, 0.12)) * gas * (1 - d.turbo * (1 - this.boost) * 0.75);
     this.nosOn = false;
     if (u.nos > 0.3 && d.nitro && this.nos > 0 && gas > 0.3 && !this.reverse) { this.nosOn = true; this.nos = Math.max(0, this.nos - dt / (2.6 + d.nitro)); T += d.nosHp * 745.7 / Math.max(this.rpm * Math.PI / 30, 350); }
