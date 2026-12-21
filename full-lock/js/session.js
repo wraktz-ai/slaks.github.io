@@ -4,7 +4,7 @@ import { Track, trackById } from './tracks.js';
 import { World } from './world.js';
 import { CarView } from './carview.js';
 import { CAR } from './cars.js';
-import { Car, DT, collide, ENGINES } from './physics.js';
+import { Car, DT, G, collide, ENGINES } from './physics.js';
 import { Racer, Tandem, DriftBot, driftLine, guideFor, lineFor, refLap } from './ai.js';
 import { Effects, Trail, contactShadow, LampGlow, underglow } from './fx.js';
 import { DriftScore, Judge } from './score.js';
@@ -15,7 +15,7 @@ import { clamp, damp, lerp, smooth, wrapPi, rad, TAU } from './util.js';
 // How much of a lap each tandem pass lasts.
 export const PASS = { park: 1.9, minami: 0.98, sakura: 0.6, harbor: 0.94, neon: 0.64, canyon: 0.42, snow: 0.92 };
 export const CAMS = ['Chase', 'Far', 'Hood', 'Drone'];
-export const MEDALS = [1.16, 1.07, 1.0]; // bronze, silver and gold as shares of the reference lap
+export const MEDALS = [1.26, 1.13, 1.03]; // bronze, silver and gold as shares of the reference lap
 const isDrift = (m) => m !== 'race' && m !== 'time';
 
 export class Session {
@@ -50,14 +50,14 @@ export class Session {
   reset() {
     const { cfg, track: T, me } = this, n = this.others.length; this.T = 0; this.lapT = 0; this.bestLap = null; this.lapsDone = []; this.cd = 3.6; this.lit = -1; this.state = 'count'; this.acc = 0; this.over = 0; this.fx.clear(); this.app.input.clear(); this.stuck = 0; this.wrong = 0; this.orb = this.orbY = 0; this.auto = null; this.rec = []; this.recT = 0; this.passK = 0; this.gap = 99; this.told = false; this.result = null; this.next = null; this.passed = false; this.cy = null; if (this.score) { this.score = new DriftScore(T); for (const f of this.flags ?? []) f.m.color.set('#ffd400'); }
     const grid = (k) => ({ i: -Math.round((12 + k * 8) / T.step), lat: k % 2 ? 2.3 : -2.3 }), put = (e, i, lat, v = 0) => { const q = T.fill({}, T.idx(i)), p = T.offset(q, clamp(lat, -q.hw + 1.4, q.hw - 1.4)), ci = Math.atan2(q.tx, q.tz); e.car.reset(p.x, p.z, ci, v); e.q = {}; e.lap = i < 0 ? -1 : 0; e.maxLap = 0; e.done = 0; e.prog = 0; e.ls = T.idx(i) * T.step; e.trail.w = [{}, {}, {}, {}]; T.locate(p.x, p.z, e.q, true); };
-    if (cfg.mode === 'race') { const slot = n; this.others.forEach((o, k) => { put(o, grid(k).i, grid(k).lat); o.ai = new Racer(o.car, T, { skill: o.skill, name: o.name }); o.ai.go = false; }); const g = grid(slot); put(me, g.i, g.lat); }
+    if (cfg.mode === 'race') { const slot = n; this.others.forEach((o, k) => { put(o, grid(k).i, grid(k).lat); o.ai = new Racer(o.car, T, { skill: o.skill, name: o.name }); o.ai.go = false; }); const g = grid(slot); put(me, g.i, g.lat); this.others.forEach((o, k) => { o.place = k + 1; }); me.place = n + 1; }
     else if (cfg.mode === 'tandem') { this.round = 0; this.marksT = { me: [], ot: [] }; this.startPass(); }
     else { put(me, -Math.round(16 / T.step), 0); if (this.ghost) this.ghost.view.group.visible = false; }
     this.camA = me.car.psi + (cfg.mode === 'free' ? 0 : 2.5); this.swoop = cfg.mode === 'free' ? 0 : 1; if (cfg.mode === 'free') { this.cd = 0; this.go(); } this.world.setStart(0, false); this.hud?.shout('');
   }
   startPass() {
     const { track: T, me } = this, o = this.others[0], lead = this.round % 2 === 0; this.role = lead ? 'lead' : 'chase'; const i0 = -Math.round(10 / T.step), a = T.fill({}, T.idx(i0)), b = T.fill({}, T.idx(i0 - Math.round(8 / T.step))), my = lead ? a : b, his = lead ? b : a; me.car.reset(my.x, my.z, Math.atan2(my.tx, my.tz)); me.q = {}; T.locate(me.car.x, me.car.z, me.q, true); me.lap = -1; me.ls = me.q.s; o.car.reset(his.x, his.z, Math.atan2(his.tx, his.tz)); o.ai ??= new Tandem(o.car, T, { skill: o.skill }); o.ai.scale = lerp(0.8, 0.97, o.skill); o.ai.place(his.fi); me.trail.w = [{}, {}, {}, {}]; o.trail.w = [{}, {}, {}, {}];
-    this.judge = { me: new Judge(T, this.dline, this.role), ot: new Judge(T, this.dline, lead ? 'chase' : 'lead') }; this.passLen = PASS[T.def.id] * T.len; this.passK = 0; this.cd = 3.6; this.lit = -1; this.state = 'count'; this.T = 0; this.fx.clear(); this.camA = me.car.psi + 2.2; this.swoop = 1; this.app.input.clear();
+    this.judge = { me: new Judge(T, this.dline, this.role), ot: new Judge(T, this.dline, lead ? 'chase' : 'lead', lerp(0.48, 0.97, o.skill) + (Math.random() - 0.5) * 0.05) }; this.passLen = PASS[T.def.id] * T.len; this.passK = 0; this.cd = 3.6; this.lit = -1; this.state = 'count'; this.T = 0; this.fx.clear(); this.camA = me.car.psi + 2.2; this.swoop = 1; this.app.input.clear();
   }
   go() { this.state = 'run'; this.world.setStart(5, true); this.world.goT = 2.5; for (const o of this.others) if (o.ai instanceof Racer) { o.ai.go = true; o.ai.stuck = 0; } }
 
@@ -66,7 +66,7 @@ export class Session {
   tick() {
     const { me, others, track: T, cfg } = this, c = me.car, run = this.state !== 'count';
     if (this.auto) this.auto.think(DT, [c, ...others.map((o) => o.car)], c); const over = this.place(c, me.q); c.guide = this.drift ? guideFor(T, this.auto?.line ?? this.dline, c, me.q) : null;
-    if (run) c.step(DT); else { c.px = c.x; c.pz = c.z; c.ppsi = c.psi; c.rpm = damp(c.rpm, lerp(c.d.idle, c.d.red * 0.93, c.in.gas) * (1 + Math.sin(this.cd * 60) * 0.012), 7, DT); c.angR += c.in.gas > 0.5 && this.cd < 1.2 ? 22 * DT : 0; c.slipR = c.in.gas > 0.5 && this.cd < 1.2 ? 6 : 0; }
+    if (run && !this.auto && !this.drift) this.aid(c, me.q); if (run) c.step(DT); else { c.px = c.x; c.pz = c.z; c.ppsi = c.psi; c.rpm = damp(c.rpm, lerp(c.d.idle, c.d.red * 0.93, c.in.gas) * (1 + Math.sin(this.cd * 60) * 0.012), 7, DT); c.angR += c.in.gas > 0.5 && this.cd < 1.2 ? 22 * DT : 0; c.slipR = c.in.gas > 0.5 && this.cd < 1.2 ? 6 : 0; }
     this.track1(me);
     for (const o of others) {
       if (cfg.mode === 'tandem') continue; if (run) o.ai.think(DT, [c, ...others.map((k) => k.car)], c); this.place(o.car, o.q); if (run) o.car.step(DT); this.track1(o);
@@ -76,6 +76,16 @@ export class Session {
     if (run && this.score) { this.score.update(DT, c, me.q, c.hit); for (const e of this.score.ev) this.event(e); this.score.ev.length = 0; }
     if (c.hit > 0.8) this.bump(c); c.hit = 0; for (const o of others) { if (o.car.hit > 3 && Math.hypot(o.car.x - c.x, o.car.z - c.z) < 60) this.fx.sparks(o.car.hitX, o.q.y + 0.4, o.car.hitZ, o.car.wx, o.car.wz, 6); o.car.hit = 0; }
     if (run) { this.T += DT; if (me.lap >= 0) this.lapT += DT; } void over;
+  }
+  // Help for race driving: the car follows the bend by itself up to a point, and slows for corners it could not make. The player's steering is added on top.
+  aid(c, q) {
+    const k = c.opt.assist, v = c.speed, T = this.track, I = this.inp; this.aidS = 0; if (!k || !I || v < 5 || c.in.hand) return; const Ld = 4 + v * 0.42, t = T.fill(this.at ??= {}, q.fi + Ld / T.step), err = clamp(wrapPi(Math.atan2(t.tx, t.tz) - Math.atan2(c.wx, c.wz)), -1, 1), x = clamp(v * v * err / Ld / (c.d.muF * T.grip * G), -0.94, 0.94);
+    let a = Math.sign(x) * (1 - Math.sqrt(1 - Math.abs(x))) * 0.98 * 0.8 * k; if (a * I.steer < 0) a *= 1 - Math.abs(I.steer); this.aidS = a; c.in.steer = clamp(I.steer + a * (1 - 0.45 * Math.abs(I.steer)), -1, 1);
+    if (k < 1) return; this.vA ??= new Racer(c, T, { skill: 1 }).v; const vt = this.vA[T.idx(Math.round(q.fi + (2 + v * 0.14) / T.step))] * 1.05, over = v / vt - 1; c.in.gas = over > 0 ? Math.min(I.gas, clamp(1 - over * 14, 0, 1)) : I.gas; c.in.brake = over > 0.03 ? Math.max(I.brake, clamp((over - 0.03) * 6, 0, 0.9)) : I.brake;
+  }
+  // Keeps the field together. Rivals drive at the pace of the event, ease off when they get away and push on when left behind.
+  pack() {
+    const { cfg, me, others } = this, P = cfg.pace ?? 1, n = Math.max(1, others.length - 1); others.forEach((o, i) => { const g = o.prog - me.prog, p = P * (others.length > 1 ? 1.025 - lerp(0.13, 0.055, clamp((P - 0.8) / 0.2, 0, 1)) * i / n : 1); o.ai.boost = g > 0 ? p * (1 - clamp(g / 75, 0, 1) * (cfg.band ?? 0.16)) : Math.min(1.045, p * (1 + clamp(-g / 60, 0, 1) * 0.12)); });
   }
   // Counts laps by watching the start line go by.
   track1(e) {
@@ -90,13 +100,13 @@ export class Session {
 
   tandem(dt, run) {
     const { me, track: T } = this, o = this.others[0], a = o.ai, c = me.car, lead = this.role === 'lead';
-    if (lead) a.chase(dt, { fi: me.q.fi, lat: me.q.lat, hw: me.q.hw }, run ? c.speed : 0, c.beta, lerp(9.5, 6.4, o.skill) + (this.T < 3 ? 2 : 0)); else a.lead(dt, run && this.state === 'run' || this.state === 'done'); o.q = a.q;
+    if (lead) a.chase(dt, { fi: me.q.fi, lat: me.q.lat, hw: me.q.hw }, run ? c.speed : 0, c.beta, lerp(9.5, 6.4, o.skill) + (this.T < 3 ? 2 : 0)); else { a.scale = damp(a.scale, lerp(0.8, 0.97, o.skill) * (1 + clamp((8.5 - this.gap) * 0.03, -0.18, 0.14)), 2.5, dt); a.lead(dt, run && this.state === 'run' || this.state === 'done'); } o.q = a.q;
     if (!run) return; const h = collide(c, o.car); if (h) { a.push += clamp((o.car.x - c.x) * a.q.tz - (o.car.z - c.z) * a.q.tx, -1, 1) * 0.6; a.v *= 0.97; if (lead) { a.v *= 0.9; this.judge.ot.pen += 1.5; c.hit = Math.min(c.hit, 1); } } o.car.hit = 0;
     this.gap = Math.hypot(o.car.x - c.x, o.car.z - c.z); if (this.state !== 'run') return;
     this.judge.me.update(dt, { v: c.speed, beta: c.beta, x: c.x, z: c.z }, me.q, o.car, c.hit, c.off); this.judge.ot.update(dt, { v: o.car.speed, beta: o.car.beta, x: o.car.x, z: o.car.z }, a.q, c); for (const e of this.judge.me.ev) this.hud.pop(e === 'hit' ? 'CONTACT' : 'SPIN', 0, 'bad'); this.judge.me.ev.length = 0;
     // the pass ends when the lead car has covered its distance
     const L = lead ? me : o; if (!lead) { const s = a.q.s; if (o.ls != null) { if (o.ls > T.len * 0.75 && s < T.len * 0.25) o.lap++; } else o.lap = -1; o.ls = s; o.prog = o.lap * T.len + s; } this.passK = L.prog / this.passLen;
-    if (!lead) { let ahead = (me.q.fi - a.q.fi) % T.n; if (ahead > T.n / 2) ahead -= T.n; if (ahead < -T.n / 2) ahead += T.n; ahead *= T.step; if (ahead > 2.5 && !this.passed) { this.passed = true; this.judge.me.pen += 12; this.hud.pop('OVERTAKE', 0, 'bad'); } else if (ahead < 0) this.passed = false; }
+    if (!lead) { let ahead = (me.q.fi - a.q.fi) % T.n; if (ahead > T.n / 2) ahead -= T.n; if (ahead < -T.n / 2) ahead += T.n; ahead *= T.step; if (ahead > 2.5 && !this.passed) { this.passed = true; this.judge.me.pen += 8; this.hud.pop('OVERTAKE', 0, 'bad'); } else if (ahead < 0) this.passed = false; }
     const far = this.gap > 75 && this.T > 6; if (this.passK >= 1 || (far && this.T > 12) || this.T > 150) this.endPass();
   }
   endPass() {
@@ -132,10 +142,10 @@ export class Session {
   // ---------- each frame ----------
   frame(dt, H) {
     const { app, me, others, cfg } = this, I = app.input.read(dt), c = me.car, live = this.state === 'run' || this.state === 'count';
-    if (!this.auto && live) Object.assign(c.in, { steer: I.steer, gas: I.gas, brake: I.brake, hand: I.hand, nos: I.nos });
+    this.inp = { steer: I.steer, gas: I.gas, brake: I.brake, hand: I.hand, nos: I.nos }; if (!this.auto && live) Object.assign(c.in, this.inp);
     if (this.state === 'count') { this.cd -= dt; const n = this.cd > 3 ? 0 : this.cd > 2 ? 1 : this.cd > 1 ? 3 : 5; if (n !== this.lit) { this.lit = n; if (n) { app.snd.ui('count'); this.hud.shout(String(n === 1 ? 3 : n === 3 ? 2 : 1), 'num'); } this.world.setStart(n, false); } if (this.cd <= 0) { app.snd.ui('go'); this.hud.shout('GO', 'win'); this.go(); if (cfg.tips) this.tip = 0; } }
     this.acc = Math.min(this.acc + dt, DT * 11); while (this.acc >= DT) { this.tick(); this.acc -= DT; }
-    if (cfg.mode === 'race' && this.state !== 'count') { const all = [me, ...others].sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.prog - a.prog)); all.forEach((e, i) => { e.place = i + 1; }); if (this.state === 'run') for (const o of others) { const g = o.prog - me.prog; o.ai.boost = clamp(1 - clamp(g, -90, 90) / 90 * (g > 0 ? 0.075 : 0.045) * (cfg.rubber ?? 1), 0.9, 1.06); } }
+    if (cfg.mode === 'race' && this.state !== 'count') { const all = [me, ...others].sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.prog - a.prog)); all.forEach((e, i) => { e.place = i + 1; }); if (this.state === 'run') this.pack(); }
     if (this.state === 'run') { const along = c.wx * me.q.tx + c.wz * me.q.tz; this.wrong = along < -3 ? this.wrong + dt : 0; if (this.wrong > 1.2 && this.wrong - dt <= 1.2) this.hud.say('WRONG WAY'); this.stuck = c.speed < 1 && I.gas > 0.5 && this.T > 3 ? this.stuck + dt : 0; if (this.stuck > 2.6) this.recover(); this.tips(dt, I); }
     if (this.state === 'done') { this.over += dt; if (this.over > (cfg.mode === 'race' ? 2.2 : 1.9) && !this.told) { this.told = true; app.onFinish?.(this.result); } }
     if (this.world.goT > 0 && (this.world.goT -= dt) <= 0) this.world.setStart(0, false);
@@ -165,9 +175,11 @@ export class Session {
     if (mode === 2 && !done && sw <= 0) { const p = Math.sin(c.psi), r = Math.cos(c.psi), f = c.d.WB / 2 + 0.15; cam.position.set(g.x + p * f, g.y + 1.02 + c.pitch * 0.5, g.z + r * f); this.camL.set(g.x + p * 20 + Math.sin(want + this.orb) * 8, g.y + 0.5 + slope * 20, g.z + r * 20 + Math.cos(want + this.orb) * 8); cam.up.set(0, 1, 0); fov += 8; }
     else { this.cy = this.cy == null || !dt || Math.abs(this.cy - g.y) > 4 ? g.y : damp(this.cy, g.y, 14, dt); const y = this.cy + up * (1 + this.orbY * 1.6) - slope * dist * 0.72; this.camP.set(g.x - s * dist, Math.max(y, g.y + 0.6), g.z - t * dist); cam.position.copy(this.camP); this.camL.set(g.x + s * ahead, this.cy + look + slope * ahead, g.z + t * ahead); }
     if (this.app.opt.shake) { const sh = this.kick * 0.16 + smooth(45, 100, v) * 0.018 + (c.off ? smooth(4, 20, v) * 0.03 : 0) + this.nk * 0.015, n = performance.now() / 1000; cam.position.x += Math.sin(n * 71) * sh; cam.position.y += Math.sin(n * 83 + 2) * sh * 0.7; cam.position.z += Math.sin(n * 67 + 4) * sh; }
-    this.camP.copy(cam.position); cam.lookAt(this.camL); if (!done && sw <= 0 && this.app.opt.shake) cam.rotateZ(clamp(c.beta * 0.045 + c.r * 0.012, -0.06, 0.06)); this.fov = dt ? damp(this.fov ?? fov, fov, 5, dt) : fov; if (Math.abs(cam.fov - this.fov) > 0.02) { cam.fov = this.fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
+    this.camP.copy(cam.position); cam.lookAt(this.camL); if (!done && sw <= 0 && this.app.opt.shake) cam.rotateZ(clamp(c.beta * 0.045 + c.r * 0.012, -0.06, 0.06)); this.fov = dt ? damp(this.fov ?? fov, fov, 5, dt) : fov; if (Math.abs(cam.fov - this.fov) > 0.02) { cam.fov = this.fov; cam.updateProjectionMatrix(); } const ds = this.state === 'hold' || (this.state === 'done' && this.told) ? 1 : 0; if (Math.abs((this.sheet ?? 0) - ds) > 0.004) { this.sheet = damp(this.sheet ?? 0, ds, 5, dt); this.resize(); } cam.updateMatrixWorld();
   }
-  resize(a) { this.cam.aspect = a; this.cam.updateProjectionMatrix(); }
+  // The picture sits a little high, so the car clears the dials and the thumbs.
+  // With a results sheet open the car moves into the free part of the window.
+  resize(a = this.cam.aspect) { const c = this.cam, d = this.sheet ?? 0; c.aspect = a; c.setViewOffset(1000 * a, 1000, a > 1 ? 225 * a * d : 0, a < 1 ? lerp(45, 270, d) : 58, 1000 * a, 1000); }
 
   sounds(dt) {
     const S = this.app.snd; if (!S.ctx) return; const { me, others, cam } = this, c = me.car; this.eng ??= S.engine(ENGINES[me.setup.swap ?? me.def.spec.engine], { loud: me.setup.parts?.ecu ?? 0 }); if (!this.eng) return; this.eng.set(c, 1);

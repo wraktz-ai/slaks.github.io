@@ -1,6 +1,6 @@
 // Everything that ends up as paint: base colours, one-tap designs, decals and body details, drawn on the livery atlas.
 import * as THREE from '../vendor/three.module.min.js';
-import { ATLAS, CHARTS, chartPx, roundPoly } from './carbody.js';
+import { ATLAS, CHARTS, chartPx, roundPoly, profile } from './carbody.js';
 import { TAU, clamp, lerp, mix, luma, rng, alpha } from './util.js';
 
 const P = ATLAS.ppm;
@@ -341,9 +341,17 @@ export function decalAt(lv, hit, def, slack = 0.03) {
   return -1;
 }
 // Small side-on drawing of a design in the player's colours, for the picker.
+const shape = new Map();
+function silhouette(def) {
+  if (shape.has(def.id)) return shape.get(def.id); const pr = profile(def), N = 40, line = (f) => Array.from({ length: N + 1 }, (_, i) => f(i / N)).map((q) => [q.s, q.y]), path = (L) => { const p = new Path2D(); L.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))); p.closePath(); return p; };
+  const body = path([...line((t) => pr.map(0, t, 0)), ...line((t) => pr.map(t, 1, 0)), ...line((t) => pr.map(1, 1 - t, 0)), ...line((t) => pr.map(1 - t, 0, 1))]), cab = path([...line((t) => pr.cabMap(0, t, 0)), ...line((t) => pr.cabMap(t, 1, 0)), ...line((t) => pr.cabMap(1, 1 - t, 0))]), glass = path([...line((t) => pr.cabMap(0.05, 0.16 + t * 0.7, 1)), ...line((t) => pr.cabMap(0.05 + t * 0.9, 0.86, 1)), ...line((t) => pr.cabMap(0.95, 0.86 - t * 0.7, 1))]);
+  const o = { body, cab, glass, wheels: [[pr.axF, pr.arch[0]], [pr.axR, pr.arch[1]]], r: def.tyre.r }; shape.set(def.id, o); return o;
+}
+// Side view of a car wearing a design.
 export function designThumb(key, lv, def, w = 132, h = 46) {
-  const c = document.createElement('canvas'), k = 2; c.width = w * k; c.height = h * k; const x = c.getContext('2d'), { L, H } = def, z = c.width / L, no = () => {}, put = (fn) => { x.save(); x.setTransform(z, 0, 0, -z, 0, c.height); fn(x); x.restore(); };
-  x.fillStyle = lv.colors[0]; x.fillRect(0, 0, c.width, c.height); (DESIGNS[key] ?? DESIGNS.none).d({ side: put, left: put, right: no, top: no, front: no, rear: no, wing: no }, L, def.W / 2 + 0.12, H, lv.colors); return c;
+  const c = document.createElement('canvas'), k = 2; c.width = w * k; c.height = h * k; const x = c.getContext('2d'), { L, H } = def, z = c.width / (L + 0.16), S = silhouette(def), no = () => {}, put = (fn) => { x.save(); fn(x); x.restore(); }; x.setTransform(z, 0, 0, -z, 0.08 * z, c.height - 0.04 * z);
+  x.save(); const p = new Path2D(); p.addPath(S.body); p.addPath(S.cab); x.clip(p); x.fillStyle = lv.colors[0]; x.fillRect(-1, -1, L + 2, H + 2); (DESIGNS[key] ?? DESIGNS.none).d({ side: put, left: put, right: no, top: no, front: no, rear: no, wing: no }, L, def.W / 2 + 0.12, H, lv.colors); x.restore();
+  x.fillStyle = '#23262c'; x.fill(S.glass); for (const [s, r] of S.wheels) { x.fillStyle = '#0d0e10'; x.beginPath(); x.arc(s, S.r, r, 0, 7); x.fill(); x.fillStyle = '#1b1c20'; x.beginPath(); x.arc(s, S.r, S.r, 0, 7); x.fill(); x.fillStyle = '#b9bdc4'; x.beginPath(); x.arc(s, S.r, S.r * 0.62, 0, 7); x.fill(); x.fillStyle = '#5b5f67'; x.beginPath(); x.arc(s, S.r, S.r * 0.2, 0, 7); x.fill(); } return c;
 }
 // Decal drawn on its own, for buttons and the layer list.
 export function decalThumb(d, px = 56, bg) {

@@ -33,7 +33,7 @@ export class UI {
   driving() { this.cur = null; this.stack = []; this.root.replaceChildren(); this.root.className = 'drive'; document.activeElement?.blur?.(); }
   // Tells the garage camera which part of the window is free.
   layout() {
-    const a = this.app; if (!a.stage || !this.cur || this.cur.solid) return; const W = innerWidth, H = innerHeight, land = W > H, s = this.cur.el.querySelector('.sheet')?.getBoundingClientRect(), i = { l: 0, t: land ? 44 : 60, r: 0, b: 0 }; if (s && s.width) { if (land) i.r = W - s.left - 14; else i.b = H - s.top - 8; } const o = this.cur.inset?.(land, W, H); a.stage.inset({ ...i, ...o });
+    const a = this.app; if (!a.stage || !this.cur || this.cur.solid) return; const W = innerWidth, H = innerHeight, land = W > H, s = this.cur.el.querySelector('.sheet')?.getBoundingClientRect(), i = { l: 0, t: land ? 44 : 60, r: 0, b: 0 }; const n = this.cur.el.querySelector('.info')?.getBoundingClientRect(); if (s && s.width) { if (land) i.r = W - s.left - 14; else i.b = H - s.top - 8; } if (n && n.height) { if (land) { i.b = H - n.top - 6; i.t = 16; } else i.t = n.bottom - 6; } const o = this.cur.inset?.(land, W, H); a.stage.inset({ ...i, ...o });
   }
   bar(title, jp, o = {}) { this.cashEl = h('span.cash', store.opt.sandbox ? 'Sandbox' : money(store.cash)); return h('header.bar', iconBtn('back', 'Back', () => this.back(), { kind: 'bk', snd: 'none' }), h('h1', title, jp ? h('i', { lang: 'ja' }, jp) : null), h('div.bar-r', o.right ?? null, o.cash === false ? null : this.cashEl)); }
   money() { if (this.cashEl) { set(this.cashEl, store.opt.sandbox ? 'Sandbox' : money(store.cash)); this.cashEl.classList.remove('bump'); void this.cashEl.offsetWidth; this.cashEl.classList.add('bump'); } }

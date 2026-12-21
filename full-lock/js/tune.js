@@ -41,6 +41,6 @@ export function tuneScreen(ui, a) {
   const draw = () => { const top = body.scrollTop; body.replaceChildren(...views[tab]().filter(Boolean)); body.scrollTop = top; drawInfo(); drawFoot(); };
   const tabs = h('div.tabs.ic', seg(TABS, tab, (v) => { undo(); was = null; tab = v; body.scrollTop = 0; app.stage.focus(SHOT[v]); draw(); tabs.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }, 'Section'));
   const el = h('div', info, h('aside.sheet', ui.bar('Tune', '改造'), tabs, body, foot)); app.stage.show(def, S()); draw();
-  return { el, shot: SHOT[tab], keep: () => ({ tab }), leave: () => { undo(); }, inset: (land) => (land ? { b: 118, t: 6 } : { t: 158 }) };
+  return { el, shot: SHOT[tab], keep: () => ({ tab }), leave: () => { undo(); } };
 }
 void icon; void stockSetup; void fmt;

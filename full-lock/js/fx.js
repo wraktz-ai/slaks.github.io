@@ -120,7 +120,7 @@ export class Trail {
       if (far) continue; let em = dirt ? clamp(sp / 16, 0, 1) * 0.8 : a * (rear ? 1 : 0.35); if (fx.snow) em = Math.max(em * 0.75, clamp(sp / 45, 0, 0.3)); if (rear) this.dens = Math.max(this.dens, a);
       this.acc[i] += em * dt * (rear ? 34 : 22) * this.rate; let n = 0;
       while (this.acc[i] >= 1 && n++ < 3) {
-        this.acc[i]--; const L = fx.light(x, y + 0.8, z, q.i), r = Math.random, out = rear ? -1 : 0, spin = rear ? clamp(c.wr - c.vx, 0, 16) : 0, bx = c.wx * 0.3 - s * spin * 0.22, bz = c.wz * 0.3 - k * spin * 0.22;
+        this.acc[i]--; const L = fx.light(x, y + 0.8, z, q.i ?? q.fi), r = Math.random, out = rear ? -1 : 0, spin = rear ? clamp(c.wr - c.vx, 0, 16) : 0, bx = c.wx * 0.3 - s * spin * 0.22, bz = c.wz * 0.3 - k * spin * 0.22;
         const loose = dirt || fx.snow, C = fx.snow ? [1, 1.02, 1.06] : dirt ? fx.dust : this.col, big = loose ? 0.75 : 1; fx.smoke.add(x + (r() - 0.5) * 0.3, y + 0.16, z + (r() - 0.5) * 0.3, bx + (r() - 0.5) * 1.9 + k * side * 0.7, 0.35 + r() * (loose ? 1.6 : 0.9), bz + (r() - 0.5) * 1.9 - s * side * 0.7, (loose ? 0.6 : 1.3) + r() * (loose ? 0.6 : 1.3) * (0.6 + em * 0.6), 0.26, (1.2 + r() * 1.3 + em * 1.25) * big, (loose ? 0.42 : 0.24 + em * 0.28), L[0] * C[0], L[1] * C[1], L[2] * C[2], y);
       }
     }

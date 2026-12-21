@@ -31,7 +31,7 @@ export class Hud {
     if (this.k % 3 === 0) for (const [q, e] of this.dots) { const [x, y] = this.mp(q.car.x, q.car.z); e.setAttribute('cx', x.toFixed(1)); e.setAttribute('cy', y.toFixed(1)); }
     if (this.pos && this.k % 6 === 0) { set(this.pos, String(s.me.place)); set(this.ofs, ordinal(s.me.place).slice(String(s.me.place).length) + ' / ' + (s.others.length + 1)); }
     if (s.laps) set(this.lap, `LAP ${clamp(s.me.lap + 1, 1, s.laps)}/${s.laps}`); else if (s.cfg.mode === 'free') set(this.lap, 'FREE RUN');
-    if (this.big) { set(this.big, lapTime(s.me.lap >= 0 ? s.lapT : 0)); if (s.bestLap) set(this.best, 'BEST ' + lapTime(s.bestLap)); } else if (s.cfg.mode !== 'free') set(this.time, lapTime(s.T));
+    if (this.big) { set(this.big, lapTime(s.me.lap >= 0 ? s.lapT : 0)); set(this.best, s.bestLap ? 'BEST ' + lapTime(s.bestLap) : s.cfg.times ? 'GOLD ' + lapTime(s.cfg.times[2]) : ''); } else if (s.cfg.mode !== 'free') set(this.time, lapTime(s.T));
     const D = s.score; if (this.total && D) { set(this.total, fmt(D.total)); const p = D.pending; this.sc.classList.toggle('live', p > 40); if (p > 40) { set(this.run, '+' + fmt(D.run)); set(this.mult, '×' + D.mult); } if (this.goal) this.goal.firstChild.style.transform = `scaleX(${clamp(D.total / s.cfg.goals[2], 0, 1).toFixed(3)})`; }
     if (this.bar) { set(this.dme, s.judge.me.score.toFixed(1)); set(this.dot, s.judge.ot.score.toFixed(1)); set(this.role, s.role === 'lead' ? 'LEAD' : 'CHASE'); this.bar.style.transform = `scaleX(${clamp(s.passK, 0, 1).toFixed(3)})`; const near = s.gap; set(this.near, near < 60 ? near.toFixed(0) + ' m' : ''); this.near.className = near < 9 ? 'hot' : ''; }
     if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.classList.remove('on');

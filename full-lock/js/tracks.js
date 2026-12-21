@@ -70,7 +70,7 @@ export class Track {
   // Interpolated centre-line data at a fractional index.
   fill(q, fi) {
     const a = this.idx(Math.floor(fi)), b = this.idx(a + 1), f = fi - Math.floor(fi), L = (A) => A[a] + (A[b] - A[a]) * f;
-    q.fi = fi; q.s = ((fi * this.step) % this.len + this.len) % this.len; q.x = L(this.X); q.z = L(this.Z); q.y = L(this.Y); let tx = L(this.TX), tz = L(this.TZ); const l = Math.hypot(tx, tz) || 1; q.tx = tx / l; q.tz = tz / l;
+    q.fi = fi; q.i = a; q.s = ((fi * this.step) % this.len + this.len) % this.len; q.x = L(this.X); q.z = L(this.Z); q.y = L(this.Y); let tx = L(this.TX), tz = L(this.TZ); const l = Math.hypot(tx, tz) || 1; q.tx = tx / l; q.tz = tz / l;
     q.k = L(this.K); q.slope = L(this.SL); q.wl = L(this.WL); q.wr = L(this.WR); q.hw = L(this.HL); return q;
   }
   at(s, q = {}) { return this.fill(q, s / this.step); }
