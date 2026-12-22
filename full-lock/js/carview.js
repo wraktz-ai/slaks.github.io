@@ -46,9 +46,9 @@ export class CarView {
 
   buildBolts(s, wide) {
     const { def, opt, d } = this, u = this.skins.u; for (const c of [...this.bolts.children]) { this.bolts.remove(c); c.geometry.dispose(); }
-    const pr = this.pr = outline(d, def, wide), S = { paint: new Soup(), trim: new Soup(), chrome: new Soup(), plate: new Soup() }; u.uFl.value.set(def.WB / 2, -def.WB / 2, pr.amp[0], pr.amp[1]); u.uAr.value.set(pr.arch[0], pr.arch[1], pr.cy, Math.min(...def.out) - 0.12); u.uWing.value = s.kit.wing === 'stock' || !def.stockWing ? 1 : 0;
+    const pr = this.pr = outline(d, def, wide), S = { paint: new Soup(), trim: new Soup(), chrome: new Soup(), plate: new Soup(), ...(opt.split ? { core: new Soup(), man: new Soup() } : null) }; u.uFl.value.set(def.WB / 2, -def.WB / 2, pr.amp[0], pr.amp[1]); u.uAr.value.set(pr.arch[0], pr.arch[1], pr.cy, Math.min(...def.out) - 0.12); u.uWing.value = s.kit.wing === 'stock' || !def.stockWing ? 1 : 0;
     addAero(S, def, pr, { ...s.kit, wide }); addWing(S, def, pr, s.kit.wing, wide); addPlate(S, def, pr); addCore(S, def, pr, this.see, opt.small); if (opt.driver && this.see && !opt.small) addDriver(S, def, opt);
-    for (const [k, soup] of Object.entries(S)) { if (soup.empty) continue; const m = new THREE.Mesh(soup.geometry(), this.mats[k]); m.name = k; m.castShadow = !!opt.shadow && k !== 'plate'; this.bolts.add(m); }
+    for (const [k, soup] of Object.entries(S)) { if (soup.empty) continue; const m = new THREE.Mesh(soup.geometry(), this.mats[k] ?? this.mats.trim); m.name = k; m.castShadow = !!opt.shadow && k !== 'plate'; this.bolts.add(m); }
   }
 
   buildWheels(s, key) {

@@ -45,7 +45,7 @@ export class Session {
   dials() { return new Hud(this); }
   async addCar(o) {
     const { app } = this, def = CAR[o.id], me = !!o.me, q = app.q, car = new Car(def, o.setup, this.drift, me ? { assist: app.opt.assist, tcs: app.opt.assist > 0, abs: app.opt.assist > 0, auto: !app.opt.manual } : {}); await loadCar(o.id, o.setup, !me || q.small); await paint();
-    const view = new CarView(def, o.setup, me ? { small: q.small, tex: q.tex, cheap: q.cheap, shadow: q.world.shadows } : { small: true, tex: o.tex ?? q.tex * 0.5, cheap: true, shadow: q.world.shadows }), night = this.world.night, sh = groundShadow(app.r, view, this.world.share); view.group.add(sh); view.setLights(night, false, o.setup.lamp); const glow = night ? new LampGlow(view, o.setup.lamp) : null; if (o.setup.glow) view.group.add(underglow(def, o.setup.glow)); this.scene.add(view.group); view.group.rotation.order = 'YXZ';
+    const view = new CarView(def, o.setup, me ? { small: q.small, tex: q.tex, cheap: q.cheap, shadow: q.world.shadows, split: !!app.vr?.on } : { small: true, tex: o.tex ?? q.tex * 0.5, cheap: true, shadow: q.world.shadows }), night = this.world.night, sh = groundShadow(app.r, view, this.world.share); view.group.add(sh); view.setLights(night, false, o.setup.lamp); const glow = night ? new LampGlow(view, o.setup.lamp) : null; if (o.setup.glow) view.group.add(underglow(def, o.setup.glow)); this.scene.add(view.group); view.group.rotation.order = 'YXZ';
     const e = { ...o, def, car, view, glow, q: {}, lap: -1, prog: 0, place: 1, done: 0, trail: new Trail(this.fx, car, view, { smoke: o.setup.smoke, marks: true, rate: me ? q.fx.rate : q.fx.rate * 0.55 }), brake: -1 }; if (!me && this.cfg.mode !== 'free') this.tag(e); return e;
   }
   // Floating name above a rival.

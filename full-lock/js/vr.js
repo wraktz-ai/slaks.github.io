@@ -112,7 +112,7 @@ export class VR {
       const w = this.wheel(); a.input.xr = this.hands.drive(dt, { rim: seat && a.input.kind !== 'drag' ? w : null, kind: a.input.kind, manual: this.opt.manual, hot: null }); s.frame(dt, this.H); if (this.place !== 'drive' || a.held || a.session !== s) { a.input.xr = null; }
       if (!this.hands.turning) this.hands.turn = damp(this.hands.turn, clamp(c.delta / (c.d.lock || 0.6), -1, 1) * LOCK, 24, dt);
     } else { a.input.xr = null; if (s.online) s.frame(dt, this.H); }
-    this.hands.lift(); const p = this.pit; p.see(place === 'drive' && seat); if (place === 'drive') { p.update(dt, this.hands.turn); this.hands.draw(dt, seat ? { rim: this.wheel(), turn: this.hands.turn } : null); } this.dials(dt, s, place);
+    this.hands.lift(); const p = this.pit; p.see(place === 'drive' && seat); if (place === 'drive') { p.update(dt, this.hands.turn); this.hands.draw(dt, seat ? { rim: this.wheel(), turn: this.hands.turn } : null); } this.dials(dt, s, place); if (place === 'drive' && seat) p.glance(a.r, this.H);
   }
   wheel() { return this.pit?.rim() ?? null; }
   // Called by the outing itself in place of its own camera.

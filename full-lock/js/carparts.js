@@ -175,7 +175,7 @@ export function addAero(S, def, pr, kit) {
 
 // What shows through the gaps: dark wheel housings, and a dark cabin behind windows too dark to see through.
 export function addCore(S, def, pr, see, small) {
-  const dark = [0.008, 0.008, 0.009], U = [FLAT_UV, FLAT_UV, FLAT_UV], quad = (a, b, c, d, m, s = 1) => { const f = (p) => ({ x: p[0] * s, y: p[1], z: p[2], nx: m[0] * s, ny: m[1], nz: m[2] }); S.trim.tri(f(a), f(b), f(c), dark, U); S.trim.tri(f(a), f(c), f(d), dark, U); }, dy = def.drop ?? 0;
+  const C = S.core ?? S.trim, dark = [0.008, 0.008, 0.009], U = [FLAT_UV, FLAT_UV, FLAT_UV], quad = (a, b, c, d, m, s = 1) => { const f = (p) => ({ x: p[0] * s, y: p[1], z: p[2], nx: m[0] * s, ny: m[1], nz: m[2] }); C.tri(f(a), f(b), f(c), dark, U); C.tri(f(a), f(c), f(d), dark, U); }, dy = def.drop ?? 0;
   for (const ax of [0, 1]) { const R = pr.arch[ax] + 0.035, z0 = ax ? -def.WB / 2 : def.WB / 2, x1 = def.out[ax] - 0.045 + pr.amp[ax], x0 = x1 - 0.44, cy = (ax ? def.tyre.rR : def.tyre.rF) + dy, n = small ? 7 : 12, axS = ax ? pr.axR : pr.axF, end = (d) => clamp(Math.asin(clamp((pr.f.bot(axS + d * (R + 0.06)) + 0.02 - cy) / R, -1, 1)), -0.42, 0.5), a0 = end(-1), a1 = Math.PI - end(1), P = (i, x) => { const a = lerp(a0, a1, i / n); return [x, cy + R * Math.sin(a), z0 + R * Math.cos(a)]; }; for (const s of [1, -1]) for (let i = 0; i < n; i++) { const a = lerp(a0, a1, (i + 0.5) / n), p = P(i, x0), q = P(i + 1, x0); quad(P(i, x1), P(i + 1, x1), q, p, [0, -Math.sin(a), -Math.cos(a)], s); quad([x0, cy - 0.1, z0], p, q, [x0, cy - 0.1, z0], [1, 0, 0], s); } }
   if (see) { const z = pr.zF - def.ws[0] - 0.12; for (const s of [1, -1]) quad([0, 0.16, z], [0, def.ws[2] ?? 0.72, z], [0.72, def.ws[2] ?? 0.72, z - 0.1], [0.72, 0.16, z - 0.1], [0, 0, 1], s); return; } if (small) return;
   const N = 12, X = [0, 0.22, 0.4, 0.54, 0.66, 0.78], a = def.ws[0] + 0.14, b = def.rw[1] - 0.08, V = (i, j) => { const s = lerp(a, b, i / N), x = X[j] * Math.min(1, def.W / 1.9); return [x, pr.topAt(s, x) - 0.075, pr.zF - s]; };
@@ -190,8 +190,8 @@ export function addPlate(S, def, pr) {
 }
 // Whoever is at the wheel, for cars with a cabin you can see into. `def.sit` = [x, helmet height, z].
 export function addDriver(S, def, opt = {}) {
-  if (!def.sit) return; const [x, hy, z] = def.sit, suit = rgb(opt.suit ?? '#c8102e'), hel = rgb(opt.helmet ?? '#f4f4f4'), wx = x, wy = hy - 0.27, wz = z + 0.42;
-  S.trim.add(new THREE.CapsuleGeometry(0.17, 0.26, 4, 12), suit, mat(x, hy - 0.4, z - 0.02, -0.16, 0, 0, 1.1, 1, 0.75));
-  for (const s of [1, -1]) { const A = new THREE.Vector3(x + s * 0.2, hy - 0.26, z), B = new THREE.Vector3(wx + s * 0.14, wy, wz), d = B.clone().sub(A); S.trim.add(new THREE.CapsuleGeometry(0.05, d.length() - 0.08, 3, 8), suit, new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1))); }
-  S.trim.add(new THREE.SphereGeometry(0.135, 18, 14), hel, mat(x, hy, z, 0, 0, 0, 0.94, 1.02, 1.06)); S.trim.add(new THREE.SphereGeometry(0.136, 16, 6, Math.PI * 0.14, Math.PI * 0.72, Math.PI * 0.36, Math.PI * 0.2), [0.01, 0.012, 0.02], mat(x, hy, z + 0.006, 0, 0, 0, 0.95, 1.03, 1.07));
+  if (!def.sit) return; const T = S.man ?? S.trim, [x, hy, z] = def.sit, suit = rgb(opt.suit ?? '#c8102e'), hel = rgb(opt.helmet ?? '#f4f4f4'), wx = x, wy = hy - 0.27, wz = z + 0.42;
+  T.add(new THREE.CapsuleGeometry(0.17, 0.26, 4, 12), suit, mat(x, hy - 0.4, z - 0.02, -0.16, 0, 0, 1.1, 1, 0.75));
+  for (const s of [1, -1]) { const A = new THREE.Vector3(x + s * 0.2, hy - 0.26, z), B = new THREE.Vector3(wx + s * 0.14, wy, wz), d = B.clone().sub(A); T.add(new THREE.CapsuleGeometry(0.05, d.length() - 0.08, 3, 8), suit, new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1))); }
+  T.add(new THREE.SphereGeometry(0.135, 18, 14), hel, mat(x, hy, z, 0, 0, 0, 0.94, 1.02, 1.06)); T.add(new THREE.SphereGeometry(0.136, 16, 6, Math.PI * 0.14, Math.PI * 0.72, Math.PI * 0.36, Math.PI * 0.2), [0.01, 0.012, 0.02], mat(x, hy, z + 0.006, 0, 0, 0, 0.95, 1.03, 1.07));
 }
