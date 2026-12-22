@@ -79,7 +79,7 @@ export class CarView {
   // Head, tail, amber and reverse lamps, brightest first.
   setLights(on, brake, lamp, rev) { const u = this.skins.u; if (lamp) u.uHead.value.set(lamp); u.uLamp.value.set(on ? 4.2 : 0.12, brake ? 2.3 : on ? 0.95 : 0.1, on ? 0.8 : 0.12, rev ? 2.4 : 0.05); }
   dispose() {
-    this.dead = true; this.group.removeFromParent(); this.group.traverse((o) => { if (o.isMesh && !o.userData.shared && o !== this.rims) o.geometry?.dispose(); }); for (const k of ['rims', 'tyres', 'hubs', 'cals']) this[k]?.dispose();
+    this.dead = true; this.group.removeFromParent(); this.group.traverse((o) => { o.userData.free?.(); if (o.isMesh && !o.userData.shared && o !== this.rims) o.geometry?.dispose(); }); for (const k of ['rims', 'tyres', 'hubs', 'cals']) this[k]?.dispose();
     if (--this.d.refs <= 0) for (const g of Object.values(this.d.geo)) { g.dispose(); g.userData.shade?.dispose(); } for (const m of Object.values(this.mats)) m.dispose(); this.painter.dispose();
   }
 }

@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { TAU, clamp, lerp, rng, hex2rgb } from './util.js';
 import { canvas, texture, noise } from './world.js';
 
-let puffTex, sparkTex, shadowTex, markTex;
+let puffTex, sparkTex, markTex;
 const cloud = () => puffTex ??= (() => {
   const N = 128, d = new Uint8Array(N * N * 4), h = (x, y) => { let v = 0; for (const [a, b, r] of [[0, 0, 0.62], [-0.32, -0.22, 0.42], [0.34, -0.18, 0.44], [0.12, 0.32, 0.46], [-0.26, 0.26, 0.4]]) v = Math.max(v, 1 - Math.hypot(x - a, y - b) / r); return v; };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -70,11 +70,27 @@ export class Skids {
   dispose() { this.mesh.removeFromParent(); this.g.dispose(); this.m.dispose(); }
 }
 
-// Soft dark patch that glues a car to the ground.
-export function contactShadow(def, night) {
-  shadowTex ??= texture(canvas(128, 256, (g) => { const im = g.createImageData(128, 256); for (let y = 0; y < 256; y++) for (let x = 0; x < 128; x++) { const u = Math.abs(x / 63.5 - 1), v = Math.abs(y / 127.5 - 1), q = Math.pow(Math.pow(u, 4) + Math.pow(v, 6), 0.22), a = clamp((1 - q) / 0.34, 0, 1); im.data[(y * 128 + x) * 4 + 3] = a * a * (3 - 2 * a) * 255; } g.putImageData(im, 0, 0); }));
-  const g = new THREE.PlaneGeometry(def.W * 1.26, def.L * 1.13); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: shadowTex, color: 0, transparent: true, opacity: night ? 0.72 : 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-  m.position.set(0, 0.015, def.WB / 2 + def.FO - def.L / 2); m.renderOrder = 4; return m;
+// Shadow of the open sky under a car. For every spot of ground it looks up in all directions and counts how much of the sky the car covers.
+let bake = null;
+const baker = () => {
+  if (bake) return bake; const Q = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+  const deep = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, vertexShader: 'varying float vY; void main(){ vec4 p = vec4(position, 1.);\n#ifdef USE_INSTANCING\np = instanceMatrix*p;\n#endif\np = modelMatrix*p; vY = p.y; gl_Position = projectionMatrix*viewMatrix*p; }', fragmentShader: 'varying float vY; void main(){ gl_FragColor = vec4(vec3(clamp(vY*.5, 0., .996)), 1.); }' });
+  const look = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { lo: { value: null }, hi: { value: null }, size: { value: new THREE.Vector2() } }, vertexShader: Q, fragmentShader: `varying vec2 vUv; uniform sampler2D lo, hi; uniform vec2 size;
+void main(){ vec2 p = (vUv - .5)*size*vec2(1., -1.); float dark = 0.; for (int i = 0; i < 20; i++) for (int j = 0; j < 5; j++) { float a = (float(i) + float(j)*.37)*.31415927, h = sqrt((float(j) + .5)/5.), s = h/sqrt(1. - h*h); vec2 d = vec2(cos(a), sin(a))*s; for (int k = 0; k < 12; k++) { float y = 1.4*pow((float(k) + .6)/12., 1.6); vec2 q = (p + d*y)/size + .5; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) break; float l = texture2D(lo, q).r*2.; if (l < 1.95 && l <= y + .012 && texture2D(hi, vec2(1. - q.x, q.y)).r*2. >= y) { dark += .01; break; } } }
+  vec2 e = min(vUv, 1. - vUv)*size; gl_FragColor = vec4(0., 0., 0., dark*smoothstep(0., .35, min(e.x, e.y))); }` });
+  const sc = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), look), qs = new THREE.Scene(); quad.frustumCulled = false; qs.add(quad); sc.overrideMaterial = deep; return (bake = { sc, qs, look, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 4) });
+};
+// share: how much of the light on open ground comes from the sky rather than the sun
+export function groundShadow(r, view, share = 0.9) {
+  const { def, group: G } = view, B = baker(), W = def.W + 2.6, L = def.L + 2.6, mid = def.WB / 2 + def.FO - def.L / 2, rt = (w, h) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: w === 128 }), lo = rt(128, 256), hi = rt(128, 256), out = rt(96, 192);
+  const at = G.position.clone(), turn = G.quaternion.clone(), home = G.parent, tm = r.toneMapping, was = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(), sm = r.shadowMap.autoUpdate; G.position.set(0, 0, 0); G.quaternion.identity(); B.sc.add(G); r.toneMapping = THREE.NoToneMapping; r.shadowMap.autoUpdate = false;
+  const c = B.cam; Object.assign(c, { left: -W / 2, right: W / 2, top: L / 2, bottom: -L / 2 }); c.updateProjectionMatrix();
+  // from below (car's left on the right), then from above (mirrored); nose up in both
+  c.up.set(0, 0, 1); c.position.set(0, -0.5, mid); c.lookAt(0, 1, mid); r.setClearColor(0xffffff, 1); r.setRenderTarget(lo); r.clear(); r.render(B.sc, c); c.position.set(0, 3, mid); c.lookAt(0, 0, mid); r.setClearColor(0x000000, 1); r.setRenderTarget(hi); r.clear(); r.render(B.sc, c);
+  B.look.uniforms.lo.value = lo.texture; B.look.uniforms.hi.value = hi.texture; B.look.uniforms.size.value.set(W, L); r.setRenderTarget(out); r.render(B.qs, c); r.setRenderTarget(was); r.setClearColor(cc, ca); r.toneMapping = tm; r.shadowMap.autoUpdate = sm; lo.dispose(); hi.dispose(); G.removeFromParent(); home?.add(G); G.position.copy(at); G.quaternion.copy(turn);
+  const g = new THREE.PlaneGeometry(W, L); g.rotateX(-Math.PI / 2); const m = new THREE.ShadowMaterial({ depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), u = { dark: { value: out.texture }, share: { value: share } };
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vU;').replace('void main() {', 'void main() { vU = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vU; uniform sampler2D dark; uniform float share;').replace('opacity * ( 1.0 - getShadowMask() )', 'texture2D(dark, vU).a*mix(1., share, getShadowMask())'); };
+  const o = new THREE.Mesh(g, m); o.position.set(0, 0.015, mid); o.renderOrder = 4; o.receiveShadow = true; o.userData.free = () => { out.dispose(); m.dispose(); }; return o;
 }
 
 const LAMP = { v: 'attribute float size; attribute vec3 color; varying vec3 vC; uniform float H; uniform vec2 lv; void main(){ vec4 mv = modelViewMatrix*vec4(position, 1.); vec3 n = normalize(normalMatrix*vec3(0., 0., position.z > 0. ? 1. : -1.)); float f = clamp(dot(n, normalize(-mv.xyz))*1.35, 0., 1.); vC = color*f*(position.z > 0. ? lv.x : lv.y); gl_Position = projectionMatrix*mv; gl_Position.z -= .02*gl_Position.w; gl_PointSize = clamp(size*H*projectionMatrix[1][1]*.5/max(-mv.z, 1.), 1., 260.); }', f: 'varying vec3 vC; void main(){ float r = length(gl_PointCoord - .5)*2.; float a = pow(max(0., 1. - r), 2.6)*.8 + smoothstep(.16, .04, r)*.7; gl_FragColor = vec4(vC*a, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' };
