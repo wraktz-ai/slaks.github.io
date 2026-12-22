@@ -14,3 +14,6 @@ A Windows Terminal look-alike that runs in Safari on iPhone (built for iPhone 14
 - `theme`, `color 0A`, `font 14`, `title`, `history`, Tab completion, ↑/↓ history, Ctrl+C
 
 It is a simulation: iOS does not allow real Windows or native shells, so everything runs in the browser sandbox.
+
+## Also here
+- [Cory vs. The Dragon](cory-vs-dragon/) — a browser boss-fight game.

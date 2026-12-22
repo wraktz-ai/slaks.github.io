@@ -1,0 +1,14 @@
+# Cory vs. The Dragon
+
+A turn-based RPG boss fight with bullet-hell dodging. Open `index.html` (works from disk or GitHub Pages at `/cory-vs-dragon/`).
+
+**Keys:** arrows / WASD move · Z / Enter confirm · X back · Shift slow · P / Esc pause. Touch: tap menus, drag to steer, or use the on-screen buttons.
+
+## Swapping things
+- **Cory:** set `CORY_IMAGE` in `js/art.js` to a transparent PNG (20:30 ratio), or edit the `CORY` pixel map.
+- **Boss music:** replace `js/music.js` (base64 audio plus BPM and loop points).
+
+## Code
+`core.js` canvas, font, input · `audio.js` music and synthesized SFX · `art.js` pixel art and arena · `attacks.js` bullet-hell engine · `game.js` states, turns, UI.
+
+The boss theme was supplied by the project owner. All other art and sound is generated in code.

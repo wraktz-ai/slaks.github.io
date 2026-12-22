@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Cory vs. The Dragon</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center}
+  canvas{image-rendering:pixelated;display:block;touch-action:none}
+  #pad{display:none;position:fixed;left:0;right:0;bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));justify-content:space-between;align-items:flex-end;pointer-events:none}
+  #pad div{display:grid;gap:4px;pointer-events:auto}
+  #pad .dir{grid-template-columns:repeat(3,48px);grid-auto-rows:42px}
+  #pad .act{grid-template-columns:repeat(2,60px);grid-auto-rows:52px}
+  #pad button{background:#ffffff1c;color:#fff;border:2px solid #fff8;border-radius:8px;font:bold 14px monospace;touch-action:none}
+  #pad button.on{background:#fff6}
+  body.touch #pad{display:flex}
+  body.touch{justify-content:flex-start}
+</style>
+</head>
+<body>
+<canvas id="game" width="640" height="480">This game needs a browser with canvas support.</canvas>
+<div id="pad">
+  <div class="dir">
+    <span></span><button data-k="up">▲</button><span></span>
+    <button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button>
+  </div>
+  <div class="act">
+    <button data-k="focus">SLOW</button><button data-k="pause">II</button>
+    <button data-k="back">X</button><button data-k="ok">Z</button>
+  </div>
+</div>
+<script src="js/music.js"></script>
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art.js"></script>
+<script src="js/attacks.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
