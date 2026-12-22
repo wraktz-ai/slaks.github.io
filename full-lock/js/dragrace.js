@@ -87,7 +87,7 @@ export class DragSession extends Session {
   post() { const mph = this.app.opt.unit === 'mph', f = this.lanes.filter((L) => L.et != null), first = Math.min(...f.map((L) => L.end)); this.world.setBoards?.(this.dist, this.lanes.map((L) => (L.et == null ? null : { et: L.et.toFixed(3), v: (L.v * (mph ? 2.23694 : 3.6)).toFixed(1), unit: mph ? 'MPH' : 'KM/H', win: this.lanes.length > 1 && L.end === first && !L.foul }))); }
 
   finish() {
-    if (this.state === 'done') return; this.state = 'done'; this.over = 0; this.shot = 'end'; const { me, others } = this, L = me.L; this.ahead = others.length ? others[0].L.et == null : true; if (L.foul) return; this.hud.pops.replaceChildren(); this.hud.shout(!others.length ? L.et.toFixed(3) : this.ahead ? 'WINNER' : 'BEATEN', this.ahead ? 'win' : ''); this.app.snd.ui('go'); if (this.app.opt.buzz) navigator.vibrate?.(this.ahead ? [30, 50, 60] : 30);
+    if (this.state === 'done') return; this.state = 'done'; this.over = 0; this.shot = 'end'; const { me, others } = this, L = me.L; this.ahead = others.length ? others[0].L.et == null : true; if (L.foul) return; this.hud.pops.replaceChildren(); this.hud.shout(!others.length ? L.et.toFixed(3) : this.ahead ? 'WINNER' : 'BEATEN', this.ahead ? 'win' : ''); this.app.snd.cheer(this.ahead ? 1 : 0.4); if (this.app.opt.buzz) navigator.vibrate?.(this.ahead ? [30, 50, 60] : 30);
   }
   // The picture sits higher than on the road, clear of the big dial.
   resize(a = this.cam.aspect) { const c = this.cam, d = this.sheet ?? 0; c.aspect = a; c.setViewOffset(1000 * a, 1000, a > 1 ? 225 * a * d : 0, a < 1 ? lerp(70, 270, d) : lerp(105, 40, d), 1000 * a, 1000); }

@@ -23,7 +23,7 @@ export class Session {
   constructor(app, cfg) { this.app = app; this.cfg = cfg; this.others = []; this.state = 'load'; this.acc = 0; this.laps = cfg.mode === 'free' || cfg.mode === 'tandem' ? 0 : cfg.laps ?? 1; this.drift = cfg.grip != null ? !cfg.grip : isDrift(cfg.mode); }
 
   async load(step) {
-    const { app, cfg } = this, key = cfg.track + (cfg.rev ? 'r' : '') + app.q.id; await step(0.08, 'Rolling out the road');
+    const { app, cfg } = this, ids = [cfg.car ?? app.store.d.cur, ...(cfg.rivals ?? []).map((r) => r.id)], ups = [(cfg.setup ?? app.store.setup).swap, ...(cfg.rivals ?? []).map((r) => r.setup.swap)], tuned = app.snd.prep([...new Set(ids.map((id, i) => ups[i] ?? CAR[id].spec.engine))], cfg.track), key = cfg.track + (cfg.rev ? 'r' : '') + app.q.id; await step(0.08, 'Rolling out the road');
     if (app.world?.key !== key) { app.world?.w.dispose(); app.world = null; const t = new Track(trackById[cfg.track], !!cfg.rev); await step(0.2, 'Raising the scenery'); app.world = { key, t, w: await World.make(t, app.r, app.q.world) }; }
     this.track = app.world.t; this.world = app.world.w; const w = this.world, sc = this.scene = new THREE.Scene(); w.t = 0; sc.add(w.group); sc.fog = w.fog; sc.environment = w.env; sc.environmentIntensity = w.envI; this.exposure = w.exposure;
     await step(0.55, 'Warming the tyres'); this.fx = new Effects(sc, w, app.q.fx); this.lines();
@@ -31,7 +31,7 @@ export class Session {
     let k = 0; for (const r of cfg.rivals ?? []) { this.others.push(await this.addCar(r)); await step(0.6 + 0.25 * ++k / cfg.rivals.length, 'Rivals are rolling in'); }
     if (w.night) { const L = this.beam = new THREE.SpotLight('#fff2d8', w.track.def.drag ? 26 : 46, 90, 0.5, 1, 0.72); sc.add(L, L.target); }
     this.cam = new THREE.PerspectiveCamera(60, 1, 0.25, 2400); this.camP = new THREE.Vector3(); this.camL = new THREE.Vector3(); this.camA = 0; this.kick = 0; this.orb = 0; this.orbY = 0; if (cfg.mode === 'time') { await step(0.88, 'Timing the reference lap'); const t = refLap(this.me.def, this.me.setup, this.track); cfg.times = MEDALS.map((k) => Math.round(t * k * 100) / 100); this.loadGhost(); }
-    this.score = cfg.mode === 'drift' || cfg.mode === 'free' ? new DriftScore(this.track) : null; if (cfg.mode === 'drift' || cfg.mode === 'free') this.markers(); this.hud = this.dials(); this.reset(); await step(0.93, 'Checking mirrors'); this.view(0, 1); this.world.update(0, this.cam, this.me.view.group.position, 800); app.r.compile(sc, this.cam); await paint();
+    this.score = cfg.mode === 'drift' || cfg.mode === 'free' ? new DriftScore(this.track) : null; if (cfg.mode === 'drift' || cfg.mode === 'free') this.markers(); this.hud = this.dials(); this.reset(); await step(0.93, 'Checking mirrors'); app.snd.ui('start'); this.view(0, 1); this.world.update(0, this.cam, this.me.view.group.position, 800); app.r.compile(sc, this.cam); await tuned; await paint(); app.snd.scene(cfg.track);
   }
   lines() { this.line = lineFor(this.track); this.dline = driftLine(this.track); }
   dials() { return new Hud(this); }
@@ -76,7 +76,7 @@ export class Session {
     if (cfg.mode === 'tandem') this.tandem(DT, run);
     if (run && cfg.mode === 'race') { for (let i = 0; i < others.length; i++) { collide(c, others[i].car); for (let j = i + 1; j < others.length; j++) collide(others[i].car, others[j].car); } }
     if (run && this.score) { this.score.update(DT, c, me.q, c.hit); for (const e of this.score.ev) this.event(e); this.score.ev.length = 0; }
-    if (c.hit > 0.8) this.bump(c); c.hit = 0; for (const o of others) { if (o.car.hit > 3 && Math.hypot(o.car.x - c.x, o.car.z - c.z) < 60) this.fx.sparks(o.car.hitX, o.q.y + 0.4, o.car.hitZ, o.car.wx, o.car.wz, 6); o.car.hit = 0; }
+    if (c.hit > 0.8) this.bump(c); c.hit = 0; c.rub = c.touch ? c.speed : c.rub * 0.93; c.touch = 0; for (const o of others) { if (o.car.hit > 3 && Math.hypot(o.car.x - c.x, o.car.z - c.z) < 60) this.fx.sparks(o.car.hitX, o.q.y + 0.4, o.car.hitZ, o.car.wx, o.car.wz, 6); o.car.hit = 0; }
     if (run) { this.T += DT; if (me.lap >= 0) this.lapT += DT; } void over;
   }
   // Help for race driving: the car follows the bend by itself up to a point, and slows for corners it could not make. The player's steering is added on top.
@@ -126,7 +126,7 @@ export class Session {
   }
   event(e) {
     const S = this.app.snd, p = (t, c) => this.hud.pop(t, e.pts, c);
-    if (e.type === 'clip') { p('CLIP', 'good'); S.ui('good'); const f = this.flags?.[e.extra.k]; if (f) { f.m.color.set('#18c25a'); f.t = 4; } } else if (e.type === 'corner') p(['S', 'A'].includes(e.extra.grade) ? (e.extra.grade === 'S' ? 'PERFECT' : 'GREAT') : e.extra.grade === 'B' ? 'GOOD' : 'OK', e.extra.grade === 'S' ? 'gold' : ''); else if (e.type === 'switch') p('SWITCH'); else if (e.type === 'wall') p('WALL RIDE', 'good'); else if (e.type === 'angle') p('BIG ANGLE', 'good'); else if (e.type === 'mult') { this.hud.pop('×' + e.extra + ' CHAIN', 0, 'gold'); S.tone(520 + e.extra * 130, 0.12, { type: 'triangle', gain: 0.14 }); } else if (e.type === 'bank' && e.pts > 400) { this.hud.pop('BANKED', e.pts, 'bank'); S.tone(1320, 0.12, { type: 'triangle', gain: 0.12 }); } else if (e.type === 'crash') { p('CHAIN LOST', 'bad'); S.ui('bad'); } else if (e.type === 'spin') { p('SPUN OUT', 'bad'); S.ui('bad'); }
+    if (e.type === 'clip') { p('CLIP', 'good'); S.ui('good'); const f = this.flags?.[e.extra.k]; if (f) { f.m.color.set('#18c25a'); f.t = 4; } } else if (e.type === 'corner') { S.cheer({ S: 0.7, A: 0.4, B: 0.15 }[e.extra.grade] ?? 0); p(['S', 'A'].includes(e.extra.grade) ? (e.extra.grade === 'S' ? 'PERFECT' : 'GREAT') : e.extra.grade === 'B' ? 'GOOD' : 'OK', e.extra.grade === 'S' ? 'gold' : ''); } else if (e.type === 'switch') p('SWITCH'); else if (e.type === 'wall') { p('WALL RIDE', 'good'); S.cheer(0.5); } else if (e.type === 'angle') { p('BIG ANGLE', 'good'); S.cheer(0.35); } else if (e.type === 'mult') { this.hud.pop('×' + e.extra + ' CHAIN', 0, 'gold'); S.tone(520 + e.extra * 130, 0.12, { type: 'triangle', gain: 0.14 }); } else if (e.type === 'bank' && e.pts > 400) { this.hud.pop('BANKED', e.pts, 'bank'); S.cheer(clamp(e.pts / 4000, 0.15, 0.9)); S.tone(1320, 0.12, { type: 'triangle', gain: 0.12 }); } else if (e.type === 'crash') { p('CHAIN LOST', 'bad'); S.ui('bad'); } else if (e.type === 'spin') { p('SPUN OUT', 'bad'); S.ui('bad'); }
   }
   bump(c) { const v = c.hit; this.fx.sparks(c.hitX, this.me.q.y + 0.42, c.hitZ, c.wx, c.wz, Math.min(16, Math.round(v * 2))); this.app.snd.crash(v, clamp(((c.hitX - c.x) * Math.cos(c.psi) - (c.hitZ - c.z) * Math.sin(c.psi)) * -0.5, -0.7, 0.7)); if (v > 2) { this.kick = Math.min(1, this.kick + v / 13); if (this.app.opt.buzz) navigator.vibrate?.(Math.min(60, v * 6)); } }
   recover() { const { me, track: T } = this, q = T.fill({}, me.q.fi), v = this.state === 'run' ? 6 : 0; me.car.reset(q.x, q.z, Math.atan2(q.tx, q.tz), v); me.trail.w = [{}, {}, {}, {}]; this.score?.drop(); this.camA = me.car.psi; this.stuck = 0; }
@@ -145,7 +145,7 @@ export class Session {
   frame(dt, H) {
     const { app, me, others, cfg } = this, I = app.input.read(dt), c = me.car, live = this.state === 'run' || this.state === 'count';
     this.inp = { steer: I.steer, gas: I.gas, brake: I.brake, hand: I.hand, nos: I.nos }; if (!this.auto && live) Object.assign(c.in, this.inp);
-    if (this.state === 'count') { this.cd -= dt; const n = this.cd > 3 ? 0 : this.cd > 2 ? 1 : this.cd > 1 ? 3 : 5; if (n !== this.lit) { this.lit = n; if (n) { app.snd.ui('count'); this.hud.shout(String(n === 1 ? 3 : n === 3 ? 2 : 1), 'num'); } this.world.setStart(n, false); } if (this.cd <= 0) { app.snd.ui('go'); this.hud.shout('GO', 'win'); this.go(); if (cfg.tips) this.tip = 0; } }
+    if (this.state === 'count') { this.cd -= dt; const n = this.cd > 3 ? 0 : this.cd > 2 ? 1 : this.cd > 1 ? 3 : 5; if (n !== this.lit) { this.lit = n; if (n) { app.snd.ui('count'); this.hud.shout(String(n === 1 ? 3 : n === 3 ? 2 : 1), 'num'); } this.world.setStart(n, false); } if (this.cd <= 0) { app.snd.ui('go'); app.snd.cheer(0.55); this.hud.shout('GO', 'win'); this.go(); if (cfg.tips) this.tip = 0; } }
     this.acc = Math.min(this.acc + dt, DT * 11); while (this.acc >= DT) { this.tick(); this.acc -= DT; }
     if (cfg.mode === 'race' && this.state !== 'count') { const all = [me, ...others].sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.prog - a.prog)); all.forEach((e, i) => { e.place = i + 1; }); if (this.state === 'run') this.pack(); }
     if (this.state === 'run') { const along = c.wx * me.q.tx + c.wz * me.q.tz; this.wrong = along < -3 ? this.wrong + dt : 0; if (this.wrong > 1.2 && this.wrong - dt <= 1.2) this.hud.say('WRONG WAY'); this.stuck = c.speed < 1 && I.gas > 0.5 && this.T > 3 ? this.stuck + dt : 0; if (this.stuck > 2.6) this.recover(); this.tips(dt, I); }
@@ -184,11 +184,11 @@ export class Session {
   resize(a = this.cam.aspect) { const c = this.cam, d = this.sheet ?? 0; c.aspect = a; c.setViewOffset(1000 * a, 1000, a > 1 ? 225 * a * d : 0, a < 1 ? lerp(45, 270, d) : 58, 1000 * a, 1000); }
 
   sounds(dt) {
-    const S = this.app.snd; if (!S.ctx) return; const { me, others, cam } = this, c = me.car; this.eng ??= S.engine(ENGINES[me.setup.swap ?? me.def.spec.engine], { loud: me.setup.parts?.ecu ?? 0 }); if (!this.eng) return; this.eng.set(c, 1);
+    const S = this.app.snd; if (!S.ctx) return; const { me, others } = this, c = me.car, P = me.setup.parts ?? {}; this.eng ??= S.engine(ENGINES[me.setup.swap ?? me.def.spec.engine], { loud: P.ecu ?? 0, turbo: P.turbo ?? 0, gears: P.gearbox ?? 0 }); if (!this.eng) return; this.eng.inside = this.app.opt.cam % CAMS.length === 2; this.eng.set(c, 1);
     const near = others.map((o) => ({ o, d: Math.hypot(o.car.x - this.camP.x, o.car.z - this.camP.z) })).sort((a, b) => a.d - b.d), rx = Math.cos(this.camA), rz = -Math.sin(this.camA); let rv = null;
     this.rv ??= new Map(); near.forEach(({ o, d }, i) => { let e = this.rv.get(o); if (i < 2 && d < 70) { if (!e) { e = S.engine(ENGINES[o.setup.swap ?? o.def.spec.engine], { rival: true }); this.rv.set(o, e); } const pan = -((o.car.x - this.camP.x) * rx + (o.car.z - this.camP.z) * rz) / Math.max(4, d), cl = ((o.car.wx - c.wx) * (o.car.x - this.camP.x) + (o.car.wz - c.wz) * (o.car.z - this.camP.z)) / Math.max(3, d); e.set(o.car, 0.75 / (1 + d * d / 130), pan * 0.8, clamp(1 - cl / 340, 0.85, 1.15)); if (!rv) rv = { g: clamp((o.car.slipR - 2) / 7, 0, 1) / (1 + d * d / 200), pan }; } else if (e) { e.stop(); S.engines.delete(e); this.rv.delete(o); } });
-    S.drive(c, dt, { snow: this.fx.snow, rv }); void cam;
+    S.drive(c, dt, { snow: this.fx.snow, rub: c.rub, rv, bell: this.eng.inside && me.def.id === 'ae86' });
   }
   hush() { this.app.snd.quiet(); this.eng = null; this.rv?.clear(); }
-  dispose() { this.gone = true; this.hush(); this.fx.dispose(); for (const e of [this.me, ...this.others]) { if (!e) continue; e.tagS?.material.map.dispose(); e.tagS?.material.dispose(); e.view.dispose(); } this.ghost?.view.dispose(); this.marks?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.world?.group.removeFromParent(); this.scene?.clear(); void TAU; void rad; }
+  dispose() { this.gone = true; this.hush(); this.app.snd.quiet(true); this.fx.dispose(); for (const e of [this.me, ...this.others]) { if (!e) continue; e.tagS?.material.map.dispose(); e.tagS?.material.dispose(); e.view.dispose(); } this.ghost?.view.dispose(); this.marks?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.world?.group.removeFromParent(); this.scene?.clear(); void TAU; void rad; }
 }

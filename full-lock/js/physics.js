@@ -22,6 +22,7 @@ export const ENGINES = {
   M840: { name: '4.0 Twin Turbo V8', cyl: 8, hp: 710, nm: 770, red: 8300, turbo: 0.3, kg: 170 },
   W16: { name: '8.0 Quad Turbo W16', cyl: 16, hp: 1479, nm: 1600, red: 6900, turbo: 0.3, kg: 400 },
 };
+for (const k in ENGINES) ENGINES[k].id = k;
 // Engines that can be fitted to any car, with the crate price.
 export const SWAPS = { SR20: 9000, '13B': 14000, '2JZ': 24000, RB26: 26000, COYOTE: 28000, HEMI: 60000, V10: 110000, V12: 160000 };
 
@@ -100,7 +101,7 @@ export class Car {
     this.reset(0, 0, 0);
   }
   reset(x, z, psi, v = 0) {
-    Object.assign(this, { x, z, psi, y: 0, vx: v, vy: 0, r: 0, wf: v, wr: v, delta: 0, s: 0, gear: 0, rpm: this.d.idle, shiftT: 0, boost: 0, nos: 1, nosOn: false, ax: 0, ay: 0, beta: 0, dbeta: 0, aF: 0, aR: 0, slipR: 0, slipF: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, surf: 1, off: false, hit: 0, hitX: 0, hitZ: 0, reverse: false, rev: 0, limiter: false, angF: 0, angR: 0, heave: 0, slope: 0, bank: 0, loadF: 0, scrub: 0, stall: 0, bov: 0, dist: 0, px: x, pz: z, ppsi: psi, cut: 0, guide: null, sliding: 0, strip: null });
+    Object.assign(this, { x, z, psi, y: 0, vx: v, vy: 0, r: 0, wf: v, wr: v, delta: 0, s: 0, gear: 0, rpm: this.d.idle, shiftT: 0, boost: 0, nos: 1, nosOn: false, ax: 0, ay: 0, beta: 0, dbeta: 0, aF: 0, aR: 0, slipR: 0, slipF: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, surf: 1, off: false, hit: 0, hitX: 0, hitZ: 0, reverse: false, rev: 0, limiter: false, rub: 0, touch: 0, angF: 0, angR: 0, heave: 0, slope: 0, bank: 0, loadF: 0, scrub: 0, stall: 0, bov: 0, dist: 0, px: x, pz: z, ppsi: psi, cut: 0, guide: null, sliding: 0, strip: null });
     while (this.gear < this.d.vg.length - 1 && v > this.d.vg[this.gear] * 0.8) this.gear++;
   }
   get speed() { return Math.hypot(this.vx, this.vy); }
@@ -258,7 +259,7 @@ export class Car {
     for (const [ex, ez] of [[hw, f], [-hw, f], [hw, -b], [-hw, -b]]) {
       const ox = c * ex + s * ez, oz = -s * ex + c * ez, al = ox * q.tx + oz * q.tz, lat = q.lat + ox * nx + oz * nz - 0.5 * q.k * al * al;
       const pen = lat > q.wl ? lat - q.wl : lat < -q.wr ? lat + q.wr : 0;
-      if (pen) { const sg = Math.sign(pen); this.x -= nx * pen; this.z -= nz * pen; q.lat -= pen; this.impulse(this.x + ox, this.z + oz, -nx * sg, -nz * sg, 0.12, 0.12); }
+      if (pen) { this.touch = 1; const sg = Math.sign(pen); this.x -= nx * pen; this.z -= nz * pen; q.lat -= pen; this.impulse(this.x + ox, this.z + oz, -nx * sg, -nz * sg, 0.12, 0.12); }
     }
   }
 }

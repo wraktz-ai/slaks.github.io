@@ -8,8 +8,9 @@ import { money } from './util.js';
 import * as MAIN from './screens.js';
 import { tuneScreen } from './tune.js';
 import { paintScreen } from './editor.js';
+import { arrange } from './arrange.js';
 
-const SCREENS = { ...MAIN, tune: tuneScreen, paint: paintScreen };
+const SCREENS = { ...MAIN, tune: tuneScreen, paint: paintScreen, arrange };
 const TIPS = ['Tap the handbrake as you turn in. It kicks the tail out.', 'Steer into the slide and stay on the gas. The car will hold the angle.', 'Long slides build the chain. Links between corners keep it alive.', 'Brush the yellow poles for clipping points.', 'Swing from one side to the other for a switch bonus.', 'Riding close to the wall pays. Hitting it does not.', 'In a tandem chase, copy the angle of the car ahead and stay on its door.', 'Drag anywhere on the road view to look around the car.', 'A steering angle kit is the cheapest way to hold bigger slides.', 'Two or three laps of the park pay for your first set of tyres.', 'Lift off the gas to tighten your line. Add gas to widen it.', 'A diff makes the rear wheels spin together. Slides start sooner.'];
 
 const DRAGTIPS = ['Warm tyres grip best between 84 and 106 degrees.', 'Too many revs on the line and the tyres spin. Too few and the engine bogs down.', 'Watch the last amber. The green comes half a second later.', 'On a pro tree all three ambers light at once. Green follows in four tenths.', 'The needle climbs fastest in first gear. Be ready early.', 'Save the nitro for second gear, when the tyres can take it.', 'Tyres and weight win the first 60 feet. Power wins the rest.'];
@@ -22,7 +23,7 @@ export class UI {
   get solid() { return !!this.cur?.solid; }
   // Opens a screen. fresh clears the way back.
   go(name, arg = {}, fresh = false) {
-    if (this.cur?.leave?.() === false) return; if (fresh) this.stack = []; else if (this.cur && !this.cur.transient) this.stack.push([this.cur.name, this.cur.keep?.() ?? this.cur.arg]); this.mount(name, arg);
+    if (this.cur?.leave?.() === false) return; if (fresh) this.stack = []; else if (this.cur && !this.cur.transient) this.stack.push([this.cur.name, this.cur.keep?.() ?? this.cur.arg]); if (name === 'paint') this.app.snd.ui('can'); if (name !== 'home') this.app.guard?.(); this.mount(name, arg);
   }
   mount(name, arg) {
     const s = SCREENS[name](this, arg); s.name = name; s.arg = arg; this.cur = s; s.el.classList.add('screen', 's-' + name); this.root.replaceChildren(s.el); this.root.className = s.solid ? 'solid' : ''; if (s.shot && !this.app.session) this.app.stage.focus(s.shot); this.layout(); this.app.dirty = true; const f = s.el.querySelector('[autofocus]'); f?.focus?.({ preventScroll: true }); s.shown?.();
@@ -45,6 +46,8 @@ export class UI {
   ask({ title, text, body, yes = 'OK', no = 'Cancel', kind = 'red' }) {
     return new Promise((res) => { const end = (v) => { d.close(); d.remove(); res(v); }, d = h('dialog.dlg', h('h2', title), text ? h('p', text) : null, body, h('div.dlg-b', no ? btn(no, () => end(null), { kind: 'line', snd: 'back' }) : null, btn(yes, () => end(true), { kind }))); d.addEventListener('cancel', (e) => { e.preventDefault(); end(null); }); d.addEventListener('click', (e) => { if (e.target === d) end(null); else if (e.target.closest('button')) this.app.snd.ui('tap'); }); document.body.append(d); d.showModal(); });
   }
+  // A new song has started, or the radio has stopped.
+  song(s) { for (const e of document.querySelectorAll('.song')) e.put?.(s); const a = this.app; if (!s || !a.session || a.held || a.loading) return; this.air?.remove(); const e = this.air = h('div.h-song', icon('note'), h('span', h('b', s.title), h('small', s.artist))); a.hudRoot.append(e); setTimeout(() => e.remove(), 5000); }
   broke(n) { this.app.snd.ui('no'); this.toast(`You need ${money(n - store.cash)} more. Race for it, or sell a car.`, 'bad'); }
 
   // ---------- on the road ----------
@@ -63,4 +66,3 @@ export class UI {
     const up = (e) => { if (!P.delete(e.pointerId)) return; if (!P.size) { this.cur?.touch?.up?.(); own = false; } }; for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, up); c.addEventListener('wheel', (e) => { if (this.app.session || !this.cur) return; e.preventDefault(); const k = Math.exp(-e.deltaY * 0.0012); if (!this.cur.touch?.wheel?.(k, e)) this.app.stage.zoom(k); }, { passive: false }); c.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 }
-void icon;

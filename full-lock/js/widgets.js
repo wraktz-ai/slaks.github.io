@@ -37,6 +37,11 @@ export function colours({ label, val, on, list = PAINTS, none }) {
   mix.append(...R, hexI); el.append(grid, mix); el.put = (c) => { cur = c; mark(); if (c) sync(); }; mark(); return el;
 }
 
+// The song that is playing, with a button for the next one. The game fills in every bar on the page when the song changes.
+export function songBar(app, kind = '') {
+  const t = h('span'), el = h('div.song' + (kind ? '.' + kind : ''), icon('note'), t, iconBtn('skip', 'Next song', () => app.snd.skip())); el.put = (s) => { el.hidden = !s; if (s) t.replaceChildren(h('b', s.title), h('small', s.artist)); }; el.put(app.snd.now); return el;
+}
+
 // ---------- badges and pictures ----------
 export const badge = (r) => h('span.cls', { 'data-k': klass(r), 'aria-label': `Class ${klass(r)}, rating ${r}` }, h('b', klass(r)), String(r));
 export const stars = (n, of = 3, cls = '') => h('span.stars' + (cls ? '.' + cls : ''), { role: 'img', 'aria-label': `${n} of ${of} stars` }, Array.from({ length: of }, (_, i) => { const s = icon('star', i < n ? 'on' : ''); return s; }));
