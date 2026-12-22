@@ -10,10 +10,16 @@ export const OPT = { steer: 'pads', side: 0, assist: 1, autogas: false, manual: 
 export const newSetup = (def) => ({ ...stockSetup(def), tune: defaultTune(), own: { items: [], parts: {}, swaps: [] } });
 const fresh = () => ({ v: 1, cash: 5000, cars: { ae86: newSetup(CAR.ae86) }, cur: 'ae86', stars: {}, best: {}, saved: [], opt: { ...OPT }, seen: {}, runs: 0, earned: 0 });
 
+// The first version drew its own wheels and wings. Those saves move to the nearest real wheel, and get the car's own wing back.
+const OLD = { te: 'm:r34', star: 'm:hellcat', split: 'm:supra', mesh: 'm:m3', wata: 'm:ae86', dish: 'm:rx7', multi: 'm:gt3', wye: 'm:huracan', turbine: 'm:svj', fan: 'm:f40' }, OLDWING = { supra: 'street', r34: 'street', mustang: 'duck', hellcat: 'duck', c8: 'duck', gt3: 'swan', svj: 'gt' };
+const modern = (def, m, b, now) => {
+  if (!now) { const old = m.rim.style; m.rim = m.own.items.includes(`rim:${old}`) && OLD[old] ? { style: OLD[old], color: m.rim.color } : { ...b.rim }; if (m.kit.wing === OLDWING[def.id] && !m.own.items.includes(`wing:${m.kit.wing}`)) m.kit.wing = b.kit.wing; }
+  m.own.items = m.own.items.map((k) => (k.startsWith('rim:') && OLD[k.slice(4)] ? 'rim:' + OLD[k.slice(4)] : k)); if (!RIMS[m.rim.style]) m.rim = { ...b.rim }; if (!WINGS[m.kit.wing] || (m.kit.wing === 'stock' && !def.stockWing)) m.kit.wing = b.kit.wing; delete m.popup;
+};
 // Fills gaps left by older saves so new fields always exist.
 const heal = (d) => {
   const f = fresh(), o = { ...f, ...d, opt: { ...OPT, ...d.opt } }; o.cars = {};
-  for (const [id, s] of Object.entries(d.cars ?? {})) { if (!CAR[id]) continue; const b = newSetup(CAR[id]), m = { ...b, ...s }; for (const k of ['kit', 'rim', 'stance', 'tune', 'livery']) m[k] = { ...b[k], ...s[k] }; m.own = { items: s.own?.items ?? [], parts: s.own?.parts ?? { ...s.parts }, swaps: s.own?.swaps ?? [] }; m.livery.colors = b.livery.colors.map((c, i) => s.livery?.colors?.[i] ?? c); m.livery.decals = Array.isArray(m.livery.decals) ? m.livery.decals : []; o.cars[id] = m; }
+  for (const [id, s] of Object.entries(d.cars ?? {})) { if (!CAR[id]) continue; const b = newSetup(CAR[id]), m = { ...b, ...s }; for (const k of ['kit', 'rim', 'stance', 'tune', 'livery']) m[k] = { ...b[k], ...s[k] }; m.own = { items: s.own?.items ?? [], parts: s.own?.parts ?? { ...s.parts }, swaps: s.own?.swaps ?? [] }; m.livery.colors = b.livery.colors.map((c, i) => s.livery?.colors?.[i] ?? c); m.livery.decals = Array.isArray(m.livery.decals) ? m.livery.decals : []; modern(CAR[id], m, b, !!RIMS[s.rim?.style] || !s.rim); o.cars[id] = m; }
   if (!Object.keys(o.cars).length) o.cars = f.cars; if (!o.cars[o.cur]) o.cur = Object.keys(o.cars)[0]; if (!isFinite(o.cash)) o.cash = 5000; return o;
 };
 
@@ -43,7 +49,7 @@ class Store {
   partLevel(k) { return this.setup.parts[k] ?? 0; } partOwned(k) { return this.setup.own.parts[k] ?? 0; }
   partCost(k, lv) { let c = 0; for (let l = this.partOwned(k) + 1; l <= lv; l++) c += partPrice(this.def, k, l); return c; }
   fitPart(k, lv) { if (!this.spend(this.partCost(k, lv))) return false; const s = this.setup; s.own.parts[k] = Math.max(this.partOwned(k), lv); s.parts = { ...s.parts, [k]: lv }; this.save(); return true; }
-  itemCost(key) { const [g, k] = key.split(':'), s = this.setup, st = stockSetup(this.def); if (s.own.items.includes(key)) return 0; if (g === 'rim') return st.rim.style === k ? 0 : RIMS[k].price; if (g === 'wing') return st.kit.wing === k ? 0 : WINGS[k].price; if (g === 'swap') return k === 'stock' ? 0 : SWAPS[k]; if (g === 'finish') return FINISHES[k].price; if (g === 'glow') return 1200; if (g === 'roof') return k === 'carbon' ? 1800 : 0; return KITS[g]?.[k]?.price ?? 0; }
+  itemCost(key) { const i = key.indexOf(':'), g = key.slice(0, i), k = key.slice(i + 1), s = this.setup, st = stockSetup(this.def); if (s.own.items.includes(key)) return 0; if (g === 'rim') return st.rim.style === k ? 0 : RIMS[k].price; if (g === 'wing') return st.kit.wing === k ? 0 : WINGS[k].price; if (g === 'swap') return k === 'stock' ? 0 : SWAPS[k]; if (g === 'finish') return FINISHES[k].price; if (g === 'glow') return 1200; if (g === 'roof') return k === 'carbon' ? 1800 : 0; return KITS[g]?.[k]?.price ?? 0; }
   buyItem(key) { const c = this.itemCost(key); if (!this.spend(c)) return false; if (c || !this.setup.own.items.includes(key)) this.setup.own.items.push(key); this.save(); return true; }
   rating(id = this.d.cur) { return rating(CAR[id], this.d.cars[id]); }
   // Records: lower is better for times, higher for scores. Returns true for a new best.

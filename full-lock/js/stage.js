@@ -1,6 +1,7 @@
 // The garage: a bright workshop with the current car in the middle and an orbiting camera.
 import * as THREE from '../vendor/three.module.min.js';
-import { CarView } from './carview.js';
+import { CarView, loadCar } from './carview.js';
+import { panelUv, SCALE } from './carmesh.js';
 import { Mesher, canvas, texture, lin, speckle } from './world.js';
 import { contactShadow, underglow } from './fx.js';
 import { hitPanel } from './livery.js';
@@ -43,11 +44,13 @@ export class Stage {
     for (const L of [[[-7.2, -2.6, 5], [-7.2, -1.95, 4]], [[-6.5, -7.1, 5], [-5.8, -7.2, 3]], [[6.6, 6.9, 5], [7.3, 5.9, 2]]]) { const G = group(L[0][0], L[0][1], () => 0), m = new THREE.InstancedMesh(tg, rub, 10), mt = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)); let n = 0; for (const [x, z, c] of L) for (let k = 0; k < c; k++) { mt.compose(new THREE.Vector3(x + (r() - 0.5) * 0.06, 0.1 + k * 0.2, z + (r() - 0.5) * 0.06), q, new THREE.Vector3(1.1, 1.1, 1)); m.setMatrixAt(n++, mt); } m.count = n; G.add(m); }
   }
 
-  show(def, setup) {
-    if (this.view?.def === def) { this.apply(setup); return; } if (this.view) { this.view.dispose(); this.scene.remove(this.view.group); }
-    const { q } = this.app; this.view = new CarView(def, setup, { q: 1, tex: q.stageTex, selfShadow: false, driver: true }); this.view.group.add(contactShadow(def, false)); this.view.group.position.z = -(def.WB / 2 + def.FO - def.L / 2); this.scene.add(this.view.group); this.glow(setup); this.pop = 1; this.lights = -1;
+  // Swaps the car on the floor. The one already there stays until the new one has been fetched.
+  async show(def, setup) {
+    if (this.view?.def === def) { this.next = null; this.apply(setup); return; } const N = this.next = { def, setup }, slow = setTimeout(() => this.busy?.(true), 180);
+    try { await loadCar(def.id, setup); } catch { if (this.next === N) { this.next = null; this.fail?.(def); } return; } finally { clearTimeout(slow); if (!this.next || this.next === N) this.busy?.(false); } if (this.next !== N) return; this.next = null; setup = N.setup;
+    if (this.view) { this.view.dispose(); this.scene.remove(this.view.group); } const { q } = this.app; this.view = new CarView(def, setup, { tex: q.stageTex, cheap: q.cheap, driver: false }); this.view.group.add(contactShadow(def, false)); this.view.group.position.z = -(def.WB / 2 + def.FO - def.L / 2); this.scene.add(this.view.group); this.glow(setup); this.pop = 1; this.lights = -1; this.app.dirty = true;
   }
-  apply(setup, fast) { this.view.apply(setup, fast); if (!fast) this.glow(setup); }
+  apply(setup, fast) { if (this.next) { this.next.setup = setup; return; } if (!this.view) return; this.view.apply(setup, fast); if (!fast) this.glow(setup); }
   glow(s) { const k = s.glow ?? ''; if (this.gk === k + this.view.def.id) return; this.gk = k + this.view.def.id; if (this.gl) { this.gl.removeFromParent(); this.gl.geometry.dispose(); this.gl.material.map?.dispose(); this.gl.material.dispose(); this.gl = null; } if (s.glow) { this.gl = underglow(this.view.def, s.glow); this.view.group.add(this.gl); } }
   focus(n, snap) { const s = SHOTS[n] ?? SHOTS.home; let az = s.az; while (az - this.az > Math.PI) az -= TAU; while (az - this.az < -Math.PI) az += TAU; this.want = { s: 0, ...s, az }; this.spin = n === 'home'; this.idle = 0; this.shot = n; if (snap) Object.assign(this, { az, el: s.el, z: s.z, y: s.y, s: s.s ?? 0 }); }
   inset(i) { this.inN = { l: 0, t: 0, r: 0, b: 0, ...i }; if (!this.placed) { this.in = { ...this.inN }; this.placed = 1; } }
@@ -61,7 +64,8 @@ export class Stage {
   }
   // What part of the car is under a screen point?
   pick(x, y, W, H) {
-    const v = this.view; if (!v) return null; this.ray.setFromCamera(new THREE.Vector2(x / W * 2 - 1, 1 - y / H * 2), this.cam); const hits = this.ray.intersectObjects(v.body.children.filter((o) => o.name === 'paint' || o.name === 'shell'), false); for (const h of hits) { if (!h.uv || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(this.ray.ray.direction) > 0) continue; const p = hitPanel(h.uv, v.def); return { ...h, panel: p }; } return null;
+    const v = this.view; if (!v) return null; this.ray.setFromCamera(new THREE.Vector2(x / W * 2 - 1, 1 - y / H * 2), this.cam); const hits = this.ray.intersectObjects([...v.body.children.filter((o) => o.name === 'skin'), ...v.bolts.children.filter((o) => o.name === 'paint')], false), g = v.d.geo.paint;
+    for (const h of hits) { if (h.object.name === 'skin') { const m = g.attributes.aM, wing = m.getW(h.face.a) > 0.5; if (wing && v.skins.u.uWing.value < 0.5) continue; const n = h.normal ?? h.face.normal, p = h.object.worldToLocal(h.point.clone()).multiplyScalar(SCALE); if (n.clone().transformDirection(h.object.matrixWorld).dot(this.ray.ray.direction) > 0.05) continue; return { panel: hitPanel(panelUv(p, n, wing, v.d, v.def.L), v.def) }; } if (!h.uv || !h.face || h.face.normal.clone().transformDirection(h.object.matrixWorld).dot(this.ray.ray.direction) > 0) continue; return { panel: hitPanel(h.uv, v.def) }; } return null;
   }
 }
 void lerp; void wrapPi;

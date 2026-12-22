@@ -85,7 +85,7 @@ export class Tandem {
     const px = q.x + q.tz * this.lat, pz = q.z - q.tx * this.lat, dx = px - c.x, dz = pz - c.z, course = dt && Math.hypot(dx, dz) > 0.02 ? Math.atan2(dx, dz) : Math.atan2(q.tx, q.tz), psi = course + this.b;
     c.px = c.x; c.pz = c.z; c.ppsi = c.psi; const pr = c.r; c.r = dt ? clamp(wrapPi(psi - c.psi) / dt, -4, 4) : 0; c.x = px; c.z = pz; c.psi = psi; c.vx = this.v * Math.cos(this.b); c.vy = -this.v * Math.sin(this.b); c.beta = this.b; c.ay = this.v * this.v * q.k; c.slope = q.slope; q.lat = this.lat;
     const ab = Math.abs(this.b), hold = this.v / Math.max(0.5, Math.cos(this.b)); c.wr = lerp(this.v, hold * 1.25 + 1, smooth(0.1, 0.35, ab)); c.wf = c.vx; c.slipR = Math.hypot(c.wr - c.vx, c.vy); c.slipF = ab * 2; c.sliding = smooth(rad(9), rad(20), ab) * smooth(2.5, 7, this.v);
-    c.delta = damp(c.delta, clamp(-this.b * 0.85 + q.k * 2.6 * (1 - c.sliding), -c.d.lock, c.d.lock), 14, dt); c.angF += c.wf / c.def.tyre.r * dt; c.angR += c.wr / c.def.tyre.r * dt;
+    c.delta = damp(c.delta, clamp(-this.b * 0.85 + q.k * 2.6 * (1 - c.sliding), -c.d.lock, c.d.lock), 14, dt); c.angF += c.wf / c.def.tyre.rF * dt; c.angR += c.wr / c.def.tyre.rR * dt;
     c.roll = damp(c.roll, clamp(c.ay * 0.008, -0.08, 0.08), 6, dt); c.pitch = damp(c.pitch, -0.008, 5, dt); let g = 0; while (g < c.d.vg.length - 1 && hold > c.d.vg[g] * 0.86) g++; c.gear = g; c.rpm = clamp(c.wr / c.d.vg[g], 0.15, 1) * c.d.red; c.in.gas = this.v > 1 ? 0.8 : 0; c.boost = 0.7;
   }
 }

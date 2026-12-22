@@ -11,9 +11,9 @@ import { paint, wait } from './dom.js';
 import { clamp } from './util.js';
 
 const PRESET = {
-  low: { id: 'low', pr: 1.25, aa: false, car: 0.6, tex: 0.5, stageTex: 0.75, world: { shadows: false, shadowMap: 512, trees: 0.55, std: false, sky: 1024, air: 0.5 }, fx: { smoke: 200, marks: 700, rate: 0.6 } },
-  med: { id: 'med', pr: 1.6, aa: true, car: 0.85, tex: 0.75, stageTex: 1, world: { shadows: true, shadowMap: 1024, trees: 0.8, std: false, sky: 2048, air: 0.8 }, fx: { smoke: 320, marks: 1200, rate: 0.85 } },
-  high: { id: 'high', pr: 2, aa: true, car: 1, tex: 1, stageTex: 1, world: { shadows: true, shadowMap: 2048, trees: 1, std: true, sky: 2048, air: 1 }, fx: { smoke: 460, marks: 1800, rate: 1 } },
+  low: { id: 'low', pr: 1.25, aa: false, small: true, cheap: true, tex: 0.5, stageTex: 0.75, world: { shadows: false, shadowMap: 512, trees: 0.55, std: false, sky: 1024, air: 0.5 }, fx: { smoke: 200, marks: 700, rate: 0.6 } },
+  med: { id: 'med', pr: 1.6, aa: true, small: false, cheap: false, tex: 0.75, stageTex: 1, world: { shadows: true, shadowMap: 1024, trees: 0.8, std: false, sky: 2048, air: 0.8 }, fx: { smoke: 320, marks: 1200, rate: 0.85 } },
+  high: { id: 'high', pr: 2, aa: true, small: false, cheap: false, tex: 1, stageTex: 1, world: { shadows: true, shadowMap: 2048, trees: 1, std: true, sky: 2048, air: 1 }, fx: { smoke: 460, marks: 1800, rate: 1 } },
 };
 const FONTS = ["italic 900 40px 'Barlow Condensed'", "700 40px 'Barlow Condensed'", "600 16px 'Barlow Semi Condensed'", "40px 'Racing Sans One'", "40px 'Permanent Marker'", "40px 'Black Ops One'", "40px 'Dela Gothic One'", "40px 'Anton'", "40px 'Monoton'", "40px 'Press Start 2P'"];
 
@@ -35,8 +35,8 @@ class App {
     const bar = document.getElementById('bar'), msg = document.getElementById('boot-msg'), step = async (p, t) => { bar.style.transform = `scaleX(${p})`; if (t) msg.textContent = t; await paint(); };
     await step(0.15, 'Unpacking the paint'); await Promise.race([Promise.allSettled(FONTS.map((f) => document.fonts.load(f, 'FULL LOCK 86'))).then(() => document.fonts.load("40px 'FL Kanji'", '全開峠')), new Promise((r) => setTimeout(r, 6000))]);
     if (Cloud.here) { await step(0.35, 'Looking for your garage'); const c = new Cloud(store), found = c.open().then((d) => (d ? this.adopt(d) : null), () => {}).then(() => c.start()); await Promise.race([found, wait(6000)]); addEventListener('pagehide', () => c.push()); document.addEventListener('visibilitychange', () => document.hidden && c.push()); }
-    await step(0.45, 'Rolling the car in'); this.stage = new Stage(this); await step(0.7); this.stage.show(store.def, store.setup); this.resize(); await step(0.9, 'Lights on');
-    this.ui = new UI(this); this.ui.go('home', {}, true); this.stage.frame(0, this.w, this.h); this.r.compile(this.stage.scene, this.stage.cam); await step(1);
+    await step(0.45, 'Rolling the car in'); this.stage = new Stage(this); await step(0.6); await this.stage.show(store.def, store.setup); this.resize(); await step(0.9, 'Lights on');
+    this.ui = new UI(this); this.stage.busy = (b) => this.ui.busy(b); this.stage.fail = (d) => this.ui.toast(`The ${d.name} would not load. Check your connection and tap it again.`, 'bad'); this.ui.go('home', {}, true); this.stage.frame(0, this.w, this.h); this.r.compile(this.stage.scene, this.stage.cam); await step(1);
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus()) this.pause(true); });
     const wake = () => { this.snd.unlock(); this.tune(); }; for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));

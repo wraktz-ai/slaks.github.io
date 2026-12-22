@@ -1,111 +1,85 @@
-// A drawable car: body, glass, lights, wheels and livery assembled from its definition and the player's setup.
+// A drawable car: the real body, its livery, bolt-on parts, wheels and lights, put together from the player's setup.
+// The meshes must be in memory first: call `loadCar` and wait for it before making one.
 import * as THREE from '../vendor/three.module.min.js';
-import { buildBody, Soup } from './carbody.js';
-import { buildWheel, buildCaliper, addWing, addAero, addDetails, KITS } from './carparts.js';
+import { Soup } from './carbody.js';
+import { body as bodyOf, loadCar, load, peek, outline, skins, rimSkin, rimModel, SCALE, WHEEL_SCALE } from './carmesh.js';
+import { buildTyre, tyreMaps, buildDisc, discMap, buildCaliper, addWing, addAero, addPlate, addCore, addDriver, KITS } from './carparts.js';
 import { Painter, FINISHES, defaultLivery } from './livery.js';
-import { clamp, lerp, rad } from './util.js';
+import { lerp, rad } from './util.js';
 
-const glowPatch = (m) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor;'); }; return m; };
-
+export { loadCar };
 export const stockSetup = (def) => ({
   id: def.id, parts: {}, swap: null,
   kit: { front: 'stock', sides: 'stock', rear: 'stock', hood: 'stock', wide: 'stock', wing: def.wing ?? 'none', roof: 'paint' },
-  rim: { style: def.rim ?? 'te', color: def.rimColor ?? '#c4c7cc' }, caliper: def.caliper ?? '#c8102e',
-  stance: { height: 0, camber: 1.5, offset: 0 }, tint: 0.55, lamp: '#fff4dc', smoke: '#ffffff', glow: null, popup: 0,
+  rim: { style: 'stock', color: def.rimColor ?? '#c4c7cc' }, caliper: def.caliper ?? '#c8102e',
+  stance: { height: 0, camber: 1, offset: 0 }, tint: 0.55, lamp: '#fff4dc', smoke: '#ffffff', glow: null,
   livery: { ...defaultLivery(def.color), ...(def.livery ?? {}) },
 });
+const PARTS = ['paint', 'detail', 'inner', 'glass', 'lens'], blank = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
 export class CarView {
   constructor(def, setup, opt = {}) {
-    this.def = def; this.opt = { q: 1, tex: 1, driver: true, shadow: true, ...opt };
-    this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body);
-    this.m = new THREE.Matrix4(); this.spin = [0, 0]; this.steer = 0; this.lift = [0, 0, 0, 0];
+    this.def = def; this.opt = { small: false, tex: 1, driver: true, shadow: true, cheap: false, ...opt }; this.d = bodyOf(def.id, this.opt.small); if (!this.d) throw new Error('car not loaded: ' + def.id); this.d.refs++;
+    this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body); this.m = new THREE.Matrix4(); this.steer = 0; this.see = !!this.d.geo.inner;
+    const S = this.skins = skins(this.d, def, this.opt.cheap), Paint = this.opt.cheap ? THREE.MeshStandardMaterial : THREE.MeshPhysicalMaterial, tm = tyreMaps();
     this.mats = {
-      paint: new THREE.MeshPhysicalMaterial({ vertexColors: true, clearcoatRoughness: 0.05 }),
-      shell: new THREE.MeshPhysicalMaterial({ vertexColors: true, clearcoatRoughness: 0.05, alphaTest: 0.5, side: THREE.DoubleSide }),
-      glass: new THREE.MeshStandardMaterial({ color: '#07090b', transparent: true, roughness: 0.05, metalness: 0.1, depthWrite: false, envMapIntensity: 0.7 }),
-      trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05 }),
-      chrome: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.95 }),
-      head: glowPatch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.2, emissive: '#ffffff' })),
-      tail: glowPatch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.1, emissive: '#ffffff' })),
-      amber: glowPatch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.1, emissive: '#ffffff' })),
-      rim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.55 }),
-      tyre: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 }),
-      hub: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.8 }),
-      cal: new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.2 }),
+      skin: S.skin, detail: S.detail, inner: S.inner, glass: S.glass, lens: S.lens, depth: S.depth, paint: new Paint({ vertexColors: true }), plate: new THREE.MeshStandardMaterial({ roughness: 0.45 }),
+      trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 }), chrome: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.95 }),
+      rim: rimSkin(), tyre: new THREE.MeshStandardMaterial({ map: tm.map, normalMap: this.opt.small ? null : tm.normalMap, roughness: 0.86, metalness: 0 }), hub: new THREE.MeshStandardMaterial({ map: discMap(), roughness: 0.36, metalness: 0.85 }), cal: new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.15 }),
     };
-    this.setLights(false, false);
-    this.apply(setup);
+    this.painter = new Painter(def, this.opt.tex); for (const k of ['skin', 'paint', 'plate']) this.mats[k].map = this.painter.texture;
+    // the body itself never changes, only its paint
+    for (const k of PARTS) { const g = this.d.geo[k]; if (!g || (k === 'inner' && !this.see)) continue; const m = new THREE.Mesh(g, this.mats[k === 'paint' ? 'skin' : k]); m.name = k === 'paint' ? 'skin' : k; m.scale.setScalar(SCALE); m.userData.shared = true; if (this.opt.shadow && (k === 'paint' || k === 'detail' || k === 'glass')) { let c = m; if (g.userData.shade) { c = new THREE.Mesh(g.userData.shade, blank); c.scale.setScalar(SCALE); c.userData.shared = true; c.name = 'shade'; this.body.add(c); } c.castShadow = true; c.customDepthMaterial = S.depth; } if (k === 'glass') m.renderOrder = 2; if (k === 'lens') m.renderOrder = 3; m.receiveShadow = !!this.opt.selfShadow && k === 'paint'; this.body.add(m); }
+    this.bolts = new THREE.Group(); this.body.add(this.bolts); this.zA = [def.WB / 2, -def.WB / 2]; this.setLights(false, false); this.apply(setup);
   }
 
   // Rebuilds only what changed between two setups.
   apply(setup, fast = false) {
-    const s = this.setup = setup, def = this.def, wide = KITS.wide[s.kit.wide]?.w ?? 0;
-    const kitKey = JSON.stringify([s.kit, s.popup, s.parts?.weight >= 3]), rimKey = JSON.stringify([s.rim.style, wide]);
-    if (kitKey !== this.kitKey) { this.kitKey = kitKey; this.buildShell(s, wide); }
-    if (rimKey !== this.rimKey) { this.rimKey = rimKey; this.buildWheels(s, wide); }
-    const f = FINISHES[s.livery.finish] ?? FINISHES.gloss;
-    for (const k of ['paint', 'shell']) { const m = this.mats[k]; m.roughness = f.rough; m.metalness = f.metal; m.clearcoat = f.coat; m.sheen = f.sheen ? 1 : 0; if (f.sheen) { m.sheenColor.set('#7fb4ff'); m.sheenRoughness = 0.35; } m.needsUpdate = this.finish !== s.livery.finish; }
-    this.finish = s.livery.finish;
-    this.mats.glass.opacity = lerp(0.45, 0.96, s.tint); this.mats.rim.color.set(s.rim.color); this.mats.cal.color.set(s.caliper);
-    this.painter.paint(s.livery, { hood: s.kit.hood, roof: s.kit.roof }, fast);
-    this.pose(0);
+    const s = this.setup = setup, wide = KITS.wide[s.kit.wide]?.w ?? 0, kitKey = JSON.stringify(s.kit), rimKey = s.rim.style + wide;
+    if (kitKey !== this.kitKey) { this.kitKey = kitKey; this.buildBolts(s, wide); }
+    if (rimKey !== this.rimKey) this.buildWheels(s, rimKey);
+    const f = FINISHES[s.livery.finish] ?? FINISHES.gloss, cheap = this.opt.cheap; for (const k of ['skin', 'paint']) { const m = this.mats[k]; m.roughness = cheap && f.coat > 0.5 ? 0.16 + f.metal * 0.1 : f.rough; m.metalness = cheap ? f.metal * 0.7 : f.metal; if (!cheap) { m.clearcoat = f.coat; m.clearcoatRoughness = 0.03; m.sheen = f.sheen ? 1 : 0; if (f.sheen) { m.sheenColor.set('#7fb4ff'); m.sheenRoughness = 0.35; } } m.needsUpdate = this.finish !== s.livery.finish; } this.finish = s.livery.finish;
+    // cars without a cabin get glass too dark to see through
+    const g = this.mats.glass; if (this.see) { g.color.set('#0a0d0f'); g.opacity = lerp(0.3, 0.95, s.tint); } else { g.color.set('#1b2228').lerp(new THREE.Color('#030405'), s.tint); g.opacity = 1; } this.mats.rim.color.set(s.rim.color); this.mats.cal.color.set(s.caliper);
+    this.painter.paint(s.livery, { hood: s.kit.hood, roof: s.kit.roof }, fast); this.pose(0);
   }
 
-  buildShell(s, wide) {
-    const { def, opt } = this;
-    for (const c of [...this.body.children]) { this.body.remove(c); c.geometry?.dispose(); }
-    const kit = { ...s.kit, wide, popups: s.popup };
-    const b = buildBody(def, kit, opt.q); this.pr = b.pr; this.zA = b.zA;
-    addAero(b.soups, def, b.pr, { ...s.kit, wide });
-    addWing(b.soups, def, b.pr, s.kit.wing, wide);
-    addDetails(b.soups, def, b.pr, { driver: opt.driver, cage: s.parts?.weight >= 3, suit: opt.suit, helmet: opt.helmet });
-    def.extra?.(b.soups, b.pr, s);
-    for (const [k, soup] of Object.entries(b.soups)) {
-      if (soup.empty) continue;
-      const mesh = new THREE.Mesh(soup.geometry(), this.mats[k]); mesh.name = k;
-      if (opt.shadow && (k === 'paint' || k === 'shell' || k === 'trim')) mesh.castShadow = true;
-      if (k === 'paint' || k === 'shell') mesh.receiveShadow = !!opt.selfShadow;
-      if (k === 'glass') mesh.renderOrder = 2;
-      this.body.add(mesh);
-    }
-    if (!this.painter) { this.painter = new Painter(def, b.pr, opt.tex); for (const k of ['paint', 'shell']) this.mats[k].map = this.painter.texture; } else this.painter.pr = b.pr;
+  buildBolts(s, wide) {
+    const { def, opt, d } = this, u = this.skins.u; for (const c of [...this.bolts.children]) { this.bolts.remove(c); c.geometry.dispose(); }
+    const pr = this.pr = outline(d, def, wide), S = { paint: new Soup(), trim: new Soup(), chrome: new Soup(), plate: new Soup() }; u.uFl.value.set(def.WB / 2, -def.WB / 2, pr.amp[0], pr.amp[1]); u.uAr.value.set(pr.arch[0], pr.arch[1], pr.cy, Math.min(...def.out) - 0.12); u.uWing.value = s.kit.wing === 'stock' || !def.stockWing ? 1 : 0;
+    addAero(S, def, pr, { ...s.kit, wide }); addWing(S, def, pr, s.kit.wing, wide); addPlate(S, def, pr); addCore(S, def, pr, this.see, opt.small); if (opt.driver && this.see && !opt.small) addDriver(S, def, opt);
+    for (const [k, soup] of Object.entries(S)) { if (soup.empty) continue; const m = new THREE.Mesh(soup.geometry(), this.mats[k]); m.name = k; m.castShadow = !!opt.shadow && k !== 'plate'; this.bolts.add(m); }
   }
 
-  buildWheels(s, wide) {
-    const { def, opt } = this, t = def.tyre;
-    for (const k of ['rims', 'tyres', 'hubs', 'cals']) if (this[k]) { this.group.remove(this[k]); this[k].geometry.dispose(); this[k].dispose(); }
-    const w = (t.wF + t.wR) / 2, g = buildWheel(s.rim.style, t.r, t.rim, w);
-    this.ww = w;
-    const inst = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, 4); m.castShadow = opt.shadow; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); return m; };
-    this.rims = inst(g.rim, this.mats.rim); this.tyres = inst(g.tyre, this.mats.tyre); this.hubs = inst(g.hub, this.mats.hub); this.cals = inst(buildCaliper(t.rim), this.mats.cal);
-    this.rims.castShadow = this.hubs.castShadow = this.cals.castShadow = false;
-    this.half = [def.FO, def.FO + def.WB].map((sx, i) => { const y = t.r; return this.pr.f.hw(sx) + this.pr.flareAt(sx, y + 0.3) * 0.7 + (def.track?.[i] ?? 0); });
+  buildWheels(s, key) {
+    const { def, opt } = this, id = rimModel(def.id, s.rim.style) ?? def.id, w = peek('w_' + id); if (!w) { load('w_' + id).then(() => { if (this.setup && !this.dead) { this.apply(this.setup, true); } }, () => {}); if (this.rims) return; }
+    this.rimKey = w ? key : null; for (const k of ['rims', 'tyres', 'hubs', 'cals']) if (this[k]) { this.group.remove(this[k]); if (k !== 'rims') this[k].geometry.dispose(); this[k].dispose(); this[k] = null; }
+    // thin tyres get a little more rubber than the models give them
+    const t = def.tyre, r = t.rR, k = w ? Math.min(1, 0.85 / w.rim) : 1, Rr = r * (w ? w.rim * k : 0.76), W = this.ww = (t.wF + t.wR) / 2; this.rk = k; this.rimW = w;
+    const inst = (geo, mat, cast) => { const m = new THREE.InstancedMesh(geo, mat, 4); m.castShadow = !!opt.shadow && !!cast; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); return m; };
+    if (w) this.rims = inst(w.geo[opt.small ? 1 : 0], this.mats.rim); this.tyres = inst(buildTyre(r, Rr, W, opt.small ? 26 : 48), this.mats.tyre, true); this.hubs = inst(buildDisc(Rr * 0.76), this.mats.hub); this.cals = inst(buildCaliper(Rr * 0.76), this.mats.cal);
   }
 
-  // Places wheels and body. state: {steer, wF, wR (wheel angles), roll, pitch, heave, lift[4]}
+  // Half the track width at each axle, out to the tread.
+  get half() { const o = this.def.out, p = this.pr.amp, s = this.setup.stance.offset; return [o[0] + p[0] * 0.9 + s, o[1] + p[1] * 0.9 + s]; }
+  // Places wheels and body. st: {steer, wF, wR (wheel angles), roll, pitch, heave, lift[4]}
   pose(dt, st = {}) {
-    const { def, setup: s } = this, t = def.tyre, steer = st.steer ?? this.steer, cam = rad(s.stance.camber), low = s.stance.height;
-    this.body.position.y = -low + (st.heave ?? 0); this.body.rotation.set(st.pitch ?? 0, 0, st.roll ?? 0);
-    const e = this._e ??= new THREE.Euler(), q = this._q ??= new THREE.Quaternion(), q2 = this._q2 ??= new THREE.Quaternion(), p = this._p ??= new THREE.Vector3(), sc = this._s ??= new THREE.Vector3(), X = this._x ??= new THREE.Vector3(1, 0, 0);
+    const { def, setup: s, pr } = this, t = def.tyre, steer = st.steer ?? this.steer, cam = rad(s.stance.camber), low = s.stance.height;
+    this.body.position.y = (st.heave ?? 0) - low - (def.drop ?? 0); this.body.rotation.set(st.pitch ?? 0, 0, st.roll ?? 0); if (!this.tyres) return;
+    const e = this._e ??= new THREE.Euler(), q = this._q ??= new THREE.Quaternion(), q2 = this._q2 ??= new THREE.Quaternion(), p = this._p ??= new THREE.Vector3(), sc = this._s ??= new THREE.Vector3(), X = this._x ??= new THREE.Vector3(1, 0, 0), w = this.rimW;
     for (let i = 0; i < 4; i++) {
-      const rear = i > 1, side = i % 2 ? -1 : 1, ax = rear ? 1 : 0, w = rear ? t.wR : t.wF;
-      p.set(side * (this.half[ax] - w / 2 - 0.012 + s.stance.offset), t.r + (st.lift?.[i] ?? 0), this.zA[ax]);
-      e.set(0, (rear ? 0 : steer) + (side < 0 ? Math.PI : 0), cam * (rear ? 0.8 : 1), 'YXZ'); q.setFromEuler(e);
-      sc.set(w / this.ww, 1, 1); this.m.compose(p, q, sc); this.cals.setMatrixAt(i, this.m);
-      const a = rear ? st.wR ?? 0 : st.wF ?? 0; q2.setFromAxisAngle(X, side * a); q.multiply(q2); this.m.compose(p, q, sc);
-      this.rims.setMatrixAt(i, this.m); this.tyres.setMatrixAt(i, this.m); this.hubs.setMatrixAt(i, this.m);
+      const rear = i > 1, side = i % 2 ? -1 : 1, ax = rear ? 1 : 0, W = rear ? t.wR : t.wF, r = rear ? t.rR : t.rF, kr = r / t.rR;
+      p.set(side * (def.out[ax] + pr.amp[ax] * 0.9 - W / 2 - 0.008 + s.stance.offset), r + (st.lift?.[i] ?? 0), this.zA[ax]); e.set(0, (rear ? 0 : steer) + (side < 0 ? Math.PI : 0), cam * (rear ? 0.8 : 1), 'YXZ'); q.setFromEuler(e);
+      sc.set(1, kr, kr); this.m.compose(p, q, sc); this.cals.setMatrixAt(i, this.m); const a = rear ? st.wR ?? 0 : st.wF ?? 0; q2.setFromAxisAngle(X, side * a); q.multiply(q2); this.m.compose(p, q, sc); this.hubs.setMatrixAt(i, this.m); sc.set(W / this.ww, kr, kr); this.m.compose(p, q, sc); this.tyres.setMatrixAt(i, this.m);
+      if (this.rims) { const g = r * WHEEL_SCALE * this.rk; sc.set(W / w.wid * WHEEL_SCALE, g, g); this.m.compose(p, q, sc); this.rims.setMatrixAt(i, this.m); }
     }
-    for (const k of ['rims', 'tyres', 'hubs', 'cals']) this[k].instanceMatrix.needsUpdate = true;
+    for (const k of ['rims', 'tyres', 'hubs', 'cals']) if (this[k]) this[k].instanceMatrix.needsUpdate = true;
   }
 
-  setLights(on, brake, lamp) {
-    this.mats.head.emissiveIntensity = on ? 2.6 : 0.42; if (lamp) this.mats.head.emissive.set(lamp);
-    this.mats.tail.emissiveIntensity = brake ? 3.2 : on ? 0.9 : 0.22; this.mats.amber.emissiveIntensity = on ? 0.7 : 0.25;
-  }
+  // Head, tail, amber and reverse lamps, brightest first.
+  setLights(on, brake, lamp, rev) { const u = this.skins.u; if (lamp) u.uHead.value.set(lamp); u.uLamp.value.set(on ? 4.2 : 0.12, brake ? 2.3 : on ? 0.95 : 0.1, on ? 0.8 : 0.12, rev ? 2.4 : 0.05); }
   dispose() {
-    this.group.removeFromParent();
-    this.group.traverse((o) => o.geometry?.dispose()); for (const k of ['rims', 'tyres', 'hubs', 'cals']) this[k]?.dispose();
-    for (const m of Object.values(this.mats)) m.dispose(); this.painter.dispose();
+    this.dead = true; this.group.removeFromParent(); this.group.traverse((o) => { if (o.isMesh && !o.userData.shared && o !== this.rims) o.geometry?.dispose(); }); for (const k of ['rims', 'tyres', 'hubs', 'cals']) this[k]?.dispose();
+    if (--this.d.refs <= 0) for (const g of Object.values(this.d.geo)) { g.dispose(); g.userData.shade?.dispose(); } for (const m of Object.values(this.mats)) m.dispose(); this.painter.dispose();
   }
 }

@@ -38,6 +38,8 @@ export class UI {
   bar(title, jp, o = {}) { this.cashEl = h('span.cash', store.opt.sandbox ? 'Sandbox' : money(store.cash)); return h('header.bar', iconBtn('back', 'Back', () => this.back(), { kind: 'bk', snd: 'none' }), h('h1', title, jp ? h('i', { lang: 'ja' }, jp) : null), h('div.bar-r', o.right ?? null, o.cash === false ? null : this.cashEl)); }
   money() { if (this.cashEl) { set(this.cashEl, store.opt.sandbox ? 'Sandbox' : money(store.cash)); this.cashEl.classList.remove('bump'); void this.cashEl.offsetWidth; this.cashEl.classList.add('bump'); } }
   toast(t, k = '') { const e = h('div.toast' + (k ? '.' + k : ''), t); this.live.append(e); while (this.live.children.length > 2) this.live.firstChild.remove(); setTimeout(() => e.classList.add('out'), 2400); setTimeout(() => e.remove(), 2800); }
+  // A car is still on its way into the garage.
+  busy(b) { this.wait ??= h('div.wait', { 'aria-hidden': 'true' }, h('i'), 'Rolling it in'); if (b) document.body.append(this.wait); else this.wait.remove(); }
   // Asks a question in the page and resolves to the chosen value, or null.
   ask({ title, text, body, yes = 'OK', no = 'Cancel', kind = 'red' }) {
     return new Promise((res) => { const end = (v) => { d.close(); d.remove(); res(v); }, d = h('dialog.dlg', h('h2', title), text ? h('p', text) : null, body, h('div.dlg-b', no ? btn(no, () => end(null), { kind: 'line', snd: 'back' }) : null, btn(yes, () => end(true), { kind }))); d.addEventListener('cancel', (e) => { e.preventDefault(); end(null); }); d.addEventListener('click', (e) => { if (e.target === d) end(null); else if (e.target.closest('button')) this.app.snd.ui('tap'); }); document.body.append(d); d.showModal(); });

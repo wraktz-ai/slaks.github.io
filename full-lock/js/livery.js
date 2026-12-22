@@ -1,6 +1,6 @@
 // Everything that ends up as paint: base colours, one-tap designs, decals and body details, drawn on the livery atlas.
 import * as THREE from '../vendor/three.module.min.js';
-import { ATLAS, CHARTS, chartPx, roundPoly, profile } from './carbody.js';
+import { ATLAS, CHARTS, chartPx, roundPoly } from './carbody.js';
 import { TAU, clamp, lerp, mix, luma, rng, alpha } from './util.js';
 
 const P = ATLAS.ppm;
@@ -192,8 +192,8 @@ export const defaultLivery = (color = '#e0102c') => ({ design: 'none', colors: [
 
 // ---------- painter ----------
 export class Painter {
-  constructor(def, pr, scale = 1) {
-    this.def = def; this.pr = pr; this.scale = scale;
+  constructor(def, scale = 1) {
+    this.def = def; this.scale = scale;
     this.canvas = document.createElement('canvas'); this.canvas.width = ATLAS.w * scale; this.canvas.height = ATLAS.h * scale;
     this.ctx = this.canvas.getContext('2d');
     this.texture = new THREE.CanvasTexture(this.canvas); this.texture.colorSpace = THREE.SRGBColorSpace; this.texture.anisotropy = 4;
@@ -223,43 +223,27 @@ export class Painter {
     const { def } = this, W = def.W / 2 + 0.12, H = def.H, c = lv.colors;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = c[0]; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     const v = this.views(ctx);
-    def.under?.(v, c, def);
     (DESIGNS[lv.design] ?? DESIGNS.none).d(v, def.L, W, H, c);
     v.wing((x) => { x.fillStyle = lv.wing ?? c[0]; x.fillRect(-2, -2, 4, 4); });
     const f = CHARTS.flat; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = lv.wing && kit.wingOnly ? lv.wing : c[0]; ctx.fillRect(f.x * this.scale, f.y * this.scale, f.w * this.scale, f.h * this.scale);
     if (kit.hood === 'carbon') v.top((x) => { x.fillStyle = carbon(ctx); this.poly(x, this.hoodPoly()); x.fill(); });
-    if (kit.roof === 'carbon') v.top((x) => { x.fillStyle = carbon(ctx); const g = def.cab; x.fillRect(g.ws[1] - 0.02, -1, g.rw[0] - g.ws[1] + 0.06, 2); });
+    if (kit.roof === 'carbon') v.top((x) => { x.fillStyle = carbon(ctx); x.fillRect(def.ws[1] - 0.04, -1, def.rw[0] - def.ws[1] + 0.08, 2); });
   }
-  hoodPoly() { return this.def.hoodLine ?? [[0.2, 0], [0.24, 0.42], [0.5, 0.6], [this.def.cab.ws[0] + 0.12, 0.62], [this.def.cab.ws[0] - 0.02, 0.3], [this.def.cab.ws[0] - 0.04, 0], [this.def.cab.ws[0] - 0.02, -0.3], [this.def.cab.ws[0] + 0.12, -0.62], [0.5, -0.6], [0.24, -0.42]]; }
+  // The bonnet as seen from above: half of it is given, the other half mirrors it.
+  hoodPoly() { const h = this.def.hood; return [...h, ...h.filter((p) => p[1] > 0.001).map(([s, x]) => [s, -x]).reverse()]; }
   poly(x, pts, close = true) { x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); if (close) x.closePath(); }
 
-  // Glass openings, shut lines and badges: the part of the skin the player cannot paint over.
+  // Vents and the number plate: what the player cannot paint over.
   paintDetails(ctx, lv, kit = {}) {
-    const { def, pr } = this, v = this.views(ctx), g = def.cab, line = 'rgba(0,0,0,0.62)', hi = 'rgba(255,255,255,0.16)', lw = 0.0075;
-    const stroke = (x, pts, close, w = lw) => { this.poly(x, roundPoly(pts, close ? 0.03 : 0), close); x.lineWidth = w; x.strokeStyle = line; x.stroke(); x.save(); x.translate(0.005, -0.005); x.lineWidth = w * 0.5; x.strokeStyle = hi; x.stroke(); x.restore(); };
-    // soft light-and-shadow strokes that read as pressed creases in the metal
-    const crease = (x, pts, w = 0.05) => { const q = roundPoly(pts, 0.2, 6); for (let i = 0; i < 5; i++) { x.save(); x.translate(0, -w * (i + 0.6) / 5); this.poly(x, q, false); x.lineWidth = w / 4; x.strokeStyle = `rgba(0,0,0,${0.17 - i * 0.032})`; x.stroke(); x.restore(); } this.poly(x, q, false); x.lineWidth = 0.009; x.strokeStyle = 'rgba(255,255,255,.26)'; x.stroke(); };
-    v.side((x) => { for (const l of def.lines?.crease ?? []) crease(x, l, l.w); });
-    v.top((x) => { for (const l of def.lines?.ridge ?? []) for (const s of [1, -1]) crease(x, l.map(([a, b]) => [a, b * s]), l.w ?? 0.04); });
-    v.side((x) => { for (const l of def.lines?.side ?? []) stroke(x, l, l.closed); for (const h of def.handles ?? []) { x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.roundRect(h[0], h[1], h[2] ?? 0.17, h[3] ?? 0.035, 0.015); x.fill(); x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(h[0] + 0.01, h[1] + 0.02, (h[2] ?? 0.17) - 0.02, 0.008); } });
-    v.top((x) => { for (const l of def.lines?.top ?? []) for (const s of [1, -1]) stroke(x, l.map(([a, b]) => [a, b * s]), false); });
-    v.front((x) => { for (const l of def.lines?.front ?? []) for (const s of [1, -1]) stroke(x, l.map(([a, b]) => [a * s, b]), false); });
-    v.rear((x) => { for (const l of def.lines?.rear ?? []) for (const s of [1, -1]) stroke(x, l.map(([a, b]) => [a * s, b]), false); });
-    def.over?.(v, lv, def);
+    const { def } = this, v = this.views(ctx);
     if (kit.hood === 'vent' || kit.hood === 'carbon') v.top((x) => { // louvres either side of the bonnet
-      const e = g.ws[0] - 0.14, n = Math.min(0.5, e * 0.42), a = e - n; for (const s of [1, -1]) { const y = 0.33 * s; this.poly(x, roundPoly([[a, 0.24], [e, 0.2], [e, 0.46], [a + 0.06, 0.42]].map(([p, q]) => [p, q * s]), 0.03)); x.fillStyle = '#0a0a0b'; x.fill(); x.save(); x.clip(); const k = 5; for (let i = 0; i < k; i++) { const u = a + n * (i + 0.35) / k; x.fillStyle = '#34363b'; x.fillRect(u, y - 0.2, n / k * 0.42, 0.4); x.fillStyle = 'rgba(255,255,255,.22)'; x.fillRect(u, y - 0.2, 0.008, 0.4); } x.restore(); x.lineWidth = 0.008; x.strokeStyle = 'rgba(0,0,0,.7)'; x.stroke(); }
+      const e = def.ws[0] - 0.16, n = Math.min(0.5, (e - def.hood[0][0]) * 0.5), a = e - n; for (const s of [1, -1]) { const y = 0.33 * s; this.poly(x, roundPoly([[a, 0.24], [e, 0.2], [e, 0.46], [a + 0.06, 0.42]].map(([p, q]) => [p, q * s]), 0.03)); x.fillStyle = '#0a0a0b'; x.fill(); x.save(); x.clip(); const k = 5; for (let i = 0; i < k; i++) { const u = a + n * (i + 0.35) / k; x.fillStyle = '#34363b'; x.fillRect(u, y - 0.2, n / k * 0.42, 0.4); x.fillStyle = 'rgba(255,255,255,.22)'; x.fillRect(u, y - 0.2, 0.008, 0.4); } x.restore(); x.lineWidth = 0.008; x.strokeStyle = 'rgba(0,0,0,.7)'; x.stroke(); }
     });
-    if (def.plate !== false) {
+    if (def.plate) {
       const p = { x: 1400, y: 1444, w: 360, h: 84 }, S = this.scale, t = lv.plate || 'FL 86'; ctx.save(); ctx.setTransform(S, 0, 0, S, p.x * S, p.y * S);
       ctx.fillStyle = '#f3f3ee'; ctx.fillRect(-6, -6, p.w + 12, p.h + 12); ctx.strokeStyle = '#1c6b3c'; ctx.lineWidth = 4; ctx.strokeRect(5, 4, p.w - 10, p.h - 8);
       ctx.fillStyle = '#14532d'; ctx.font = "700 74px 'Barlow Condensed',sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const k = Math.min(1.9, 310 / ctx.measureText(t).width); ctx.translate(p.w / 2, p.h / 2 + 4); ctx.scale(k, 1); ctx.fillText(t, 0, 0); ctx.restore();
     }
-    // windows
-    const cut = (x, pts, r) => { this.poly(x, roundPoly(pts, r)); x.save(); x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; x.fill(); x.restore(); x.lineWidth = 0.02; x.strokeStyle = '#0c0c0d'; x.lineJoin = 'round'; x.stroke(); };
-    v.side((x) => { for (const w of g.win) cut(x, w, w.r ?? 0.035); });
-    const band = (A, b0, b1, c0, c1, n = 14) => { const out = [], m = (b, c) => { const q = pr.cabMap(A, b, Math.abs(c)); return [q.s, q.x * Math.sign(c)]; }; for (let i = 0; i <= n; i++) out.push(m(b0, lerp(-c0, c0, i / n) || 1e-6)); for (let i = 0; i <= n; i++) out.push(m(b1, lerp(c1, -c1, i / n) || 1e-6)); return out; };
-    const wf = g.winF ?? [0.05, 0.93, 0.91, 0.9], wr = g.winR ?? [0.1, 0.92, 0.88, 0.86];
-    v.top((x) => { cut(x, band(0, ...wf), 0.03); if (g.winR !== null) cut(x, band(1, ...wr), 0.03); });
   }
 
   paintDecals(ctx, lv, only) {
@@ -296,18 +280,13 @@ export class Painter {
       const c = this.ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over';
       this.paintBase(c, lv, kit); this.paintDecals(c, lv); this.paintDetails(c, lv, kit);
     } else {
-      if (!this.under || this.key !== key) {
-        this.under = this.layer(); this.paintBase(this.under, lv, kit); this.over = this.layer(); this.mask = this.layer();
-        // details drawn on their own layer; window holes are recovered as a mask
-        const m = this.mask; m.fillStyle = '#000'; m.fillRect(0, 0, m.canvas.width, m.canvas.height); this.paintDetails(m, lv, kit); this.paintDetails(this.over, lv, kit); this.key = key;
-      }
-      const c = this.ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.drawImage(this.under.canvas, 0, 0); this.paintDecals(c, lv);
-      c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in'; c.drawImage(this.mask.canvas, 0, 0); c.globalCompositeOperation = 'source-over'; c.drawImage(this.over.canvas, 0, 0);
+      if (!this.under || this.key !== key) { this.under = this.layer(); this.paintBase(this.under, lv, kit); this.over = this.layer(); this.paintDetails(this.over, lv, kit); this.key = key; }
+      const c = this.ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.drawImage(this.under.canvas, 0, 0); this.paintDecals(c, lv); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.over.canvas, 0, 0);
     }
     if (this.sel) this.outline(this.ctx, this.sel);
     this.texture.needsUpdate = true;
   }
-  dispose() { this.texture.dispose(); this.under = this.over = this.mask = null; this.canvas.width = this.canvas.height = 1; }
+  dispose() { this.texture.dispose(); this.under = this.over = null; this.canvas.width = this.canvas.height = 1; }
 }
 
 // Turns a hit on the body texture back into a panel and decal position.
@@ -340,18 +319,15 @@ export function decalAt(lv, hit, def, slack = 0.03) {
   }
   return -1;
 }
-// Small side-on drawing of a design in the player's colours, for the picker.
-const shape = new Map();
-function silhouette(def) {
-  if (shape.has(def.id)) return shape.get(def.id); const pr = profile(def), N = 40, line = (f) => Array.from({ length: N + 1 }, (_, i) => f(i / N)).map((q) => [q.s, q.y]), path = (L) => { const p = new Path2D(); L.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))); p.closePath(); return p; };
-  const body = path([...line((t) => pr.map(0, t, 0)), ...line((t) => pr.map(t, 1, 0)), ...line((t) => pr.map(1, 1 - t, 0)), ...line((t) => pr.map(1 - t, 0, 1))]), cab = path([...line((t) => pr.cabMap(0, t, 0)), ...line((t) => pr.cabMap(t, 1, 0)), ...line((t) => pr.cabMap(1, 1 - t, 0))]), glass = path([...line((t) => pr.cabMap(0.05, 0.16 + t * 0.7, 1)), ...line((t) => pr.cabMap(0.05 + t * 0.9, 0.86, 1)), ...line((t) => pr.cabMap(0.95, 0.86 - t * 0.7, 1))]);
-  const o = { body, cab, glass, wheels: [[pr.axF, pr.arch[0]], [pr.axR, pr.arch[1]]], r: def.tyre.r }; shape.set(def.id, o); return o;
-}
-// Side view of a car wearing a design.
+// Side view of a car wearing a design, for the picker: the design is drawn flat, then shaded with a baked picture of the car.
+const sides = new Map(), pic = (src) => { let p = sides.get(src); if (!p) { p = new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); sides.set(src, p); } return p; };
 export function designThumb(key, lv, def, w = 132, h = 46) {
-  const c = document.createElement('canvas'), k = 2; c.width = w * k; c.height = h * k; const x = c.getContext('2d'), { L, H } = def, z = c.width / (L + 0.16), S = silhouette(def), no = () => {}, put = (fn) => { x.save(); fn(x); x.restore(); }; x.setTransform(z, 0, 0, -z, 0.08 * z, c.height - 0.04 * z);
-  x.save(); const p = new Path2D(); p.addPath(S.body); p.addPath(S.cab); x.clip(p); x.fillStyle = lv.colors[0]; x.fillRect(-1, -1, L + 2, H + 2); (DESIGNS[key] ?? DESIGNS.none).d({ side: put, left: put, right: no, top: no, front: no, rear: no, wing: no }, L, def.W / 2 + 0.12, H, lv.colors); x.restore();
-  x.fillStyle = '#23262c'; x.fill(S.glass); for (const [s, r] of S.wheels) { x.fillStyle = '#0d0e10'; x.beginPath(); x.arc(s, S.r, r, 0, 7); x.fill(); x.fillStyle = '#1b1c20'; x.beginPath(); x.arc(s, S.r, S.r, 0, 7); x.fill(); x.fillStyle = '#b9bdc4'; x.beginPath(); x.arc(s, S.r, S.r * 0.62, 0, 7); x.fill(); x.fillStyle = '#5b5f67'; x.beginPath(); x.arc(s, S.r, S.r * 0.2, 0, 7); x.fill(); } return c;
+  const c = document.createElement('canvas'), k = 2; c.width = w * k; c.height = h * k;
+  Promise.all([pic(`img/side/${def.id}.webp`), pic(`img/side/${def.id}-m.webp`)]).then(([lit, mask]) => {
+    if (!lit || !mask) return; const { L, H } = def, x = c.getContext('2d'), t = document.createElement('canvas'), W2 = c.width, H2 = Math.round(W2 * lit.height / lit.width), y0 = c.height - H2; t.width = W2; t.height = H2; const g = t.getContext('2d'), z = W2 / 5.2, x0 = (5.2 - L) / 2, no = () => {}, put = (fn) => { g.save(); fn(g); g.restore(); };
+    g.setTransform(z, 0, 0, -z, x0 * z, H2 - 0.04 * z); g.fillStyle = lv.colors[0]; g.fillRect(-1, -1, L + 2, H + 2); (DESIGNS[key] ?? DESIGNS.none).d({ side: put, left: put, right: no, top: no, front: no, rear: no, wing: no }, L, def.W / 2 + 0.12, H, lv.colors);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0, W2, H2); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, W2, H2); g.globalCompositeOperation = 'multiply'; g.drawImage(lit, 0, 0, W2, H2); g.globalCompositeOperation = 'destination-in'; g.drawImage(lit, 0, 0, W2, H2); x.drawImage(t, 0, y0);
+  }); return c;
 }
 // Decal drawn on its own, for buttons and the layer list.
 export function decalThumb(d, px = 56, bg) {

@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { Track, trackById } from './tracks.js';
 import { World } from './world.js';
-import { CarView } from './carview.js';
+import { CarView, loadCar, stockSetup } from './carview.js';
 import { CAR } from './cars.js';
 import { Car, DT, G, collide, ENGINES } from './physics.js';
 import { Racer, Tandem, DriftBot, driftLine, guideFor, lineFor, refLap } from './ai.js';
@@ -34,8 +34,8 @@ export class Session {
     this.score = cfg.mode === 'drift' || cfg.mode === 'free' ? new DriftScore(this.track) : null; if (cfg.mode === 'drift' || cfg.mode === 'free') this.markers(); this.hud = new Hud(this); this.reset(); await step(0.93, 'Checking mirrors'); this.view(0, 1); this.world.update(0, this.cam, this.me.view.group.position, 800); app.r.compile(sc, this.cam); await paint();
   }
   async addCar(o) {
-    const { app } = this, def = CAR[o.id], me = !!o.me, q = app.q, car = new Car(def, o.setup, this.drift, me ? { assist: app.opt.assist, tcs: app.opt.assist > 0, abs: app.opt.assist > 0, auto: !app.opt.manual } : {}); await paint();
-    const view = new CarView(def, o.setup, me ? { q: q.car, tex: q.tex, selfShadow: false, shadow: q.world.shadows } : { q: q.car * 0.55, tex: q.tex * 0.5, driver: true, shadow: q.world.shadows }), night = this.world.night, sh = contactShadow(def, night); view.group.add(sh); view.setLights(night, false, o.setup.lamp); const glow = night ? new LampGlow(view, o.setup.lamp) : null; if (o.setup.glow) view.group.add(underglow(def, o.setup.glow)); this.scene.add(view.group); view.group.rotation.order = 'YXZ';
+    const { app } = this, def = CAR[o.id], me = !!o.me, q = app.q, car = new Car(def, o.setup, this.drift, me ? { assist: app.opt.assist, tcs: app.opt.assist > 0, abs: app.opt.assist > 0, auto: !app.opt.manual } : {}); await loadCar(o.id, o.setup, !me || q.small); await paint();
+    const view = new CarView(def, o.setup, me ? { small: q.small, tex: q.tex, cheap: q.cheap, shadow: q.world.shadows } : { small: true, tex: q.tex * 0.5, cheap: true, shadow: q.world.shadows }), night = this.world.night, sh = contactShadow(def, night); view.group.add(sh); view.setLights(night, false, o.setup.lamp); const glow = night ? new LampGlow(view, o.setup.lamp) : null; if (o.setup.glow) view.group.add(underglow(def, o.setup.glow)); this.scene.add(view.group); view.group.rotation.order = 'YXZ';
     const e = { ...o, def, car, view, glow, q: {}, lap: -1, prog: 0, place: 1, done: 0, trail: new Trail(this.fx, car, view, { smoke: o.setup.smoke, marks: true, rate: me ? q.fx.rate : q.fx.rate * 0.55 }), brake: -1 }; if (!me && this.cfg.mode !== 'free') this.tag(e); return e;
   }
   // Floating name above a rival.
@@ -131,7 +131,7 @@ export class Session {
 
   // ---------- ghost ----------
   loadGhost() { const g = this.app.store.d.best['ghost:' + this.cfg.track + (this.cfg.rev ? 'r' : '')]; if (!g?.p || !CAR[g.car]) return; this.ghostSet(g.car, g.p, g.v); }
-  ghostSet(id, p, v) { if (this.ghost && this.ghost.id !== id) { this.ghost.view.dispose(); this.ghost = null; } if (!this.ghost) { const def = CAR[id], view = new CarView(def, id === this.me.id ? this.me.setup : { ...this.me.setup, id, kit: { ...this.me.setup.kit, wing: def.wing ?? 'none' } }, { q: 0.4, tex: 0.12, driver: false, shadow: false }), m = new THREE.MeshBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: 0.2, depthWrite: false, fog: false }); view.group.traverse((o) => { if (o.isMesh) o.material = m; }); view.group.rotation.order = 'YXZ'; this.scene.add(view.group); this.ghost = { id, view, m }; } this.ghost.p = p; this.ghost.v = v; }
+  async ghostSet(id, p, v) { if (this.ghost && this.ghost.id !== id) { this.ghost.view.dispose(); this.ghost = null; } if (!this.ghost) { const def = CAR[id], s = id === this.me.id ? this.me.setup : stockSetup(def); await loadCar(id, s, true); if (this.gone || this.ghost) return; const view = new CarView(def, s, { small: true, tex: 0.12, cheap: true, driver: false, shadow: false }), m = new THREE.MeshBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: 0.2, depthWrite: false, fog: false }); view.group.traverse((o) => { if (o.isMesh) o.material = m; }); view.group.rotation.order = 'YXZ'; this.scene.add(view.group); this.ghost = { id, view, m }; } this.ghost.p = p; this.ghost.v = v; }
   keepGhost(t) { if (this.rec.length < 40) return; const p = this.rec, k = 'ghost:' + this.cfg.track + (this.cfg.rev ? 'r' : ''), b = this.app.store.d.best[k]; if (!b || t < b.v) { this.app.store.d.best[k] = { v: t, car: this.me.id, p }; this.app.store.save(); this.ghostSet(this.me.id, p, t); } }
   ghosts(dt) {
     if (this.cfg.mode !== 'time' || this.state !== 'run') return; const c = this.me.car, G = this.ghost, T = this.track; if (this.me.lap >= 0) { this.recT -= dt; if (this.recT <= 0) { this.recT += 0.1; this.rec.push(Math.round(c.x * 20), Math.round(c.z * 20), Math.round(wrapPi(c.psi) * 100)); } }
@@ -188,5 +188,5 @@ export class Session {
     S.drive(c, dt, { snow: this.fx.snow, rv }); void cam;
   }
   hush() { this.app.snd.quiet(); this.eng = null; this.rv?.clear(); }
-  dispose() { this.hush(); this.fx.dispose(); for (const e of [this.me, ...this.others]) { if (!e) continue; e.tagS?.material.map.dispose(); e.tagS?.material.dispose(); e.view.dispose(); } this.ghost?.view.dispose(); this.marks?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.world?.group.removeFromParent(); this.scene?.clear(); void TAU; void rad; }
+  dispose() { this.gone = true; this.hush(); this.fx.dispose(); for (const e of [this.me, ...this.others]) { if (!e) continue; e.tagS?.material.map.dispose(); e.tagS?.material.dispose(); e.view.dispose(); } this.ghost?.view.dispose(); this.marks?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.world?.group.removeFromParent(); this.scene?.clear(); void TAU; void rad; }
 }

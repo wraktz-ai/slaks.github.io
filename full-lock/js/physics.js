@@ -14,10 +14,10 @@ export const ENGINES = {
   RB26: { name: 'RB26DETT 2.6 Twin Turbo', cyl: 6, hp: 327, nm: 392, red: 8200, turbo: 0.33, kg: 220 },
   COYOTE: { name: 'Coyote 5.0 V8', cyl: 8, cross: 1, hp: 460, nm: 569, red: 7500, turbo: 0, kg: 200 },
   HEMI: { name: 'Hellcat 6.2 Supercharged V8', cyl: 8, cross: 1, blower: 1, hp: 717, nm: 881, red: 6400, turbo: 0, kg: 290 },
-  FLAT6: { name: '4.0 Flat Six', cyl: 6, hp: 502, nm: 470, red: 9000, turbo: 0, kg: 190 },
+  FLAT6: { name: '3.7 Twin Turbo Flat Six', cyl: 6, flat: 1, hp: 640, nm: 800, red: 7200, turbo: 0.32, kg: 205 },
   LT2: { name: 'LT2 6.2 V8', cyl: 8, cross: 1, hp: 495, nm: 637, red: 6700, turbo: 0, kg: 210 },
   V10: { name: '5.2 V10', cyl: 10, hp: 631, nm: 600, red: 8600, turbo: 0, kg: 225 },
-  V12: { name: '6.5 V12', cyl: 12, hp: 759, nm: 720, red: 8800, turbo: 0, kg: 235 },
+  V12: { name: '6.5 V12 Hybrid', cyl: 12, hp: 803, nm: 758, red: 8700, turbo: 0, kg: 269 },
   F120: { name: '2.9 Twin Turbo V8', cyl: 8, hp: 471, nm: 577, red: 7800, turbo: 0.42, kg: 180 },
   M840: { name: '4.0 Twin Turbo V8', cyl: 8, hp: 710, nm: 770, red: 8300, turbo: 0.3, kg: 170 },
   W16: { name: '8.0 Quad Turbo W16', cyl: 16, hp: 1479, nm: 1600, red: 6900, turbo: 0.3, kg: 400 },
@@ -51,7 +51,7 @@ export function derive(def, setup = {}, drift = false) {
   const hp = base.hp * mul, nm = base.nm * mul, help = drift ? 1 + 0.35 * clamp(1 - hp / sp.kg / 0.24, 0, 1) : 1.06, kgFix = setup.swap ? eng.kg - stockE.kg : 0;
   const kg = (sp.kg + kgFix) * KG[lv('weight')] + 75, turbo = clamp((eng.turbo ?? 0) + lv('turbo') * 0.1, 0, 0.6);
   const bal = clamp(sp.bal + (def.spec.bal > 0.48 ? kgFix / 9000 : -kgFix / 9000), 0.38, 0.6);
-  const wing = { none: 0, duck: 0.12, street: 0.22, gt: 0.55, swan: 0.65, mega: 0.95 }[setup.kit?.wing ?? 'none'] ?? 0;
+  const wing = { none: 0, stock: 0.18, duck: 0.12, street: 0.22, gt: 0.55, swan: 0.65, mega: 0.95 }[setup.kit?.wing ?? 'none'] ?? 0;
   const frontAero = { stock: 0, lip: 0.12, split: 0.4 }[setup.kit?.front ?? 'stock'] ?? 0, wide = { stock: 0, wide: 0.02, bolt: 0.03 }[setup.kit?.wide ?? 'stock'] ?? 0;
   const tierGrip = 0.98 + (def.tier - 1) * 0.045, mu = tierGrip + [0, 0.07, 0.14, 0.21, 0.3][lv('tyres')] + lv('susp') * 0.022 + wide - Math.abs((st.camber ?? 1.5) - 2) * 0.006;
   // A race setup with worn stock parts still needs somewhere to go: top speed follows the cube root of power.
@@ -222,7 +222,7 @@ export class Car {
     this.psi += this.r * dt; const s = Math.sin(this.psi), c = Math.cos(this.psi);
     this.x += (s * this.vx + c * this.vy) * dt; this.z += (c * this.vx - s * this.vy) * dt; this.dist += v * dt;
     this.ax = damp(this.ax, axn, 12, dt); this.ay = damp(this.ay, ayn, 14, dt);
-    this.angF += this.wf / this.def.tyre.r * dt; this.angR += this.wr / this.def.tyre.r * dt;
+    this.angF += this.wf / this.def.tyre.rF * dt; this.angR += this.wr / this.def.tyre.rR * dt;
 
     // ---- automatic gearbox works from road speed so wheelspin does not cause hunting ----
     if (o.auto && this.shiftT <= 0 && !this.reverse) {

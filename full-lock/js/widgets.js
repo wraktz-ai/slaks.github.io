@@ -3,7 +3,6 @@ import { h, icon, set } from './dom.js';
 import { clamp, hex2rgb, rgb2hex, luma, money } from './util.js';
 import { klass } from './physics.js';
 import { Track, trackById } from './tracks.js';
-import { RIMS, rimHoles } from './carparts.js';
 
 export const btn = (label, on, o = {}) => h('button.btn' + (o.kind ? '.' + o.kind : ''), { type: 'button', onclick: on, disabled: !!o.off, 'data-snd': o.snd, 'aria-label': o.aria }, o.icon ? icon(o.icon) : null, h('span', label, o.sub ? h('small', o.sub) : null));
 export const iconBtn = (name, label, on, o = {}) => h('button.ib' + (o.kind ? '.' + o.kind : ''), { type: 'button', onclick: on, title: label, 'aria-label': label, disabled: !!o.off, 'data-snd': o.snd, 'aria-pressed': o.on == null ? null : String(!!o.on) }, icon(name), o.text ? h('span', o.text) : null);
@@ -47,5 +46,6 @@ export function trackPath(id, rev) {
   const key = id + !!rev; if (!paths.has(key)) { const t = new Track(trackById[id], !!rev); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < t.n; i++) { x0 = Math.min(x0, t.X[i]); x1 = Math.max(x1, t.X[i]); z0 = Math.min(z0, t.Z[i]); z1 = Math.max(z1, t.Z[i]); } const k = 88 / Math.max(x1 - x0, z1 - z0), ox = 50 + (x0 + x1) / 2 * k, oy = 50 + (z0 + z1) / 2 * k; let d = ''; for (let i = 0; i < t.n; i += 3) d += (i ? 'L' : 'M') + (ox - t.X[i] * k).toFixed(1) + ' ' + (oy - t.Z[i] * k).toFixed(1); paths.set(key, { d: d + 'Z', s: [ox - t.X[0] * k, oy - t.Z[0] * k], a: Math.atan2(-t.TZ[0], -t.TX[0]) * 180 / Math.PI, len: t.len }); } return paths.get(key);
 }
 export const trackMap = (id, rev) => { const p = trackPath(id, rev), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('class', 'tmap'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="${p.d}"/><g transform="translate(${p.s.map((v) => v.toFixed(1)).join(' ')}) rotate(${p.a.toFixed(0)})"><path class="ar" d="M-3.5 -4.6 5.5 0 -3.5 4.6z"/></g>`; return s; };
-export const rimIcon = (style) => { const st = RIMS[style], H = rimHoles(st, 0.2).map((p) => p.map(([x, y]) => [x * 230, y * 230])), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), dish = (st.dish ?? 0) > 0.06; s.setAttribute('viewBox', '-52 -52 104 104'); s.setAttribute('class', 'rimi'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<circle r="51" class="t"/><circle r="46" class="m"/>${dish ? '<circle r="39" class="l"/>' : ''}<path class="h" d="${H.map((p) => 'M' + p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'Z').join('')}"/><circle r="6" class="t"/>`; return s; };
+// Wheel pictures are shot from the real wheels; a car's own set shows that car's wheel.
+export const rimIcon = (style, id) => h('img.rimi', { src: `img/rims/${style === 'stock' ? id : style.slice(2)}.webp`, alt: '', loading: 'lazy', decoding: 'async', draggable: false, width: 96, height: 96 });
 export const carPic = (id, alt = '') => h('img.pic', { src: `img/cars/${id}.webp`, alt, loading: 'lazy', decoding: 'async', draggable: false, width: 320, height: 128 });
