@@ -32,7 +32,7 @@ export class Net {
     for (let lot = 1; lot <= 12 && this.turn === my;) {
       const key = this.key = {}, on = (f) => (...a) => { if (this.key === key) f.apply(this, a); }; this.lot = lot; let w; try { w = await connect(kind === 'open' ? `open-${lot}` : `p-${code.toLowerCase()}`, { slow: on(this.hear), fast: on(this.move), gone: on(this.lose), state: on(this.set) }, kind === 'open' ? null : code); }
       catch (e) { if (this.turn !== my) return; if (e.never || ['not_permitted', 'not_granted', 'capability_disabled', 'capability_removed', 'revoked'].includes(e.code)) { this.set('off', 'closed'); return; } this.set('lost'); await wait(Math.min(20000, 2500 * 2 ** bad++)); continue; }
-      if (this.turn !== my || this.key !== key) { w.close(); return; } this.w = w; this.push(); if (kind !== 'open') return;
+      if (this.turn !== my || this.key !== key || this.status === 'off') { w.close(); return; } this.w = w; this.push(); if (kind !== 'open') return;
       // The first ones in keep their places; if the lot was full before we came, try the next one.
       for (let t = 0; t < 14; t++) { await wait(500); if (this.turn !== my) return; if (this.ahead() >= FULL) break; } if (this.ahead() < FULL) return; this.shut(); lot++;
     }
@@ -41,7 +41,7 @@ export class Net {
   ahead() { let n = 0; for (const p of this.P.values()) if (p.ok && (p.t < this.t0 || (p.t === this.t0 && p.key < this.me))) n++; return n; }
   shut() { const w = this.w; this.w = null; this.key = null; clearTimeout(this.pt); this.pt = 0; w?.close(); for (const id of [...this.P.keys()]) this.lose(id, true); }
   leave() { this.turn = null; this.shut(); this.fresh(); this.muted.clear(); this.status = 'off'; this.why = null; }
-  pack() { const s = store.setup, L = s.livery; return packCar(store.d.cur, this.kind === 'open' ? { ...s, livery: { ...L, decals: L.decals.filter((d) => d.k !== 'text') } } : s, how() === 'link' ? 2800 : 8000); }
+  pack() { const s = store.setup, L = s.livery; return packCar(store.d.cur, this.kind === 'open' ? { ...s, livery: { ...L, decals: L.decals.filter((d) => d.k !== 'text') } } : s, how() === 'link' ? 2700 : 8000); }
   set(st, why) { this.status = st; this.why = why ?? null; if (st === 'off' && this.w) this.shut(); this.s?.hud?.count(); this.sorry(); }
   // Said once when playing online turns out not to work.
   sorry() { if (this.status === 'off' && this.turn && this.s && this.told !== this.turn) { this.told = this.turn; this.s.hud.say(this.where(), 6); } }

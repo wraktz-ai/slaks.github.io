@@ -7,26 +7,41 @@ import { wait } from './dom.js';
 const RELAYS = ['bucket.coracle.social', 'fanfares.nostr1.com', 'nostr.overmind.lol', 'nostr.azzamo.net', 'no.str.cr', 'relay.ditto.pub', 'nostr-01.yakihonne.com', 'relay.angor.io', 'nostrelay.circum.space'].map((h) => 'wss://' + h);
 const APP = 'full-lock-meet-1';
 
-// Inside claude.ai: the page's own live room, for the people the owner has invited.
-const part = (r) => { try { r?.leave()?.catch?.(() => {}); } catch {} };
+// Inside claude.ai: the page's own live room, for the people the owner has invited. It is one room for all lots, and a player's
+// state always travels whole, so the long text that describes a car is left out except when somebody in the lot needs it.
+const short = (t) => { let k = 2166136261; for (let i = 0; i < t.length; i++) k = Math.imul(k ^ t.charCodeAt(i), 16777619); return (k >>> 0).toString(36); }, OVER = ['not_permitted', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed', 'transform_error'], EMPTY = { lot: null, k: null, c: null, w: null, s: null, b: null, f: null };
 class LinkWire {
   static async open(name, on) {
-    const room = await self.claude.use('room'); if (!room) { const e = new Error('no room'); e.never = true; throw e; } const w = new LinkWire(); Object.assign(w, { room, name, on, off: [], here: new Map(), last: {} }); await w.join(); return w;
+    const room = await self.claude.use('room'); if (!room) { const e = new Error('no room'); e.never = true; throw e; } const w = (LinkWire.now = new LinkWire()); Object.assign(w, { room, on, lot: short(name), k: Math.floor(Math.random() * 1e6), here: new Map(), cars: new Map(), met: new Set(), lack: new Map(), heard: new Map(), b: 0, until: performance.now() + 4000, tries: 0 }); w.listen(); return w;
   }
-  async join() {
-    const { room, name, on } = this, [a, b] = await Promise.all([room.join(name), room.join(name + '.f')]); if (this.shut) { part(a); part(b); return; } this.a = a; this.b = b; const stop = (e) => this.ended(e);
-    this.off = [a.onPeers((c) => { for (const p of [...c.joined, ...c.updated]) { if ((p.isMe && p.sameTab) || p.kind === 'agent' || !p.presence.s) continue; this.here.set(p.peer, 1); on.slow(p.peer, p.presence.s); } for (const p of c.left) if (this.here.delete(p.peer)) on.gone(p.peer); }, stop),
-      b.onPeers((c) => { for (const p of [...c.joined, ...c.updated]) if (!(p.isMe && p.sameTab) && Array.isArray(p.presence.f)) on.fast(p.peer, p.presence.f); }, stop),
-      room.onConnection((ok) => { clearTimeout(this.t); if (ok) on.state('on'); else this.t = setTimeout(() => on.state('lost'), 2500); }, () => {})]; if (this.last.s) this.slow(this.last.s);
+  listen() {
+    const { room, on } = this, stop = (e) => this.ended(e); this.off = [room.onPeers((c) => this.read(c), stop), room.onConnection((ok) => { clearTimeout(this.t); if (this.shut || this.over) return; if (ok) { this.up = true; this.tries = 0; on.state('on'); } else this.t = setTimeout(() => on.state('lost'), this.up ? 2500 : 9000); }, () => {})];
   }
-  // One of the two rooms has closed. Walk back in, unless we are not allowed to.
+  read({ joined, updated, left }) {
+    if (this.shut) return; const now = performance.now(), lacking = this.lack.size; for (const { peer: id } of left) { this.gone(id); this.cars.delete(id); }
+    for (const p of [...joined, ...updated]) {
+      const id = p.peer, q = p.presence, s = q?.s; if ((p.isMe && p.sameTab) || p.kind === 'agent') continue; if (q?.lot !== this.lot || !s || typeof s !== 'object') { this.gone(id); continue; }
+      if (q.w || !this.met.has(id)) { this.met.add(id); this.full(); } if (typeof s.l === 'string') this.cars.set(id, [q.c, s.l]); const car = this.cars.get(id); if (car?.[0] !== q.c) { if (!this.lack.has(id)) this.lack.set(id, now); continue; } this.lack.delete(id);
+      if (this.here.get(id) !== q.k) { this.here.set(id, q.k); this.on.slow(id, { ...s, l: car[1] }); } if (Array.isArray(q.f) && q.b !== this.heard.get(id)) { this.heard.set(id, q.b); this.on.fast(id, q.f); }
+    }
+    if (this.lack.size > lacking) this.put();
+  }
+  gone(id) { this.met.delete(id); this.lack.delete(id); this.heard.delete(id); if (this.here.delete(id)) this.on.gone(id); }
+  // Shows the whole car for a moment.
+  full() { const now = performance.now(), was = now < this.until; this.until = now + 2500; if (!was) this.put(); }
+  // k and b count the slow and the fast states, c names the car, w says that we are missing somebody's car. Nobody is asked for long: their page may be asleep.
+  put() {
+    const { room, lot, k, c, s, b, f, until, lack } = this, now = performance.now(); if (this.shut || !s) return; let w = null; for (const t of lack.values()) if (now - t < 8000) w = 1;
+    room.presence({ lot, k, c, w, s: now < until ? s : { ...s, l: 0 }, b, f: f ?? null }).catch(() => {});
+  }
+  slow(s) { const c = short(s.l); this.s = s; this.k++; if (c !== this.c) { this.c = c; this.until = Math.max(this.until, performance.now() + 2500); } this.put(); }
+  fast(f) { this.f = f; this.b++; this.put(); }
+  // The room has closed. Walk back in, unless we are not allowed to.
   async ended(e) {
-    if (this.shut || this.again) return; this.again = true; for (const f of this.off) f(); this.off = []; for (const id of this.here.keys()) this.on.gone(id); this.here.clear(); part(this.a); part(this.b); this.a = this.b = null;
-    for (let k = 0; !this.shut; k++) { if (['not_permitted', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed'].includes(e?.code)) { this.on.state('off', e.code); break; } this.on.state('lost'); await wait(Math.min(15000, 1500 * 2 ** k)); if (this.shut) break; try { await this.join(); this.on.state('on'); break; } catch (x) { e = x; } } this.again = false;
+    if (this.shut || this.again) return; for (const f of this.off) f(); for (const id of [...this.met]) this.gone(id); clearTimeout(this.t); if (OVER.includes(e?.code)) { this.over = true; this.on.state('off', e.code); return; }
+    this.again = true; this.on.state('lost'); await wait(Math.min(15000, 1500 * 2 ** this.tries++)); this.again = false; if (!this.shut) this.listen();
   }
-  slow(s) { this.last.s = s; this.a?.presence({ s }).catch(() => {}); }
-  fast(f) { this.b?.presence({ f }).catch(() => {}); }
-  close() { this.shut = true; clearTimeout(this.t); for (const f of this.off) f(); part(this.a); part(this.b); }
+  close() { if (this.shut) return; this.shut = true; clearTimeout(this.t); for (const f of this.off) f(); if (LinkWire.now === this) { LinkWire.now = null; this.room.presence(EMPTY).catch(() => {}); } }
 }
 
 // On a normal web page: straight from phone to phone. Public relays only help the players find each other.
