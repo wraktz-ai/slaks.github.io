@@ -55,7 +55,7 @@ export class Racer {
 // ---------- drift line ----------
 // Lateral position, slip angle and speed for a car sliding the whole lap. Angle leads each bend and swaps sides between them.
 export function driftLine(track, { angle = rad(38), ay = 8.2, vMax = 27, vMin = 8.5 } = {}) {
-  const { n, step } = track, e0 = track.racingLine(1.9), e = new Float32Array(n), b = new Float32Array(n); let k = track.lineCurvature(e0);
+  const { n, step } = track, e0 = (track.wide ??= track.racingLine(1.9)), e = new Float32Array(n), b = new Float32Array(n); let k = track.lineCurvature(e0);
   const sm = (a, r) => { const o = new Float32Array(n); let s = 0; for (let i = -r; i <= r; i++) s += a[track.idx(i)]; for (let i = 0; i < n; i++) { o[i] = s / (2 * r + 1); s += a[track.idx(i + r + 1)] - a[track.idx(i - r)]; } return o; };
   const lead = Math.round(5 / step), raw = new Float32Array(n);
   for (const c of track.corners) { const N = track.idx(c.i1 - c.i0), A = angle * clamp(1.2 - c.R / 170, 0.45, 1); for (let j = -lead; j < N - Math.round(3 / step); j++) raw[track.idx(c.i0 + j)] = c.dir * A; }
@@ -106,11 +106,13 @@ export class DriftBot {
   }
 }
 
-// Lap time of a tidy computer lap in the same car, used to set the medal times.
-const refs = new Map();
-export function refLap(def, setup, track) {
-  const key = JSON.stringify([def.id, setup.parts, setup.swap, setup.tune, setup.kit?.wing, track.def.id, !!track.def.reverse]); if (refs.has(key)) return refs.get(key);
-  const c = new Car(def, setup), r = new Racer(c, track, { skill: 0.86 }), q = {}, s = track.fill({}, track.n - 40); r.wob = 0; c.reset(s.x, s.z, Math.atan2(s.tx, s.tz), 15); let t = 0, from = null, last = null, best = null;
-  while (t < 400 && best === null) { r.think(DT, [c], c); track.locate(c.x, c.z, q); c.walls(q); const over = Math.abs(q.lat) - q.hw - 0.9; c.surf = track.grip * (over > 0 ? track.def.off : 1); c.slope = q.slope * Math.cos(c.psi - Math.atan2(q.tx, q.tz)); c.step(DT); c.hit = 0; t += DT; if (last !== null && last > track.len * 0.75 && q.s < track.len * 0.25) { if (from !== null) best = t - from; from = t; } last = q.s; }
-  refs.set(key, best ?? 120); return refs.get(key);
+// One flying lap by a tidy computer driver, handed over in slices so whoever asks for it can keep drawing. Laps are remembered.
+const laps = new Map();
+export function* timedLap(def, setup, track) {
+  const key = JSON.stringify([def.id, setup.parts, setup.swap, setup.tune, setup.kit, setup.stance, track.def.id, !!track.def.reverse]); if (laps.has(key)) return laps.get(key); if (laps.size > 300) laps.clear();
+  const c = new Car(def, setup), r = new Racer(c, track, { skill: 0.86 }), q = {}, s = track.fill({}, track.n - 40); r.wob = 0; c.reset(s.x, s.z, Math.atan2(s.tx, s.tz), 15); let t = 0, n = 0, from = null, last = null, lap = 120;
+  while (t < 400) { r.think(DT, [c], c); track.locate(c.x, c.z, q); c.walls(q); const over = Math.abs(q.lat) - q.hw - 0.9; c.surf = track.grip * (over > 0 ? track.def.off : 1); c.slope = q.slope * Math.cos(c.psi - Math.atan2(q.tx, q.tz)); c.step(DT); c.hit = 0; t += DT; if (last !== null && last > track.len * 0.75 && q.s < track.len * 0.25) { if (from !== null) { lap = t - from; break; } from = t; } last = q.s; if (++n % 200 === 0) yield; }
+  laps.set(key, lap); return lap;
 }
+// The same all at once, used to set the medal times.
+export function refLap(def, setup, track) { const g = timedLap(def, setup, track); let r; do r = g.next(); while (!r.done); return r.value; }

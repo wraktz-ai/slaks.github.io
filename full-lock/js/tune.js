@@ -1,4 +1,4 @@
-// The tuning shop: performance parts, engine swaps, set-up, body kits, wheels, stance and finishing touches.
+// The tuning shop: the best tune at one press, performance parts, engine swaps, set-up, body kits, wheels, stance and finishing touches.
 import { h, icon } from './dom.js';
 import { btn, seg, slider, toggle, colours, badge, rimIcon } from './widgets.js';
 import { store, PARTS } from './store.js';
@@ -6,14 +6,15 @@ import { ENGINES, SWAPS, defaultTune } from './physics.js';
 import { RIMS, WINGS, KITS } from './carparts.js';
 import { stockSetup } from './carview.js';
 import { heading, bars } from './screens.js';
+import { bestPage } from './besttune.js';
 import { fmt, money } from './util.js';
 
-const TABS = [['parts', 'Parts', 'wrench'], ['engine', 'Engine', 'bolt'], ['setup', 'Set-up', 'target'], ['body', 'Body', 'kit'], ['wheels', 'Wheels', 'rim'], ['stance', 'Stance', 'down'], ['extra', 'Extras', 'star']];
-const SHOT = { parts: 'home', engine: 'hood', setup: 'home', body: 'kit', wheels: 'wheel', stance: 'side', extra: 'lights' };
+const TABS = [['best', 'Best tune', 'gauge'], ['parts', 'Parts', 'wrench'], ['engine', 'Engine', 'bolt'], ['setup', 'Set-up', 'target'], ['body', 'Body', 'kit'], ['wheels', 'Wheels', 'rim'], ['stance', 'Stance', 'down'], ['extra', 'Extras', 'star']];
+const SHOT = { best: 'home', parts: 'home', engine: 'hood', setup: 'home', body: 'kit', wheels: 'wheel', stance: 'side', extra: 'lights' };
 const pc = (v) => Math.round(v * 100);
 
 export function tuneScreen(ui, a) {
-  const { app } = ui, def = store.def, S = () => store.setup; let tab = a.tab ?? 'parts', trial = null, openP = null, was = null;
+  const { app } = ui, def = store.def, S = () => store.setup; let tab = a.tab ?? 'best', trial = null, openP = null, was = null;
   const body = h('div.scroll.tn'), info = h('div.info'), foot = h('div.foot.buy'), free = () => store.opt.sandbox;
   const drawInfo = () => info.replaceChildren(h('div.info-h', heading(def), badge(store.rating())), bars(def, trial?.s ?? S(), trial ? S() : was));
   const drawFoot = () => { foot.hidden = !trial; if (trial) foot.replaceChildren(h('span.buy-t', h('b', trial.label), h('small', 'Trying it on')), btn('Undo', () => { undo(); draw(); }, { kind: 'line', snd: 'back' }), btn(`Buy ${money(trial.cost)}`, buy, { kind: 'red', snd: 'none', icon: 'cash' })); };
@@ -25,7 +26,9 @@ export function tuneScreen(ui, a) {
   const buy = () => { const t = trial; if (!store.buyItem(t.key)) { ui.broke(t.cost); return; } trial = null; was = { ...S() }; commit(t.part); app.snd.ui('buy'); ui.money(); ui.toast(`${t.label} fitted`, 'good'); draw(); };
   const priceTag = (key, on) => { const c = free() ? 0 : store.itemCost(key); return h('small' + (on ? '.fit' : c ? '.cost' : ''), on ? 'Fitted' : c ? money(c) : 'Owned'); };
 
+  const best = bestPage(ui, { def, S, free, goal: a.goal, done: (s0) => { was = s0; app.stage.apply(S()); ui.money(); draw(); } });
   const views = {
+    best: () => best.nodes(),
     parts: () => Object.entries(PARTS).map(([k, P]) => {
       const lv = store.partLevel(k), own = store.partOwned(k), max = P.lv.length - 1, nx = lv < max ? lv + 1 : null, cost = nx ? (free() ? 0 : store.partCost(k, nx)) : 0, on = openP === k, set = (l) => { const c = free() ? 0 : store.partCost(k, l), s0 = { ...S() }; if (!store.fitPart(k, l)) { ui.broke(c); return; } was = s0; app.stage.apply(S()); app.snd.ui(c ? 'buy' : 'fit'); ui.money(); draw(); };
       return h('div.pt' + (on ? '.on' : ''), h('button.pt-h', { type: 'button', 'aria-expanded': String(on), onclick: () => { openP = on ? null : k; draw(); } }, h('span.pt-n', h('b', P.name), h('i', { lang: 'ja' }, P.jp), h('small', `${P.lv[lv]} · ${P.fx}`)), h('span.pips', { 'aria-label': `Level ${lv} of ${max}` }, Array.from({ length: max }, (_, i) => h('i' + (i < lv ? '.on' : i < own ? '.own' : ''))))), btn(nx ? (cost ? money(cost) : 'Fit') : 'Max', () => set(nx), { off: !nx, kind: nx && (cost === 0 || store.can(cost)) ? 'red' : '', snd: 'none', aria: nx ? `${P.name}: fit ${P.lv[nx]}${cost ? ' for ' + money(cost) : ''}` : `${P.name} is at its highest level` }),
@@ -39,8 +42,8 @@ export function tuneScreen(ui, a) {
     extra: () => { const g = (trial?.s ?? S()).glow, plate = h('input.txt.plate', { type: 'text', maxLength: 9, value: S().livery.plate ?? '', autocomplete: 'off', spellcheck: false, 'aria-label': 'Number plate', oninput: (e) => { S().livery = { ...S().livery, plate: e.target.value.toUpperCase().slice(0, 9) }; clearTimeout(tp); tp = setTimeout(() => commit({}), 250); }, onfocus: () => app.stage.focus('rear') }); let tp = 0; return [h('section.og', h('h2', 'Tyre smoke'), colours({ label: 'Tyre smoke', val: S().smoke, on: (c, d) => { S().smoke = c; if (d) store.save(); }, list: ['#ffffff', '#ffb6d0', '#ff5a5a', '#ff9a3d', '#ffe08a', '#a6f08a', '#7fe8e0', '#a9d8ff', '#6f8cff', '#c79bff', '#4b4f56'] })), h('section.og', h('h2', 'Headlights'), colours({ label: 'Headlight colour', val: S().lamp, on: (c, d) => { S().lamp = c; app.stage.view?.setLights(true, true, c); app.stage.focus('lights'); if (d) store.save(); }, list: ['#fff4dc', '#ffffff', '#ffd24a', '#8fd0ff', '#b48cff', '#ff6a6a', '#8dff9a'] })), h('section.og', h('h2', 'Underglow', free() || store.itemCost('glow:on') === 0 ? null : h('small.cost', money(1200))), colours({ label: 'Underglow', none: 'No underglow', val: g ?? null, on: (c, d) => { if (!c) { if (trial) undo(); commit({ glow: null }); app.stage.focus('kit'); draw(); return; } if (!free() && store.itemCost('glow:on')) { trial = { key: 'glow:on', part: { glow: c }, cost: 1200, label: 'Underglow', s: { ...S(), glow: c } }; app.stage.apply(trial.s); drawFoot(); drawInfo(); ui.layout(); } else { S().glow = c; app.stage.apply(S()); if (d) store.save(); } app.stage.focus('kit'); }, list: ['#ff2a4d', '#ff7a00', '#ffd400', '#39e06a', '#39d5ff', '#2a5bff', '#8e4bff', '#ff4fc3', '#ffffff'] })), h('section.og', h('h2', 'Number plate'), plate)]; },
   };
   const draw = () => { const top = body.scrollTop; body.replaceChildren(...views[tab]().filter(Boolean)); body.scrollTop = top; drawInfo(); drawFoot(); };
-  const tabs = h('div.tabs.ic', seg(TABS, tab, (v) => { undo(); was = null; tab = v; body.scrollTop = 0; app.stage.focus(SHOT[v]); draw(); tabs.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }, 'Section'));
+  const tabs = h('div.tabs.ic', seg(TABS, tab, (v) => { undo(); best.stop(); was = null; tab = v; body.scrollTop = 0; app.stage.focus(SHOT[v]); draw(); tabs.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }, 'Section'));
   const el = h('div', info, h('aside.sheet', ui.bar('Tune', '改造'), tabs, body, foot)); app.stage.show(def, S()); draw();
-  return { el, shot: SHOT[tab], keep: () => ({ tab }), leave: () => { undo(); } };
+  return { el, shot: SHOT[tab], keep: () => ({ tab }), leave: () => { undo(); best.stop(); } };
 }
 void icon; void stockSetup; void fmt;

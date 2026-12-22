@@ -14,7 +14,7 @@ export class DragSession extends Session {
   dials() { this.prepare(); return new DragHud(this); }
   // Works out the perfect run for this car, and how strong the other car has to be to meet its target time.
   prepare() {
-    const { me, others, cfg, dist: D } = this; this.best = shiftPoints(me.car.d); this.lp = launchPoint(me.car.d); this.ideal = run(me.def, me.setup, D).et; if (!others.length) cfg.times = SOLO.map((k) => Math.round(this.ideal * k * 1000) / 1000); this.wide = [1, 1.2, 1.45][Math.round(this.app.opt.assist * 2)] ?? 1;
+    const { me, others, cfg, dist: D } = this; this.best = shiftPoints(me.car.d); this.lp = launchPoint(me.car.d); this.ideal = run(me.def, this.std, D).et; if (!others.length) cfg.times = SOLO.map((k) => Math.round(this.ideal * k * 1000) / 1000); this.wide = [1, 1.2, 1.45][Math.round(this.app.opt.assist * 2)] ?? 1;
     for (const o of others) { const s = o.skill ?? 0.5, slack = 1 - s; o.lq = -0.12 * slack; o.off = -0.07 * slack; const want = cfg.par ?? this.ideal * (cfg.edge ?? 1.02), et = (pw) => run(o.def, o.setup, D, { pw, lq: o.lq, miss: () => o.off }).et; let a = 0.35, b = 3; for (let k = 0; k < 11; k++) { const m = Math.sqrt(a * b); if (et(m) > want) a = m; else b = m; } o.pw = Math.sqrt(a * b); }
   }
 

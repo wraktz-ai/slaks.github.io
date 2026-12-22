@@ -48,8 +48,8 @@ export class Pilot {
 }
 // Drives a car down the strip on paper. Returns the time and speed at each mark.
 export function run(def, setup, dist = 402.34, opt = {}) {
-  const c = new Car(def, setup, false, { auto: false, tcs: true, assist: 0 }); c.strip = flag(); c.strip.pw = opt.pw ?? 1; const p = new Pilot(c, opt); p.warm = opt.warm ?? 1; p.leave(); let t = 0; const out = { at: {}, v: 0, et: 0 };
-  while (c.z < dist && t < 40) { p.think(DT); const z = c.z; c.step(); t += DT; for (const m of MARKS) if (z < m && c.z >= m && m <= dist + 1) out.at[m] = t - (c.z - m) / Math.max(1, c.vx); }
+  const c = new Car(def, setup, false, { auto: false, tcs: true, assist: 0 }); c.strip = flag(); c.strip.pw = opt.pw ?? 1; const p = new Pilot(c, opt); p.warm = opt.warm ?? 1; p.leave(); let t = 0; const out = { at: {}, v: 0, et: 0 }, dt = opt.dt ?? DT;
+  while (c.z < dist && t < 40) { p.think(dt); const z = c.z; c.step(dt); t += dt; for (const m of MARKS) if (z < m && c.z >= m && m <= dist + 1) out.at[m] = t - (c.z - m) / Math.max(1, c.vx); }
   out.et = t - (c.z - dist) / Math.max(1, c.vx); out.v = c.vx; return out;
 }
 export const fresh = flag; void derive;
