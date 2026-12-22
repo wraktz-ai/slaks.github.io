@@ -2,17 +2,20 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, smooth, rng, TAU, hex2rgb, mix } from './util.js';
 import { Sky } from './sky.js';
+import { film, skyPicture } from './look.js';
+import { loadArt, loadGreen, roadPaint, roadMaterial, groundMaterial } from './surfaces.js';
 import { SCENES } from './scenery.js';
 
-// sun: direction towards the light. ground: [colours low..high/steep]. lamp: street light colour, null by day.
+// pic, M: sky photograph and its brightest value. sun: [direction, height in degrees], beam: its light, amb: light from the sky, gnd: light coming off the ground (all measured from the photograph).
+// haze: colour of the far distance. ground: picture set. lamp: street light colour, null by day.
 export const ENVS = {
-  park: { sun: [0.45, 0.62, 0.35], sunC: '#fff0d6', sunI: 3.1, hemi: ['#cfe4f7', '#8b8a80', 1.25], top: '#2a6fbe', mid: '#7fb6e6', low: '#d5e6f0', cloud: 0.55, kind: 'hills', ridge: ['#7f9fb0', '#5d8068', '#4a6b4a'], gnd: '#77796f', fog: ['#cfdfe8', 160, 900], ground: ['#7d9455', '#6b8249', '#a29a7c'], road: 'lot', wall: 'tyre', verge: '#5e6064', flat: 1, exp: 1.0 },
-  day: { sun: [-0.5, 0.7, 0.4], sunC: '#fff2dc', sunI: 3.2, hemi: ['#c4defa', '#6d8450', 1.2], top: '#1f68c4', mid: '#74b1ea', low: '#d8e9f3', cloud: 0.5, kind: 'hills', ridge: ['#86a8bd', '#4f7a58', '#3a6238'], gnd: '#5d7a42', fog: ['#cfe1ec', 180, 1000], ground: ['#5f8f3a', '#4d7a30', '#7d7350'], road: 'circuit', wall: 'tyre', verge: 'grass', kerb: ['#d8202c', '#f2f2ee'], amp: 9, exp: 1.0, seed: 8 },
-  sakura: { sun: [0.62, 0.42, -0.45], sunC: '#ffd9a8', sunI: 3.3, hemi: ['#cfd9f5', '#8a7a6a', 1.15], top: '#4f7fc4', mid: '#a9c3e8', low: '#ffe3d6', cloud: 0.42, cloudA: '#fff1ea', cloudB: '#d9b7c4', kind: 'hills', ridge: ['#9fb0d0', '#7d8fae', '#5f7a74'], gnd: '#6f7a58', fog: ['#efd9d6', 110, 760], ground: ['#74904a', '#5e7a3c', '#7a6a50'], road: 'touge', wall: 'rail', verge: '#6d6a62', amp: 34, seed: 5, air: 'petals', exp: 1.0 },
-  harbor: { sun: [-0.4, 0.6, -0.5], sunC: '#9db8e8', sunI: 1.0, hemi: ['#6a7fb4', '#4a4038', 1.25], top: '#060a18', mid: '#101a33', low: '#3a3546', cloud: 0.35, cloudA: '#39405a', cloudB: '#10162a', stars: 0.7, glow: 0.5, disc: 0.7, kind: 'city', ridge: ['#1a2036', '#141a2c', '#0e1220'], lights: 0.8, gnd: '#12151d', fog: ['#272a3c', 90, 620], ground: ['#3d3f42', '#3a3b3f', '#4a4a4a'], road: 'dock', wet: 0.6, wall: 'jersey', stripe: ['#e8b21a', '#17181a'], verge: '#3c3d41', flat: 1, lamp: '#ffb765', lampGap: 30, lampH: 9, night: 1, exp: 1.15, seed: 12 },
-  neon: { sun: [0.3, 0.7, 0.4], sunC: '#b6c0ff', sunI: 0.9, hemi: ['#7c80c4', '#54466e', 1.35], top: '#070816', mid: '#151737', low: '#4b2f5e', cloud: 0.4, cloudA: '#4b3f6b', cloudB: '#14142e', stars: 0.35, glow: 0.4, disc: 0.5, kind: 'city', ridge: ['#231f42', '#1a1833', '#121126'], lights: 1.1, gnd: '#131220', fog: ['#2b2340', 90, 640], ground: ['#2b2c33', '#2a2b32', '#35353d'], road: 'city', wet: 0.75, wall: 'jersey', stripe: ['#d8202c', '#e9e9ea'], verge: '#37383f', flat: 1, lamp: '#ffe2bd', lampGap: 34, lampH: 10, night: 1, exp: 1.15, seed: 21 },
-  canyon: { sun: [-0.7, 0.34, 0.35], sunC: '#ffc58a', sunI: 3.6, hemi: ['#b9cdf0', '#a8643c', 1.05], top: '#3568b8', mid: '#9dbbe0', low: '#ffd8ae', cloud: 0.3, cloudA: '#ffe9d2', cloudB: '#d39a86', kind: 'mesa', ridge: ['#b87a5c', '#94543a', '#7a3f2a'], gnd: '#a8683f', fog: ['#f0c9a4', 180, 1150], ground: ['#c07a48', '#a8623a', '#8f4c30'], road: 'desert', wall: 'rail', verge: '#a9744a', amp: 26, seed: 31, air: 'dust', exp: 1.0 },
-  snow: { sun: [0.5, 0.36, 0.5], sunC: '#ffe9d6', sunI: 2.5, hemi: ['#d6e4fa', '#c3cedd', 2.15], top: '#5b7fae', mid: '#a7bfd8', low: '#f3ddd2', cloud: 0.62, cloudA: '#ffffff', cloudB: '#a9b6c8', kind: 'hills', ridge: ['#b9c9dd', '#93a9c2', '#6f879c'], gnd: '#d5dee8', fog: ['#dfe3ea', 90, 640], ground: ['#eef4fb', '#dfe9f5', '#b4c2d4'], road: 'snow', wall: 'bank', verge: '#e4eaf2', amp: 18, seed: 44, air: 'snow', exp: 0.95 },
+  park: { pic: 'park', M: 2.611, sun: [0.66, 32.4], beam: [4.75, 4.1, 2.85], amb: [0.78, 0.997, 1.138], gnd: [0.12, 0.112, 0.092], haze: [0.42, 0.5, 0.55], fog: [80, 3600], exp: 1.25, ground: 'lot', road: 'lot', wall: 'tyre', verge: '#5e6064', flat: 1, dirt: [0.13, 0.115, 0.09] },
+  day: { pic: 'day', M: 1.632, sun: [2.47, 42.1], beam: [4.1, 3.85, 3.5], amb: [0.45, 0.63, 0.98], gnd: [0.1, 0.115, 0.05], haze: [0.3, 0.38, 0.5], fog: [90, 4600], exp: 1.3, ground: 'grass', road: 'circuit', wall: 'tyre', verge: 'grass', kerb: ['#d8202c', '#f2f2ee'], amp: 9, seed: 8, dirt: [0.12, 0.11, 0.06] },
+  sakura: { pic: 'sakura', M: 8, sun: [-0.63, 17], beam: [6.6, 5.6, 4.3], amb: [1.45, 1.7, 2.15], gnd: [0.12, 0.11, 0.075], haze: [0.62, 0.64, 0.68], fog: [50, 2300], exp: 1.05, ground: 'forest', road: 'touge', wall: 'rail', verge: '#6d6a62', amp: 34, seed: 5, air: 'petals', dirt: [0.15, 0.125, 0.085] },
+  harbor: { pic: 'harbor', M: 0.402, tint: [0.62, 0.7, 0.95], sun: [-2.25, 32], beam: [0.12, 0.16, 0.26], amb: [0.12, 0.15, 0.24], gnd: [0.03, 0.027, 0.024], haze: [0.045, 0.05, 0.065], fog: [40, 1500], exp: 1.35, ground: 'conc', road: 'dock', wet: 0.6, wall: 'jersey', stripe: ['#e8b21a', '#17181a'], verge: '#3c3d41', flat: 1, lamp: '#ffb765', lampGap: 30, lampH: 9, night: 1, seed: 12, tar: [0.075, 0.075, 0.08], refl: [5, 3.2, 1.6, 1] },
+  neon: { pic: 'neon', M: 5.821, sun: [0.93, 40], beam: [0.06, 0.06, 0.12], amb: [0.36, 0.3, 0.4], gnd: [0.05, 0.042, 0.05], haze: [0.1, 0.085, 0.12], fog: [40, 1400], exp: 1.3, ground: 'conc', road: 'city', wet: 0.75, wall: 'jersey', stripe: ['#d8202c', '#e9e9ea'], verge: '#37383f', flat: 1, lamp: '#ffe2bd', lampGap: 34, lampH: 10, night: 1, seed: 21, tar: [0.07, 0.07, 0.076], refl: [4, 3.4, 2.6, 1] },
+  canyon: { pic: 'canyon', M: 2.558, sun: [2.68, 15], beam: [10.6, 7.9, 4.5], amb: [0.36, 0.46, 0.78], gnd: [0.27, 0.17, 0.1], haze: [0.42, 0.38, 0.36], fog: [80, 3600], exp: 1.15, ground: 'sand', road: 'desert', wall: 'rail', verge: '#a9744a', amp: 26, seed: 31, air: 'dust', tar: [0.115, 0.108, 0.1], dirt: [0.33, 0.21, 0.125] },
+  snow: { pic: 'snow', M: 7.415, sun: [0.79, 20], beam: [3.6, 2.9, 2.3], amb: [2.1, 2.15, 2.5], gnd: [0.7, 0.71, 0.78], haze: [0.72, 0.72, 0.76], fog: [30, 1500], exp: 0.95, ground: 'snow', road: 'snow', wall: 'bank', verge: '#e4eaf2', amp: 18, seed: 44, air: 'snow', tar: [0.62, 0.64, 0.69], dirt: [0.7, 0.72, 0.78] },
 };
 
 const n2 = (() => { const r = rng(77), g = new Float32Array(65536); for (let i = 0; i < 65536; i++) g[i] = r(); return (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, h = y - j, u = f * f * (3 - 2 * f), v = h * h * (3 - 2 * h), a = (p, q) => g[((p & 255) << 8) | (q & 255)]; return lerp(lerp(a(i, j), a(i + 1, j), u), lerp(a(i, j + 1), a(i + 1, j + 1), u), v); }; })();
@@ -44,39 +47,15 @@ export class Mesher {
   geometry() { const g = new THREE.BufferGeometry(), F = THREE.Float32BufferAttribute; g.setAttribute('position', new F(this.p, 3)); g.setAttribute('normal', new F(this.n, 3)); g.setAttribute('uv', new F(this.u, 2)); g.setAttribute('color', new F(this.c, 3)); g.setAttribute('lamp', new F(this.l, 3)); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
 }
 
-// ---------- road surface ----------
-const ROADS = {
-  touge: { base: '#4b4c4f', wear: 0.16, edge: '#e9e6de', mid: ['#e6b53a', 0.13, 'solid'] },
-  circuit: { base: '#4a4b4f', wear: 0.2, edge: '#f0efea' },
-  lot: { base: '#56575a', wear: 0.1, edge: '#f0efea', bays: 1 },
-  dock: { base: '#46474a', wear: 0.18, edge: '#e6b53a', slabs: 1 },
-  city: { base: '#3d3e43', wear: 0.14, edge: '#f0efea', mid: ['#f0efea', 0.16, 'lanes'] },
-  desert: { base: '#5c5754', wear: 0.18, edge: '#f0ece2', mid: ['#e8ac30', 0.15, 'dash'] },
-  snow: { base: '#d3dbe6', wear: 0.0, edge: null, ice: 1 },
-};
-function roadCanvas(style, w) {
-  const R = ROADS[style], W = 512, H = 1024, px = W / (2 * w), LEN = 24, py = H / LEN;
-  return canvas(W, H, (g) => {
-    g.fillStyle = R.base; g.fillRect(0, 0, W, H); const r = rng(style.length * 7 + 3);
-    for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, a = 30 + r() * 120, gr = g.createRadialGradient(x, y, 0, x, y, a), dk = r() < 0.5; for (const o of [0, -H, H]) { g.save(); g.translate(0, o); gr.addColorStop?.(0, dk ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.035)'); g.fillStyle = gr; g.fillRect(x - a, y - a, a * 2, a * 2); g.restore(); break; } }
-    if (R.wear) for (const x of [0.2, 0.36, 0.64, 0.8]) { const gr = g.createLinearGradient((x - 0.07) * W, 0, (x + 0.07) * W, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, `rgba(0,0,0,${R.wear})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
-    if (R.slabs) { g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; for (let y = 0; y < H; y += H / 4) { g.beginPath(); g.moveTo(0, y + 2); g.lineTo(W, y + 2); g.stroke(); } for (const x of [0.33, 0.66]) { g.beginPath(); g.moveTo(x * W, 0); g.lineTo(x * W, H); g.stroke(); } }
-    if (R.ice) { for (const x of [0.24, 0.4, 0.6, 0.76]) { const gr = g.createLinearGradient((x - 0.05) * W, 0, (x + 0.05) * W, 0); gr.addColorStop(0, 'rgba(120,140,170,0)'); gr.addColorStop(0.5, 'rgba(110,130,160,.42)'); gr.addColorStop(1, 'rgba(120,140,170,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); } for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${0.05 + r() * 0.12})`; g.beginPath(); g.ellipse(r() * W, r() * H, 6 + r() * 26, 4 + r() * 20, r() * 3, 0, TAU); g.fill(); } }
-    else { g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1.4; for (let i = 0; i < 9; i++) { let x = r() * W, y = r() * H * 0.8; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (r() - 0.5) * 34; y += r() * 22; g.lineTo(x, y); } g.stroke(); } }
-    speckle(g, W, H, R.ice ? 9 : 19, 5);
-    const line = (x, wd, col, y0 = 0, y1 = H, a = 0.92) => { g.globalAlpha = a; g.fillStyle = col; g.fillRect(x - wd * px / 2, y0, wd * px, y1 - y0); g.globalAlpha = 1; };
-    if (R.edge) { line(0.32 * px, 0.14, R.edge); line(W - 0.32 * px, 0.14, R.edge); }
-    if (R.mid) { const [c, wd, kind] = R.mid; if (kind === 'solid') line(W / 2, wd, c); else if (kind === 'dash') for (let k = 0; k < 2; k++) line(W / 2, wd, c, k * 12 * py, (k * 12 + 5) * py); else for (const x of [1 / 3, 2 / 3]) for (let k = 0; k < 2; k++) line(x * W, wd, c, k * 12 * py, (k * 12 + 6) * py); }
-    // scuff the paint a little
-    if (R.edge) { g.globalAlpha = 0.5; for (let i = 0; i < 240; i++) { g.fillStyle = R.base; g.fillRect(r() * W, r() * H, 1 + r() * 5, 1 + r() * 3); } g.globalAlpha = 1; }
-  });
-}
-
 export class World {
-  constructor(track, renderer, q = {}) {
-    this.track = track; this.q = { shadows: true, trees: 1, std: true, ...q }; const e = this.e = ENVS[track.def.env]; this.group = new THREE.Group(); this.mats = []; this.texs = []; this.t = 0; this.rnd = rng(track.n * 13 + 7);
-    this.sky = new Sky(renderer, e, q.sky ?? 2048); this.group.add(this.sky.dome); this.env = this.sky.env.texture; this.fog = new THREE.Fog(e.fog[0], e.fog[1], e.fog[2]); this.exposure = e.exp ?? 1; this.envI = e.night ? 2.2 : 0.9; this.night = !!e.night;
-    const sun = this.sun = new THREE.DirectionalLight(e.sunC, e.sunI), hemi = new THREE.HemisphereLight(e.hemi[0], e.hemi[1], e.hemi[2]); this.sunDir = new THREE.Vector3(...e.sun).normalize(); this.group.add(sun, sun.target, hemi);
+  // Fetches the photographs first, then builds the place.
+  static async make(track, renderer, q = {}) { const e = ENVS[track.def.env], [art, sky, plants] = await Promise.all([loadArt(track.def.env, q), skyPicture(e.pic, q.sky), loadGreen(track.def.env, q)]); return new World(track, renderer, q, art, sky, plants); }
+  constructor(track, renderer, q, art, sky, plants) {
+    this.plants = plants; this.aa = renderer.getContext().getContextAttributes()?.antialias;
+    this.track = track; this.q = { shadows: true, trees: 1, std: true, ...q }; this.art = art; const e = this.e = ENVS[track.def.env]; this.group = new THREE.Group(); this.mats = []; this.texs = []; this.t = 0; this.rnd = rng(track.n * 13 + 7);
+    const [az, el] = e.sun, ce = Math.cos(el * Math.PI / 180); this.sunDir = new THREE.Vector3(ce * Math.cos(az), Math.sin(el * Math.PI / 180), ce * Math.sin(az)); this.night = !!e.night; this.exposure = e.exp; this.envI = 1;
+    this.sky = new Sky(renderer, sky, { M: e.M, az, tint: e.tint, gnd: e.gnd, lamps: e.refl }); this.group.add(this.sky.dome); this.env = this.sky.env.texture; this.fog = new THREE.Fog(0, e.fog[0], e.fog[1]); this.fog.color.setRGB(...film(e.haze, e.exp));
+    const sun = this.sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(); sun.color.setRGB(...e.beam); hemi.color.setRGB(...e.amb); hemi.groundColor.setRGB(...e.gnd.map((v) => v * Math.PI)); this.group.add(sun, sun.target, hemi);
     if (this.q.shadows && !this.night) { sun.castShadow = true; const s = sun.shadow, R = 42; s.mapSize.set(this.q.shadowMap ?? 1024, this.q.shadowMap ?? 1024); Object.assign(s.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 260 }); s.bias = -0.0006; s.normalBias = 0.05; this.shR = R; }
     this.placeLamps(); this.buildRoad(); this.buildGround(); this.buildVerge(); this.buildWalls(); this.buildSigns(); this.buildStart(); this.buildLamps(); this.solid = new Mesher(); SCENES[track.def.env]?.(this); this.finishSolid(); this.buildAir();
     if (this.night) { this.pl = [0, 1].map(() => { const l = new THREE.PointLight(e.lamp, 0, 30, 1.6); this.group.add(l); return l; }); }
@@ -116,17 +95,16 @@ export class World {
   }
 
   buildRoad() {
-    const { track: t, e } = this, w = t.w, map = this.tex(roadCanvas(e.road, w), true, 8), wet = e.wet ?? 0; map.repeat.set(1, 1);
-    const m = this.surface({ std: true, p: { map, vertexColors: true, roughness: wet ? lerp(0.62, 0.34, wet) : e.road === 'snow' ? 0.55 : 0.86, envMapIntensity: wet ? 0.9 : 0.35 } }); this.roadMat = m;
-    const L = [-1, -0.62, -0.25, 0.25, 0.62, 1], tint = (i) => { const v = 0.94 + noise(i * 0.05, 3) * 0.14; return [v, v, v]; };
+    const { track: t, e } = this, map = roadPaint(e.road, t.w); this.texs.push(map); const m = this.roadMat = this.mat(roadMaterial(this, map));
+    const L = [-1, -0.62, -0.25, 0.25, 0.62, 1], tint = (i) => { const v = 0.92 + noise(i * 0.05, 3) * 0.18; return [v, v, v]; };
     // darker rubbered-in line through the bends
-    this.sweep((i) => L.map((k) => [k * t.HL[i], 0]), m, { uv: (i, j, k, s) => [(L[j + k] + 1) / 2, s / 24], col: (i, j) => { const b = tint(i)[0], r = Math.abs(t.K[i]) > 0.008 && e.road !== 'snow' ? 0.9 : 1; return [b * r, b * r, b * r]; } });
+    this.sweep((i) => L.map((k) => [k * t.HL[i], 0]), m, { uv: (i, j, k, s) => [(L[j + k] + 1) / 2, s / 24], col: (i, j) => { const b = tint(i)[0], r = Math.abs(t.K[i]) > 0.008 && e.road !== 'snow' ? 0.8 : 1; return [b * r, b * r, b * r]; } });
   }
 
   // ---------- ground ----------
   buildGround() {
     const { track: t, e } = this, pad = e.flat ? 170 : 150, x0 = Math.min(...t.X) - pad, x1 = Math.max(...t.X) + pad, z0 = Math.min(...t.Z) - pad, z1 = Math.max(...t.Z) + pad; this.bounds = [x0, z0, x1, z1];
-    if (e.flat) { this.heightAt = () => -0.07; const cell = this.night ? 7 : 40; return this.grid(x0, z0, x1, z1, cell, (x, z) => -0.07, true); }
+    if (e.flat) { this.heightAt = () => -0.07; const cell = this.night ? 7 : 11; return this.grid(x0, z0, x1, z1, cell, (x, z) => -0.07, true); }
     // road height smeared over the map, plus hills that grow with distance from the road
     const S = []; for (let i = 0; i < t.n; i += 12) S.push([t.X[i], t.Z[i], t.Y[i]]); const amp = e.amp, sd = e.seed * 3.7;
     this.heightAt = (x, z) => {
@@ -143,16 +121,16 @@ export class World {
     out.i = bi; out.d = Math.sqrt(bd); return out;
   }
   grid(x0, z0, x1, z1, cell, H, flat) {
-    const { e, night } = this, nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell), G = e.ground.map(lin), hs = new Float32Array((nx + 1) * (nz + 1)), ix = (i, j) => j * (nx + 1) + i;
+    const { e, night } = this, nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell), hs = new Float32Array((nx + 1) * (nz + 1)), ix = (i, j) => j * (nx + 1) + i;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) hs[ix(i, j)] = H(x0 + i * cell, z0 + j * cell);
-    const detail = this.tex(canvas(256, 256, (g, w, h) => { g.fillStyle = '#c9c9c9'; g.fillRect(0, 0, w, h); const r = rng(4); for (let i = 0; i < 900; i++) { const v = 150 + r() * 105 | 0; g.fillStyle = `rgba(${v},${v},${v},.35)`; g.beginPath(); g.ellipse(r() * w, r() * h, 1 + r() * 7, 1 + r() * 4, r() * 3, 0, TAU); g.fill(); } speckle(g, w, h, 60, 9); if (flat && night) { g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); } }), true, 4);
-    const mat = this.surface({ p: { map: detail, vertexColors: true } }), CH = 24;
+    const mat = this.groundMat = this.mat(groundMaterial(this, e.ground)), CH = 24;
     for (let cj = 0; cj < nz; cj += CH) for (let ci = 0; ci < nx; ci += CH) {
       const M = new Mesher(), ei = Math.min(nx, ci + CH), ej = Math.min(nz, cj + CH), W = ei - ci + 1;
       for (let j = cj; j <= ej; j++) for (let i = ci; i <= ei; i++) {
         const x = x0 + i * cell, z = z0 + j * cell, h = hs[ix(i, j)], hx = hs[ix(Math.min(nx, i + 1), j)] - hs[ix(Math.max(0, i - 1), j)], hz = hs[ix(i, Math.min(nz, j + 1))] - hs[ix(i, Math.max(0, j - 1))], l = Math.hypot(hx, 2 * cell, hz), ny = 2 * cell / l;
-        const m = noise(x * 0.03 + 5, z * 0.03), st = smooth(0.94, 0.8, ny); let c = [0, 1, 2].map((k) => lerp(lerp(G[0][k], G[1][k], m), G[2][k], st) * (0.82 + noise(x * 0.11, z * 0.11) * 0.36)); if (e.road === 'desert') { const s = 0.88 + 0.16 * Math.sin(h * 1.3 + noise(x * 0.02, z * 0.02) * 5); c = c.map((v) => v * s); }
-        M.v(x, h, z, -hx / l, ny, -hz / l, x / 9, z / 9, c, night ? this.glow(x, h, z, this.nearest(x, z).i) : null);
+        // shares of the second and third picture, and a slow drift of colour
+        const m = noise(x * 0.03 + 5, z * 0.03), v = 0.84 + noise(x * 0.021, z * 0.021 + 7) * 0.32, y = noise(x * 0.013 + 3, z * 0.013) - 0.5, c = e.ground === 'grass' || e.ground === 'forest' ? [v * (1 + y * 0.5), v * (1 + y * 0.12), v * (1 - y * 0.3)] : [v, v, v], q = e.ground === 'lot' ? this.nearest(x, z).d : 0;
+        M.v(x, h, z, -hx / l, ny, -hz / l, e.ground === 'lot' ? smooth(30, 48, q + (m - 0.5) * 22) : e.ground === 'conc' ? smooth(0.45, 0.6, m) : smooth(0.35, 0.68, m), e.ground === 'conc' ? 0 : e.ground === 'lot' ? smooth(60, 130, q) * smooth(0.4, 0.7, m) : smooth(0.93, 0.8, ny), c, night ? this.glow(x, h, z, this.nearest(x, z).i) : null);
       }
       for (let j = 0; j < ej - cj; j++) for (let i = 0; i < ei - ci; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; M.i.push(a, c, b, b, c, d); }
       this.add(M.geometry(), mat, { recv: !flat || !night });
@@ -161,8 +139,8 @@ export class World {
 
   // ---------- strip between road and barrier ----------
   buildVerge() {
-    const { track: t, e } = this, grass = e.verge === 'grass', c = lin(grass ? e.ground[0] : e.verge), m = this.surface({ p: { vertexColors: true } }), n = (i, k) => { const v = 0.82 + noise(i * 0.3 + k * 7, k * 3) * 0.36; return c.map((q) => q * v); };
-    for (const s of [1, -1]) { const f = (i) => { const w = t.HL[i], b = s > 0 ? t.WL[i] : t.WR[i], p = [[w - 0.04, -0.012], [lerp(w, b, 0.5), -0.03], [b + 0.8, -0.05], [b + 2.4, -0.5]]; return s > 0 ? p : p.map(([a, h]) => [-a, h]).reverse(); }; this.sweep(f, m, { col: (i, j) => n(i, j) }); }
+    const { track: t, e } = this, m = this.groundMat, n = (i, k) => { const v = 0.82 + noise(i * 0.3 + k * 7, k * 3) * 0.36; return [v, v, v]; }, B = { grass: [0.62, 0.35, 0.2, 0.3], forest: [0.1, 0.2, 0.3, 0.3], conc: [0.75, 0.3, 0, 0], lot: [0, 0, 0, 0] }[e.ground] ?? [0.3, 0.3, 0.3, 0.3];
+    for (const s of [1, -1]) { const f = (i) => { const w = t.HL[i], b = s > 0 ? t.WL[i] : t.WR[i], p = [[w - 0.04, -0.012], [lerp(w, b, 0.5), -0.03], [b + 0.8, -0.05], [b + 2.4, -0.5]]; return s > 0 ? p : p.map(([a, h]) => [-a, h]).reverse(); }; this.sweep(f, m, { col: (i, j) => n(i, j), uv: (i, j, k) => [B[s > 0 ? j + k : 3 - j - k] + (noise(i * 0.11, j + k + s * 3) - 0.5) * 0.5, 0] }); }
     if (e.kerb) { const A = e.kerb.map(lin), k = this.surface({ p: { vertexColors: true } }), on = new Uint8Array(t.n); for (let i = 0; i < t.n; i++) if (Math.abs(t.K[i]) > 1 / 110) for (let j = -7; j <= 7; j++) on[t.idx(i + j)] = 1; for (const s of [1, -1]) this.sweep((i) => { const w = t.HL[i], p = [[w - 0.12, 0.004], [w + 0.3, 0.05], [w + 0.95, 0.03], [w + 1.0, -0.06]]; return s > 0 ? p : p.map(([a, h]) => [-a, h]).reverse(); }, k, { hard: true, col: (q, j, i) => A[i & 1], skip: (i) => !on[i] }); }
   }
 
@@ -248,5 +226,5 @@ export class World {
     if (this.pl) { let a = null, b = null, da = 1e9, db = 1e9; for (const l of this.lamps) { const d = (l.x - f.x) ** 2 + (l.z - f.z) ** 2; if (d < da) { b = a; db = da; a = l; da = d; } else if (d < db) { b = l; db = d; } } [[a, da], [b, db]].forEach(([l, d], k) => { if (!l) return; this.pl[k].position.set(l.x, l.y - 0.4, l.z); this.pl[k].intensity = 210 * smooth(26 * 26, 12 * 12, d); }); }
     this.tick?.(dt);
   }
-  dispose() { this.group.removeFromParent(); this.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose(); this.sky.dispose(); this.sun.shadow.map?.dispose(); }
+  dispose() { this.group.removeFromParent(); this.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const m of this.mats) m.dispose(); for (const t of this.texs) t.dispose(); for (const t of Object.values(this.art)) t.dispose(); for (const p of Object.values(this.plants)) { p.a.dispose(); p.l.dispose(); } this.sky.dispose(); this.sun.shadow.map?.dispose(); }
 }

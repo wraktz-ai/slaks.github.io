@@ -2,40 +2,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, smooth, rng, TAU, hex2rgb, mix } from './util.js';
 import { canvas, lin, noise, Mesher, speckle } from './world.js';
+import { grow } from './plants.js';
 import { SPONSORS, drawDecal } from './livery.js';
-
-// ---------- painted foliage ----------
-const PAL = {
-  cherry: ['#b9708d', '#e39bb4', '#f7c3d3', '#ffe6ee'], green: ['#35592c', '#4c7a35', '#6b9a43', '#93b95a'], autumn: ['#8a4a22', '#c0702b', '#dd9a3c', '#f0c060'], cedar: ['#1d3626', '#2c4d33', '#3f6a41', '#5a8650'], frost: ['#2f4a4a', '#54706c', '#dfe8f2', '#ffffff'], bush: ['#5b5a34', '#7b7842', '#99934f', '#b9b06a'],
-};
-function paintTree(kind) {
-  const P = PAL[kind], tall = kind === 'cedar' || kind === 'frost', W = tall ? 256 : 512, H = 512, r = rng(kind.length * 31 + 5);
-  const c = canvas(W, H, (g) => {
-    const dab = (x, y, s, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, s, s * (0.55 + r() * 0.35), r() * 3, 0, TAU); g.fill(); }, cx = W / 2;
-    if (kind === 'bush') { for (let i = 0; i < 900; i++) { const a = r() * Math.PI, q = Math.sqrt(r()), x = cx + Math.cos(a) * q * W * 0.46, y = H - Math.sin(a) * q * H * 0.5 - 4; dab(x, y, 5 + r() * 12, P[clamp(Math.floor((H - y) / H * 5 + r() * 1.6), 0, 3)]); } return; }
-    if (tall) {
-      g.fillStyle = '#4a372b'; g.fillRect(cx - 6, H * 0.8, 12, H * 0.2);
-      for (let k = 0; k < 15; k++) { const t = k / 14, y = lerp(H * 0.06, H * 0.88, t), hw = lerp(W * 0.05, W * 0.47, Math.pow(t, 0.85)); for (let i = 0; i < 40 + t * 90; i++) { const u = (r() * 2 - 1), x = cx + u * hw, yy = y + Math.abs(u) * hw * 0.42 + r() * 20; dab(x, yy, 4 + r() * 8 * (0.5 + t), P[r() < 0.6 ? 0 : 1]); } for (let i = 0; i < 24 + t * 60; i++) { const u = (r() * 2 - 1) * 0.94, x = cx + u * hw, yy = y - 3 + Math.abs(u) * hw * 0.38 + r() * 7; dab(x, yy, 3 + r() * 7 * (0.5 + t), P[r() < 0.55 ? 2 : 3]); } }
-      return;
-    }
-    g.strokeStyle = kind === 'cherry' ? '#4b3531' : '#54402f'; g.lineCap = 'round'; const limb = (x, y, a, l, w) => { const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + x2) / 2 + (r() - 0.5) * l * 0.3, (y + y2) / 2, x2, y2); g.stroke(); if (w > 4) for (let i = 0; i < 3; i++) limb(x2, y2, a + (r() - 0.5) * 1.5, l * (0.6 + r() * 0.2), w * 0.58); }; limb(cx, H, -Math.PI / 2, H * 0.3, 30);
-    const cl = Array.from({ length: 30 }, () => { const a = r() * TAU, q = Math.sqrt(r()); return [cx + Math.cos(a) * q * W * 0.38, H * 0.34 + Math.sin(a) * q * H * 0.25, 34 + r() * 42]; }).sort((a, b) => a[1] + a[2] * 0.4 - b[1] - b[2] * 0.4).reverse();
-    for (const [x, y, s] of cl) for (let i = 0; i < 95; i++) { const a = r() * TAU, q = Math.sqrt(r()) * s, dx = Math.cos(a) * q, dy = Math.sin(a) * q * 0.85, sh = (-dy + dx * 0.35) / s * 0.5 + 0.5; dab(x + dx, y + dy, 3 + r() * 9, P[clamp(Math.floor(sh * 3.4 + r() * 1.3 - 0.3), 0, 3)]); }
-  });
-  // spread the leaf colour under transparent pixels so distant trees keep clean edges
-  const im = c.getContext('2d').getImageData(0, 0, W, H), d = im.data, m = hex2rgb(P[1]), out = new Uint8Array(W * H * 4);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = (y * W + x) * 4, b = ((H - 1 - y) * W + x) * 4, k = d[a + 3] / 255; for (let q = 0; q < 3; q++) out[b + q] = d[a + q] * k + m[q] * (1 - k); out[b + 3] = d[a + 3]; }
-  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
-}
-// Crossed planes that share one upward normal, so they light evenly from every side.
-function treeGeo(w, h, planes = 3) {
-  const p = [], n = [], u = [], ix = []; for (let k = 0; k < planes; k++) { const a = k / planes * Math.PI, c = Math.cos(a) * w / 2, s = Math.sin(a) * w / 2, b = p.length / 3; for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(c * x, y * h - 0.15, s * x); const l = Math.hypot(c * x * 0.6, 1, s * x * 0.6); n.push(c * x * 0.6 / l, 1 / l, s * x * 0.6 / l); u.push(x * 0.5 + 0.5, y); } ix.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g;
-}
-function plant(w, kind, spots, [sw, sh], { s0 = 0.8, s1 = 1.3, planes = 3, dark = 1 } = {}) {
-  const r = w.rnd, t = paintTree(kind); w.texs.push(t); const m = w.mat(new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.42 }));
-  w.instances(treeGeo(sw, sh, planes), m, spots.map((p) => { const v = dark * (0.82 + r() * 0.3); return [p.x, p.y, p.z, r() * 3, lerp(s0, s1, r()), [v, v * (0.95 + r() * 0.08), v]]; }), { cast: true, chunk: 130 });
-}
 
 // ---------- shared pieces ----------
 // Advert boards standing behind the barrier, using the made-up sponsors.
@@ -48,6 +16,8 @@ function adverts(w, spots, { h = 1.1, len = 6.2, y = 0 } = {}) {
 const along = (w, gap, out, ok = () => true) => { const t = w.track, st = Math.max(1, Math.round(gap / t.step)), l = []; for (let i = 0; i < t.n - 2; i += st) for (const s of [1, -1]) if (ok(i, s)) { const lat = s * ((s > 0 ? t.WL[i] : t.WR[i]) + out), [x, , z] = w.P(i, lat); if (w.clear(x, z, out * 0.8)) l.push([i, lat]); } return l; };
 const straight = (w, i, d = 8) => { for (let j = -d; j <= d; j++) if (Math.abs(w.track.K[w.track.idx(i + j)]) > 0.004) return false; return true; };
 
+// Grass standing up along the edge of the road.
+const tufts = (w, n) => { if (!w.plants.tuft) return; const t = w.track, r = w.rnd, L = []; for (let k = 0; k < n * w.q.trees; k++) { const i = Math.floor(r() * t.n), s = r() < 0.5 ? 1 : -1, b = s > 0 ? t.WL[i] : t.WR[i], a = r(), lat = a < 0.45 ? lerp(t.HL[i] + 0.35, b, r()) : b + 0.7 + Math.pow(r(), 1.6) * 16, [x, y, z] = w.P(i, s * lat); if (a >= 0.45 && !w.clear(x, z, 0.4)) continue; L.push({ x, z, y: a < 0.45 ? y - 0.05 : w.heightAt(x, z) }); } grow(w, L, [['tuft', 1, 1.1, 2.6]], { cast: false, chunk: 60 }); };
 // Raked seating with a crowd, facing the road.
 function stand(w, i, side, len = 46, rows = 9) {
   const t = w.track, q = t.idx(i), base = side * ((side > 0 ? t.WL[q] : t.WR[q]) + 3.5), ry = Math.atan2(t.TX[q], t.TZ[q]), M = new Mesher(), r = w.rnd, C = lin('#9b9da1'), at = (lat, along2) => { const [x, , z] = w.P(q, lat); return [x + t.TX[q] * along2, z + t.TZ[q] * along2]; }, y0 = t.Y[q] - 0.4;
@@ -79,8 +49,9 @@ const flare = (w, x, y, z, col, size = 1.4) => { (w.flares ??= []).push([x, y, z
 
 export const SCENES = {
   sakura(w) {
-    const t = w.track; plant(w, 'cherry', [...along(w, 13, 2.4, () => w.rnd() < 0.72).map(([i, lat]) => { const [x, , z] = w.P(i, lat + Math.sign(lat) * w.rnd() * 2.5); return { x, z, y: w.heightAt(x, z) }; }), ...w.scatter(90 * w.q.trees, 5, 40)], [7.4, 6.8]);
-    plant(w, 'cedar', w.scatter(420 * w.q.trees, 14, 130), [5.4, 13], { s0: 0.7, s1: 1.4 }); plant(w, 'green', w.scatter(150 * w.q.trees, 12, 90), [8, 7.5]); rocks(w, w.scatter(46, 2.5, 30), '#8a857c', () => { const s = 0.5 + w.rnd() * 1.6; return [s * 1.3, s, s]; });
+    const t = w.track, near = along(w, 13, 2.4, () => w.rnd() < 0.72).map(([i, lat]) => { const [x, , z] = w.P(i, lat + Math.sign(lat) * w.rnd() * 2.5); return { x, z, y: w.heightAt(x, z) }; });
+    grow(w, [...near, ...w.scatter(80 * w.q.trees, 5, 40)], [['cherry', 1, 0.3, 0.46]]); grow(w, w.scatter(460 * w.q.trees, 13, 130), [['firA', 0.55, 0.7, 1.15], ['firB', 0.45, 0.8, 1.3]]); grow(w, w.scatter(90 * w.q.trees, 14, 80), [['jac', 1, 0.36, 0.55]]);
+    grow(w, w.scatter(260 * w.q.trees, 1.2, 30), [['luc', 1, 0.4, 1]], { chunk: 80 }); tufts(w, 2600); rocks(w, w.scatter(46, 2.5, 30), '#8a857c', () => { const s = 0.5 + w.rnd() * 1.6; return [s * 1.3, s, s]; });
     // torii gate over the road on the longest straight away from the start
     let best = 0, at = 0; for (let i = 30; i < t.n - 30; i++) { let j = i; while (j < t.n - 20 && Math.abs(t.K[j]) < 0.004) j++; if (j - i > best) { best = j - i; at = (i + j) >> 1; } i = j; }
     const R = lin('#c22a1e'), K = lin('#1c1a1c'), q = t.idx(at), ry = Math.atan2(t.TX[q], t.TZ[q]), h = 7.4; for (const s of [1, -1]) { const [x, y, z] = w.P(at, s * (t.WL[q] + 1.4)); w.solid.box(x, y - 0.6, z, 0.62, h + 0.6, 0.62, ry, R); w.solid.box(x, y - 0.6, z, 0.95, 1.2, 0.95, ry, K); }
@@ -91,13 +62,13 @@ export const SCENES = {
     adverts(w, along(w, 210, 0.7, (i) => straight(w, i, 5)), { h: 0.9, len: 5 });
   },
   day(w) {
-    plant(w, 'green', w.scatter(330 * w.q.trees, 9, 120), [8.5, 8.5], { s0: 0.7, s1: 1.3 }); plant(w, 'cedar', w.scatter(300 * w.q.trees, 22, 140), [5.4, 13], { s0: 0.7, s1: 1.3 }); plant(w, 'bush', w.scatter(160 * w.q.trees, 1.5, 24), [2.6, 1.8], { planes: 2 });
+    grow(w, w.scatter(420 * w.q.trees, 10, 130), [['jac', 0.6, 0.38, 0.72], ['isl1', 0.4, 1.4, 2.1]]); grow(w, w.scatter(260 * w.q.trees, 24, 145), [['firA', 0.5, 0.75, 1.15], ['firB', 0.5, 0.9, 1.35]]); grow(w, w.scatter(240 * w.q.trees, 2, 40), [['luc', 1, 0.5, 1.2]], { chunk: 80 }); tufts(w, 3000);
     const t = w.track; stand(w, 6, -1, 60, 10); stand(w, t.corners[2]?.apex ?? 100, -(t.corners[2]?.dir ?? 1), 34, 8); adverts(w, along(w, 14, 0.95, (i) => i < 60 || i > t.n - 40 || w.rnd() < 0.3), { h: 1.0, len: 7 });
     // pit building
     const q = t.idx(4), ry = Math.atan2(t.TX[q], t.TZ[q]), [x, y, z] = w.P(4, t.WL[q] + 9); if (w.clear(x, z, 6)) { w.solid.box(x, y - 0.4, z, 9, 4.4, 56, ry, lin('#e4e5e6')); w.solid.box(x, y + 4, z, 10.4, 0.4, 58, ry, lin('#d8202c')); w.solid.box(x, y + 4.4, z, 7, 3, 40, ry, lin('#30343b')); w.solid.box(x, y + 7.4, z, 8.4, 0.35, 42, ry, lin('#f2f2ee')); for (let k = -4; k <= 4; k++) { const px = x + t.TX[q] * k * 6 - t.TZ[q] * 4.55, pz = z + t.TZ[q] * k * 6 + t.TX[q] * 4.55; w.solid.box(px, y - 0.3, pz, 0.12, 3.2, 4.6, ry, lin(k & 1 ? '#2c3038' : '#3a3f49')); } }
   },
   park(w) {
-    const t = w.track; plant(w, 'green', w.scatter(170 * w.q.trees, 26, 120), [8.5, 8.5]); plant(w, 'bush', w.scatter(60 * w.q.trees, 20, 60), [2.6, 1.8], { planes: 2 }); stand(w, 8, -1, 44, 7); adverts(w, along(w, 16, 0.95), { h: 1.0, len: 7 });
+    const t = w.track; grow(w, w.scatter(190 * w.q.trees, 40, 125), [['jac', 0.6, 0.38, 0.62], ['isl1', 0.4, 1.5, 2.2]]); grow(w, w.scatter(110 * w.q.trees, 34, 80), [['luc', 1, 0.6, 1.3]]); stand(w, 8, -1, 44, 7); adverts(w, along(w, 16, 0.95), { h: 1.0, len: 7 });
     // paved lot around the course, parked containers and cones on the clipping points
     const c = lin('#5a5c60'), cone = new THREE.ConeGeometry(0.17, 0.55, 10); cone.translate(0, 0.27, 0); const L = []; for (const k of t.corners) for (let j = -3; j <= 3; j++) { const i = k.apex + j, [x, y, z] = w.P(i, k.dir * (t.w + 0.35)); L.push([x, y, z, 0, 1]); } w.instances(cone, w.mat(new THREE.MeshLambertMaterial({ color: '#ff5a1f' })), L, { cast: true });
     const C = []; for (const [i, lat] of along(w, 40, 8, (i) => w.rnd() < 0.6)) { const [x, , z] = w.P(i, lat); if (w.clear(x, z, 7)) { const q = t.idx(i), r = Math.atan2(t.TX[q], t.TZ[q]); C.push([x, -0.07, z, r]); if (w.rnd() < 0.4) C.push([x, 2.53, z, r]); } } containers(w, C);
@@ -139,15 +110,13 @@ export const SCENES = {
     // mesas and buttes
     const g = new THREE.CylinderGeometry(0.72, 1, 1, 18, 9), p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 0.82 + noise(Math.cos(a) * 1.8 + 5, Math.sin(a) * 1.8 + 5) * 0.4 + (noise(a * 3 + 9, y * 6) - 0.5) * 0.12; p.setXYZ(i, x * k, y + 0.5, z * k); } g.computeVertexNormals(); const S = ['#b5633a', '#c98052', '#9d5031', '#d29a6a', '#a85a38'].map(lin); for (let i = 0; i < p.count; i++) { const y = p.getY(i), q = S[Math.floor(y * 9 + noise(p.getX(i) * 2, p.getZ(i) * 2) * 1.5) % 5], v = 0.9 + noise(p.getX(i) * 5, y * 9) * 0.25; c.push(q[0] * v, q[1] * v, q[2] * v); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
     w.instances(g, w.mat(new THREE.MeshLambertMaterial({ vertexColors: true })), w.scatter(46, 40, 150, 1, 0.9).filter((q) => w.clear(q.x, q.z, 34)).map((q) => { const s = 12 + r() * 26; return [q.x, q.y - 4, q.z, r() * 6, [s, 14 + r() * 42, s * (0.7 + r() * 0.6)]]; }), { cast: true, recv: true });
-    // saguaro
-    const M = new Mesher(), gr = lin('#5f7d46'), tube = (x, y, z, h, rad) => { const N = 7; for (let k = 0; k < N; k++) { const a = k / N * TAU, b = (k + 1) / N * TAU, v = gr.map((q) => q * (0.7 + 0.4 * (Math.cos(a) * 0.5 + 0.5))); M.quad([x + Math.cos(b) * rad, y, z + Math.sin(b) * rad], [x + Math.cos(a) * rad, y, z + Math.sin(a) * rad], [x + Math.cos(a) * rad * 0.8, y + h, z + Math.sin(a) * rad * 0.8], [x + Math.cos(b) * rad * 0.8, y + h, z + Math.sin(b) * rad * 0.8], v); } M.box(x, y + h - 0.02, z, rad * 1.1, rad * 0.5, rad * 1.1, 0.6, gr); }; tube(0, 0, 0, 4.2, 0.26); M.box(0.55, 1.6, 0, 0.9, 0.3, 0.3, 0, gr, true); tube(0.95, 1.65, 0, 1.5, 0.18); M.box(-0.5, 2.1, 0, 0.8, 0.28, 0.28, 0, gr, true); tube(-0.85, 2.15, 0, 1.1, 0.17); const cg = M.geometry(); cg.deleteAttribute('lamp'); w.instances(cg, w.mat(new THREE.MeshLambertMaterial({ vertexColors: true })), w.scatter(90, 3, 70).map((q) => [q.x, q.y - 0.2, q.z, r() * 6, 0.6 + r() * 0.7]), { cast: true, chunk: 200 });
-    plant(w, 'bush', w.scatter(420 * w.q.trees, 1.2, 60), [2, 1.3], { planes: 2, dark: 0.95 });
+    grow(w, w.scatter(110 * w.q.trees, 4, 80), [['quiver1', 0.6, 1.5, 2.4], ['quiver2', 0.4, 1.2, 2.4]]); grow(w, w.scatter(620 * w.q.trees, 1.2, 70), [['bur', 0.4, 0.4, 0.85], ['roo', 0.35, 1.2, 2.6], ['oth', 0.25, 0.5, 1]], { chunk: 90 });
     // telegraph poles
     const W = lin('#5a4334'); for (let i = 0; i < t.n; i += Math.round(46 / t.step)) { const [x, , z] = w.P(i, -(t.WR[i] + 9)); if (!w.clear(x, z, 6)) continue; const y = w.heightAt(x, z), ry = Math.atan2(t.TX[i], t.TZ[i]); w.solid.box(x, y - 0.5, z, 0.26, 9, 0.26, ry, W); w.solid.box(x, y + 7.4, z, 2.6, 0.18, 0.18, ry, W, true); }
     const Sg = signSheet(w, [['HOSHI', '#ffd400', '#111214'], ['OCTANE', '#b3121d', '#fff4dc'], ['LAST FUEL', '#1f6c7a', '#f5f3ee'], ['RT 86', '#f5f3ee', '#17181a']], 2); hoardings(w, Sg, 9, 4.5);
   },
   snow(w) {
-    plant(w, 'frost', [...w.scatter(520 * w.q.trees, 4, 120)], [5.6, 12.5], { s0: 0.6, s1: 1.35 }); rocks(w, w.scatter(50, 4, 40), '#c9d4e2', () => { const s = 0.6 + w.rnd() * 1.8; return [s * 1.4, s, s * 1.1]; });
+    grow(w, w.scatter(560 * w.q.trees, 5, 120), [['firAs', 0.5, 0.6, 1.1], ['firBs', 0.5, 0.7, 1.25]]); rocks(w, w.scatter(50, 4, 40), '#c9d4e2', () => { const s = 0.6 + w.rnd() * 1.8; return [s * 1.4, s, s * 1.1]; });
     // a few cabins with warm windows
     const t = w.track, r = w.rnd, wd = lin('#5b3f2e'), sn = lin('#eef3f9'), wn = lin('#ffd27a'); let k = 0; for (const p of w.scatter(60, 12, 34)) { if (k > 6 || !w.clear(p.x, p.z, 9)) continue; const q = p.i, ry = Math.atan2(t.TX[q], t.TZ[q]) + (r() - 0.5) * 0.4; w.solid.box(p.x, p.y - 1.5, p.z, 7, 4.8, 9, ry, wd); w.solid.box(p.x, p.y + 3.3, p.z, 8.6, 0.7, 10.6, ry, sn, true); w.solid.box(p.x, p.y + 4, p.z, 5.6, 0.8, 10.2, ry, sn); w.solid.box(p.x, p.y + 4.8, p.z, 2.4, 0.7, 9.8, ry, sn); for (const a of [-2.4, 0, 2.4]) { const S = Math.sin(ry), C = Math.cos(ry); for (const s of [1, -1]) { const x = p.x + C * 3.52 * s + S * a, z = p.z - S * 3.52 * s + C * a; w.solid.box(x, p.y + 0.7, z, 0.08, 1.2, 1.1, ry, wn); } } k++; }
     adverts(w, along(w, 230, 1.6, (i) => straight(w, i, 5)), { h: 0.9, len: 5, y: 1.3 });

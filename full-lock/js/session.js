@@ -24,7 +24,7 @@ export class Session {
 
   async load(step) {
     const { app, cfg } = this, key = cfg.track + (cfg.rev ? 'r' : '') + app.q.id; await step(0.08, 'Rolling out the road');
-    if (app.world?.key !== key) { app.world?.w.dispose(); app.world = null; const t = new Track(trackById[cfg.track], !!cfg.rev); await step(0.2, 'Raising the scenery'); app.world = { key, t, w: new World(t, app.r, app.q.world) }; }
+    if (app.world?.key !== key) { app.world?.w.dispose(); app.world = null; const t = new Track(trackById[cfg.track], !!cfg.rev); await step(0.2, 'Raising the scenery'); app.world = { key, t, w: await World.make(t, app.r, app.q.world) }; }
     this.track = app.world.t; this.world = app.world.w; const w = this.world, sc = this.scene = new THREE.Scene(); w.t = 0; sc.add(w.group); sc.fog = w.fog; sc.environment = w.env; sc.environmentIntensity = w.envI; this.exposure = w.exposure;
     await step(0.55, 'Warming the tyres'); this.fx = new Effects(sc, w, app.q.fx); this.line = lineFor(this.track); this.dline = driftLine(this.track);
     this.me = await this.addCar({ id: cfg.car ?? app.store.d.cur, setup: cfg.setup ?? app.store.setup, name: app.opt.name, me: true })

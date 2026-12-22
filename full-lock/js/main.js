@@ -11,9 +11,9 @@ import { paint, wait } from './dom.js';
 import { clamp } from './util.js';
 
 const PRESET = {
-  low: { id: 'low', pr: 1.25, aa: false, small: true, cheap: true, tex: 0.5, stageTex: 0.75, world: { shadows: false, shadowMap: 512, trees: 0.55, std: false, sky: 1024, air: 0.5 }, fx: { smoke: 200, marks: 700, rate: 0.6 } },
-  med: { id: 'med', pr: 1.6, aa: true, small: false, cheap: false, tex: 0.75, stageTex: 1, world: { shadows: true, shadowMap: 1024, trees: 0.8, std: false, sky: 2048, air: 0.8 }, fx: { smoke: 320, marks: 1200, rate: 0.85 } },
-  high: { id: 'high', pr: 2, aa: true, small: false, cheap: false, tex: 1, stageTex: 1, world: { shadows: true, shadowMap: 2048, trees: 1, std: true, sky: 2048, air: 1 }, fx: { smoke: 460, marks: 1800, rate: 1 } },
+  low: { id: 'low', pr: 1.25, aa: false, small: true, cheap: true, tex: 0.5, stageTex: 0.75, world: { shadows: false, shadowMap: 512, trees: 0.55, std: false, sky: 2048, air: 0.5 }, fx: { smoke: 200, marks: 700, rate: 0.6 } },
+  med: { id: 'med', pr: 1.6, aa: true, small: false, cheap: false, tex: 0.75, stageTex: 1, world: { shadows: true, shadowMap: 1024, trees: 0.8, std: true, sky: 0, air: 0.8 }, fx: { smoke: 320, marks: 1200, rate: 0.85 } },
+  high: { id: 'high', pr: 2, aa: true, small: false, cheap: false, tex: 1, stageTex: 1, world: { shadows: true, shadowMap: 2048, trees: 1, std: true, sky: 0, air: 1 }, fx: { smoke: 460, marks: 1800, rate: 1 } },
 };
 const FONTS = ["italic 900 40px 'Barlow Condensed'", "700 40px 'Barlow Condensed'", "600 16px 'Barlow Semi Condensed'", "40px 'Racing Sans One'", "40px 'Permanent Marker'", "40px 'Black Ops One'", "40px 'Dela Gothic One'", "40px 'Anton'", "40px 'Monoton'", "40px 'Press Start 2P'"];
 
@@ -21,7 +21,7 @@ class App {
   constructor() {
     this.store = store; this.canvas = document.getElementById('gl'); this.hudRoot = document.getElementById('hud'); this.session = null; this.world = null; this.scale = 1; this.ft = 1 / 60; this.held = false; this.dirty = true;
     this.demoted = 0; this.q = PRESET[this.pickQuality()]; let r; try { r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.q.aa, powerPreference: 'high-performance', stencil: false }); } catch { throw new Error('webgl'); }
-    this.r = r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.info.autoReset = true;
+    this.r = r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.CustomToneMapping; r.info.autoReset = true;
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => location.reload());
     this.snd = new Sound({ master: this.opt.master, engine: this.opt.engine, fx: this.opt.fx, music: this.opt.music }); this.input = new Input(this.opt);
     Object.assign(this.input.on, { camera: () => this.camera(), pause: () => { if (!this.held) this.pause(); else if (this.ui.cur?.name === 'pause') this.resume(); }, reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1) });
