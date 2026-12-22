@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { canvas, lin, noise, Mesher } from './world.js';
 import { READ } from './sky.js';
-import { bytes, clamp, rng, TAU } from './util.js';
+import { clamp, mesh, rng, TAU } from './util.js';
 
 const v3 = (a) => new THREE.Vector3(...a), f1 = (v) => v.toFixed(4), F32 = THREE.Float32BufferAttribute;
 const HASH = 'float h1(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }\n';
@@ -23,7 +23,7 @@ export function grime(w, m, amt = 0.55) {
 
 // ---------- rock ----------
 let ROCKS = null;
-export async function loadRocks() { if (ROCKS) return ROCKS; const b = await bytes('tex/rocks.bin'), h = new Uint16Array(b, 0, 9), out = []; let p = 18; for (let k = 0; k < h[0]; k++) { const nv = h[1 + k * 2], ni = h[2 + k * 2], P = new Int16Array(b.slice(p, p + nv * 6)); p += nv * 6; const I = new Uint16Array(b.slice(p, p + ni * 2)); p += ni * 2; out.push([Float32Array.from(P, (v) => v / 32000), I]); } return (ROCKS = out); }
+export async function loadRocks() { if (ROCKS) return ROCKS; const b = await mesh('tex/rocks'), h = new Uint16Array(b, 0, 9), out = []; let p = 18; for (let k = 0; k < h[0]; k++) { const nv = h[1 + k * 2], ni = h[2 + k * 2], P = new Int16Array(b.slice(p, p + nv * 6)); p += nv * 6; const I = new Uint16Array(b.slice(p, p + ni * 2)); p += ni * 2; out.push([Float32Array.from(P, (v) => v / 32000), I]); } return (ROCKS = out); }
 const rockGeo = (k) => { const [p, i] = ROCKS[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new F32(p, 3)); g.setIndex(new THREE.BufferAttribute(i, 1)); g.computeVertexNormals(); return g; };
 // The photograph is projected from three sides. snow: 0 to 1, how much lies on top. strata: layers in the rock.
 export function rockMat(w, tex, scale, { tint = [1, 1, 1], snow = 0, strata = 0 } = {}) {

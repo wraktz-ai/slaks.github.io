@@ -58,3 +58,9 @@ export const luma = (h) => { const [r, g, b] = hex2rgb(h); return (0.299 * r + 0
 // Phone connections drop now and then, so every download gets three tries.
 export const tries = async (get, n = 3) => { for (let k = 1; ; k++) { try { return await get(); } catch (e) { if (k >= n) throw e; await new Promise((r) => setTimeout(r, 450 * k * k)); } } };
 export const bytes = (url) => tries(() => fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }));
+// Meshes. Some servers do not pass on .bin files, so a copy of the game made by tools/artifact.mjs carries them as empty WebAssembly modules with the mesh in a custom section.
+const WRAP = globalThis.document?.querySelector('meta[name="mesh-files"]')?.content === 'wasm';
+export const mesh = async (path) => {
+  if (!WRAP) return bytes(path + '.bin'); const b = await bytes(path + '.wasm'), u = new Uint8Array(b); let p = 9; const leb = () => { let n = 0, s = 0, c; do { c = u[p++]; n |= (c & 127) << s; s += 7; } while (c & 128); return n; };
+  const size = leb(), end = p + size, skip = leb(); return b.slice(p + skip, end);
+};

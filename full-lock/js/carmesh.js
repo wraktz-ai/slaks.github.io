@@ -5,7 +5,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { MeshoptDecoder as D } from '../vendor/meshopt_decoder.js';
 import { ATLAS, CHARTS } from './carbody.js';
-import { bytes, clamp, lerp, smooth } from './util.js';
+import { clamp, lerp, mesh, smooth } from './util.js';
 
 export const SCALE = 3.2, WHEEL_SCALE = 1.05;
 const files = new Map(), done = new Map();
@@ -31,7 +31,7 @@ async function unpack(buf) {
   return d;
 }
 export function load(name) {
-  let p = files.get(name); if (!p) { p = D.ready.then(() => bytes(`cars/${name}.bin`)).then(unpack).then((d) => { done.set(name, d); return d; }); files.set(name, p); p.catch(() => files.delete(name)); } return p;
+  let p = files.get(name); if (!p) { p = D.ready.then(() => mesh(`cars/${name}`)).then(unpack).then((d) => { done.set(name, d); return d; }); files.set(name, p); p.catch(() => files.delete(name)); } return p;
 }
 export const peek = (name) => done.get(name) ?? null;
 // The rim a setup asks for: a model's own wheel ("m:ae86"), the car's factory wheel, or a style built in code.
