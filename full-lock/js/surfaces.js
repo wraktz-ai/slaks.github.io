@@ -18,6 +18,7 @@ export async function loadArt(env, q) { const [a, b] = NEED[env], L = q.std ? [.
 const ROADS = {
   touge: { wear: 0.16, cracks: 16, snakes: 7, patch: 2, edge: 1, mid: [1, 0.13, 'solid'] }, circuit: { wear: 0.24, cracks: 3, snakes: 1, joint: 1, edge: 1 }, lot: { wear: 0.1, cracks: 14, snakes: 6, patch: 1, edge: 1 }, dock: { wear: 0.18, cracks: 10, snakes: 4, slabs: 1, patch: 2, edge: 2 },
   city: { wear: 0.16, cracks: 5, snakes: 2, joint: 1, patch: 1, edge: 1, mid: [0, 0.16, 'lanes'] }, desert: { wear: 0.2, cracks: 20, snakes: 11, patch: 1, edge: 1, mid: [1, 0.15, 'dash'] }, snow: { wear: 0, ice: 1 },
+  strip: { wear: 0, groove: [0.263, 0.737], cracks: 0, edge: 1, mid: [1, 0.12, 'solid'] },
 };
 export function roadPaint(style, w, W = 512, H = 1024) {
   const R = ROADS[style], c = document.createElement('canvas'), g = c.getContext('2d'), px = W / (2 * w), LEN = 24, py = H / LEN, r = rng(style.length * 7 + 3); c.width = W; c.height = H; const tone = (v) => (v > 0 ? `rgba(0,255,0,${v})` : `rgba(0,0,0,${-v})`);
@@ -26,6 +27,8 @@ export function roadPaint(style, w, W = 512, H = 1024) {
   g.fillStyle = 'rgb(0,128,0)'; g.fillRect(0, 0, W, H);
   for (let i = 0; i < 40; i++) { const x = r() * W, y = r() * H, a = 40 + r() * 130, k = (r() - 0.55) * 0.14; wrap(() => { const q = g.createRadialGradient(x, y, 0, x, y, a); q.addColorStop(0, tone(k)); q.addColorStop(1, k > 0 ? 'rgba(0,255,0,0)' : 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - a, y - a, a * 2, a * 2); }); }
   if (R.wear) for (const x of [0.2, 0.36, 0.64, 0.8]) { const q = g.createLinearGradient((x - 0.07) * W, 0, (x + 0.07) * W, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(0.5, tone(-R.wear)); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H); }
+  // rubber laid down by years of standing starts: a dark lane with two darker tyre tracks
+  for (const c of R.groove ?? []) for (const [o, half, k] of [[0, 1.9, 0.2], [-0.78, 0.34, 0.26], [0.78, 0.34, 0.26]]) { const x = c * W + o * px, a = half * px, q = g.createLinearGradient(x - a, 0, x + a, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(0.3, tone(-k)); q.addColorStop(0.7, tone(-k)); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - a, 0, a * 2, H); }
   for (let i = 0; i < (R.patch ?? 0); i++) { const x = (0.1 + r() * 0.5) * W, y = r() * H, pw = (1.1 + r() * 1.6) * px, ph = (1.5 + r() * 4) * py, k = -(0.16 + r() * 0.14); wrap(() => { g.fillStyle = tone(k); g.fillRect(x, y, pw, ph); g.strokeStyle = tone(-0.34); g.lineWidth = 2.6; g.strokeRect(x, y, pw, ph); }); }
   if (R.slabs) { g.fillStyle = tone(-0.4); for (let y = 0; y < H; y += H / 4) g.fillRect(0, y, W, 2.5); for (const x of [0.33, 0.66]) g.fillRect(x * W, 0, 2.5, H); }
   if (R.joint) { g.fillStyle = tone(-0.3); g.fillRect(W * 0.5, 0, 1.8, H); }

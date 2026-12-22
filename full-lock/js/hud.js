@@ -4,15 +4,25 @@ import { clamp, deg, fmt, lapTime, ordinal } from './util.js';
 
 const SVG = 'http://www.w3.org/2000/svg', svg = (t, a) => { const e = document.createElementNS(SVG, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
 
-export class Hud {
+// Call-outs shared by every kind of outing.
+export class Calls {
+  calls() { this.pops = h('div.h-pops'); this.big1 = h('div.h-big'); this.note = h('div.h-note'); this.noteT = 0; return [this.pops, this.big1, this.note]; }
+  fade(dt) { if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.classList.remove('on'); }
+  // Short call-out in the middle of the screen.
+  pop(main, pts, cls = '') { const e = h('div.pop' + (cls ? '.' + cls : ''), h('b', main), pts ? h('span', (pts > 0 ? '+' : '−') + fmt(Math.abs(pts))) : null); this.pops.append(e); while (this.pops.children.length > 3) this.pops.firstChild.remove(); setTimeout(() => e.remove(), 1500); }
+  shout(t, cls = '') { this.big1.className = 'h-big ' + cls; set(this.big1, t); this.big1.classList.remove('go'); void this.big1.offsetWidth; this.big1.classList.add('go'); }
+  clear() { this.shout(''); this.big1.classList.remove('go'); this.pops.replaceChildren(); this.note.classList.remove('on'); this.noteT = 0; }
+  say(t, secs = 2.5) { set(this.note, t); this.note.classList.toggle('on', !!t); this.noteT = secs; }
+}
+export class Hud extends Calls {
   constructor(s) {
-    this.s = s; const { cfg } = s, m = cfg.mode, pos = m === 'race' && s.others.length, scored = m === 'drift' || m === 'free';
+    super(); this.s = s; const { cfg } = s, m = cfg.mode, pos = m === 'race' && s.others.length, scored = m === 'drift' || m === 'free';
     this.el = h('div.hud.m-' + m);
     this.tl = h('div.h-tl', pos ? h('div.h-pos', this.pos = h('b'), this.ofs = h('i')) : null, h('div.h-info', this.lap = h('span.h-lap'), this.time = h('span.h-time'), this.best = h('span.h-best')), this.map());
     this.sc = scored ? h('div.h-score', this.total = h('b', '0'), h('div.h-run', this.run = h('span'), this.mult = h('em'))) : m === 'tandem' ? this.duel() : m === 'time' ? h('div.h-score.t', this.big = h('b', '0:00.00'), this.delta = h('span.h-delta')) : null;
     if (scored && cfg.goals) this.sc.append(this.goal = h('div.h-goal', h('u'), cfg.goals.map((g, i) => h('i', { style: { left: `${g / cfg.goals[2] * 100}%` } }, icon('star')))));
     this.dash = h('div.h-dash', h('div.h-ang', this.arc = this.gauge(), this.ang = h('b')), h('div.h-rev', this.rev = h('i')), h('div.h-spd', this.gear = h('em', 'N'), this.spd = h('b', '0'), h('span', s.app.opt.unit === 'mph' ? 'mph' : 'km/h')), this.nosb = h('div.h-nos', this.nos = h('i')));
-    this.pops = h('div.h-pops'); this.big1 = h('div.h-big'); this.note = h('div.h-note'); this.el.append(this.tl, h('div.h-tc', this.sc), this.dash, this.pops, this.big1, this.note); this.nosb.hidden = !s.me.car.d.nitro; this.k = 0; this.noteT = 0;
+    const calls = this.calls(); this.el.append(this.tl, h('div.h-tc', this.sc), this.dash, ...calls); this.nosb.hidden = !s.me.car.d.nitro; this.k = 0;
   }
   // Track outline with a dot for every car.
   map() {
@@ -34,11 +44,6 @@ export class Hud {
     if (this.big) { set(this.big, lapTime(s.me.lap >= 0 ? s.lapT : 0)); set(this.best, s.bestLap ? 'BEST ' + lapTime(s.bestLap) : s.cfg.times ? 'GOLD ' + lapTime(s.cfg.times[2]) : ''); } else if (s.cfg.mode !== 'free') set(this.time, lapTime(s.T));
     const D = s.score; if (this.total && D) { set(this.total, fmt(D.total)); const p = D.pending; this.sc.classList.toggle('live', p > 40); if (p > 40) { set(this.run, '+' + fmt(D.run)); set(this.mult, '×' + D.mult); } if (this.goal) this.goal.firstChild.style.transform = `scaleX(${clamp(D.total / s.cfg.goals[2], 0, 1).toFixed(3)})`; }
     if (this.bar) { set(this.dme, s.judge.me.score.toFixed(1)); set(this.dot, s.judge.ot.score.toFixed(1)); set(this.role, s.role === 'lead' ? 'LEAD' : 'CHASE'); this.bar.style.transform = `scaleX(${clamp(s.passK, 0, 1).toFixed(3)})`; const near = s.gap; set(this.near, near < 60 ? near.toFixed(0) + ' m' : ''); this.near.className = near < 9 ? 'hot' : ''; }
-    if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.classList.remove('on');
+    this.fade(dt);
   }
-  // Short call-out in the middle of the screen.
-  pop(main, pts, cls = '') { const e = h('div.pop' + (cls ? '.' + cls : ''), h('b', main), pts ? h('span', (pts > 0 ? '+' : '−') + fmt(Math.abs(pts))) : null); this.pops.append(e); while (this.pops.children.length > 3) this.pops.firstChild.remove(); setTimeout(() => e.remove(), 1500); }
-  shout(t, cls = '') { this.big1.className = 'h-big ' + cls; set(this.big1, t); this.big1.classList.remove('go'); void this.big1.offsetWidth; this.big1.classList.add('go'); }
-  clear() { this.shout(''); this.big1.classList.remove('go'); this.pops.replaceChildren(); this.note.classList.remove('on'); this.noteT = 0; }
-  say(t, secs = 2.5) { set(this.note, t); this.note.classList.add('on'); this.noteT = secs; }
 }

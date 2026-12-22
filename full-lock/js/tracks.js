@@ -23,10 +23,13 @@ export const TRACKS = [
 ];
 
 const STEP = 2;
+// The drag strip is one open straight: `open` gives the metres behind and ahead of the start line.
+export const STRIP = { id: 'strip', name: 'Kaminari Dragway', jp: 'ゼロヨン', place: 'Dead-straight quarter mile, Ibaraki', kind: 'Drag strip', env: 'strip', w: 7.6, verge: [0.9, 0.9], off: 0.9, laps: 1, drag: 1, open: [96, 1560] };
 
 export class Track {
   constructor(def, reverse = false) {
     if (reverse) def = { ...def, reverse: true, seg: [def.seg[0], ...def.seg.slice(1).reverse().map((s) => (s.length > 1 ? [s[0], -s[1]] : s))], elev: def.elev.map(([f, h]) => [f ? 1 - f : 0, h]).sort((a, b) => a[0] - b[0]), verge: [def.verge[1], def.verge[0]] };
+    if (def.open) { this.straight(def); return; }
     this.def = def; const { segs, len } = close(def.seg), lead = segs[0].len * 0.55; // the line sits just past the middle of the first straight
     segs.push({ len: lead, k: 0 }); segs[0] = { ...segs[0], len: segs[0].len - lead };
     // curvature every metre, eased so bends tighten progressively
@@ -45,6 +48,11 @@ export class Track {
     this.heights(def.elev); const [vl, vr] = def.verge; this.w = def.w;
     for (let q = 0; q < n; q++) { this.HL[q] = def.w; this.WL[q] = def.w + vl; this.WR[q] = def.w + vr; this.SL[q] = (this.Y[(q + 1) % n] - this.Y[(q + n - 1) % n]) / (2 * st); }
     this.findCorners(); this.grip = def.grip ?? 1;
+  }
+  // Samples run forward from the start line to the far end; those before the line sit at the back of the list, so index -1 is still one step behind.
+  straight(def) {
+    const [back, on] = def.open.map((v) => Math.round(v / STEP)), n = this.n = back + on, z = (q) => (q < on ? q : q - n) * STEP; this.def = def; this.step = STEP; this.len = n * STEP; this.open = [-back, on - 1]; this.gap = 0; this.w = def.w; this.grip = def.grip ?? 1; this.corners = [];
+    const mk = (f) => Float32Array.from({ length: n }, (_, q) => f(q)), O = () => 0; Object.assign(this, { X: mk(O), Z: mk(z), Y: mk(O), TX: mk(O), TZ: mk(() => 1), K: mk(O), SL: mk(O), BK: mk(O), HL: mk(() => def.w), WL: mk(() => def.w + def.verge[0]), WR: mk(() => def.w + def.verge[1]) });
   }
   heights(kn) {
     const n = this.n; if (kn.length < 2) return; const K = [...kn, [1 + kn[0][0], kn[0][1]]], raw = new Float64Array(n);
@@ -116,4 +124,4 @@ function close(seg) {
   }
   return { segs: S, len: S.reduce((a, s) => a + s.len, 0), turn: S.reduce((a, s) => a + s.k * s.len, 0) };
 }
-export const trackById = Object.fromEntries(TRACKS.map((t) => [t.id, t]));
+export const trackById = Object.fromEntries([...TRACKS, STRIP].map((t) => [t.id, t]));

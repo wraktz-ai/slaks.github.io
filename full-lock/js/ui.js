@@ -12,6 +12,7 @@ import { paintScreen } from './editor.js';
 const SCREENS = { ...MAIN, tune: tuneScreen, paint: paintScreen };
 const TIPS = ['Tap the handbrake as you turn in. It kicks the tail out.', 'Steer into the slide and stay on the gas. The car will hold the angle.', 'Long slides build the chain. Links between corners keep it alive.', 'Brush the yellow poles for clipping points.', 'Swing from one side to the other for a switch bonus.', 'Riding close to the wall pays. Hitting it does not.', 'In a tandem chase, copy the angle of the car ahead and stay on its door.', 'Drag anywhere on the road view to look around the car.', 'A steering angle kit is the cheapest way to hold bigger slides.', 'Two or three laps of the park pay for your first set of tyres.', 'Lift off the gas to tighten your line. Add gas to widen it.', 'A diff makes the rear wheels spin together. Slides start sooner.'];
 
+const DRAGTIPS = ['Warm tyres grip best between 84 and 106 degrees.', 'Too many revs on the line and the tyres spin. Too few and the engine bogs down.', 'Watch the last amber. The green comes half a second later.', 'On a pro tree all three ambers light at once. Green follows in four tenths.', 'The needle climbs fastest in first gear. Be ready early.', 'Save the nitro for second gear, when the tyres can take it.', 'Tyres and weight win the first 60 feet. Power wins the rest.'];
 export class UI {
   constructor(app) {
     this.app = app; this.root = document.getElementById('ui'); this.cur = null; this.stack = []; this.live = h('div.toasts', { role: 'status', 'aria-live': 'polite' }); document.body.append(this.live);
@@ -47,10 +48,10 @@ export class UI {
   broke(n) { this.app.snd.ui('no'); this.toast(`You need ${money(n - store.cash)} more. Race for it, or sell a car.`, 'bad'); }
 
   // ---------- on the road ----------
-  pauseButtons() { const a = this.app, b = (n, l, f) => { const e = iconBtn(n, l, f); e.addEventListener('pointerdown', (x) => x.stopPropagation()); return e; }; return h('div.h-tr', b('reset', 'Put the car back on the road', () => a.input.on.reset()), b('cam', 'Change camera', () => a.camera()), b('pause', 'Pause', () => a.pause())); }
+  pauseButtons() { const a = this.app, b = (n, l, f) => { const e = iconBtn(n, l, f); e.addEventListener('pointerdown', (x) => x.stopPropagation()); return e; }; return h('div.h-tr', a.session?.cfg.mode === 'drag' ? null : b('reset', 'Put the car back on the road', () => a.input.on.reset()), b('cam', 'Change camera', () => a.camera()), b('pause', 'Pause', () => a.pause())); }
   loader(cfg) {
-    const t = trackById[cfg.track], e = cfg.event ? EVENT[cfg.event] : null, bar = h('i'), msg = h('p.ld-m'), k = KINDS[cfg.mode], line = cfg.rivals?.find((r) => r.boss)?.line; this.cur = { solid: true, el: h('div'), name: 'load' }; this.root.className = 'solid';
-    this.root.replaceChildren(h('div.ld', h('div.ld-map', trackMap(cfg.track, cfg.rev)), h('div.ld-t', h('p.ld-k', e ? `${e.series.name}: ${e.name}` : k.name), h('h1', t.name, h('i', { lang: 'ja' }, t.jp)), h('p.ld-p', `${t.place}${cfg.rev ? ', reversed' : ''}`), h('p.ld-tip', line ? `“${line}”` : TIPS[Math.floor(Math.random() * TIPS.length)], line ? h('small', cfg.rivals.find((r) => r.boss).name) : null)), h('div.ld-b', h('div.ld-bar', bar), msg)));
+    const t = trackById[cfg.track], e = cfg.event ? EVENT[cfg.event] : null, bar = h('i'), msg = h('p.ld-m'), k = KINDS[cfg.mode], line = cfg.rivals?.find((r) => r.line)?.line; this.cur = { solid: true, el: h('div'), name: 'load' }; this.root.className = 'solid';
+    this.root.replaceChildren(h('div.ld', h('div.ld-map', trackMap(cfg.track, cfg.rev)), h('div.ld-t', h('p.ld-k', e ? `${e.series.name}: ${e.name}` : k.name), h('h1', t.name, h('i', { lang: 'ja' }, t.jp)), h('p.ld-p', `${t.place}${cfg.rev ? ', reversed' : ''}`), h('p.ld-tip', line ? `“${line}”` : ((T) => T[Math.floor(Math.random() * T.length)])(cfg.mode === 'drag' ? DRAGTIPS : TIPS), line ? h('small', cfg.rivals.find((r) => r.line).name) : null)), h('div.ld-b', h('div.ld-bar', bar), msg)));
     return async (p, m) => { bar.style.transform = `scaleX(${p})`; if (m) set(msg, m); await paint(); };
   }
 

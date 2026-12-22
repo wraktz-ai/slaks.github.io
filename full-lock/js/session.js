@@ -16,7 +16,7 @@ import { clamp, damp, lerp, smooth, wrapPi, rad, TAU } from './util.js';
 export const PASS = { park: 1.9, minami: 0.98, sakura: 0.6, harbor: 0.94, neon: 0.64, canyon: 0.42, snow: 0.92 };
 export const CAMS = ['Chase', 'Far', 'Hood', 'Drone'];
 export const MEDALS = [1.26, 1.13, 1.03]; // bronze, silver and gold as shares of the reference lap
-const isDrift = (m) => m !== 'race' && m !== 'time';
+const isDrift = (m) => m !== 'race' && m !== 'time' && m !== 'drag';
 
 export class Session {
   // cfg: { mode, track, rev, laps, rivals: [{ name, id, setup, skill, boss }], goals, event }
@@ -26,13 +26,15 @@ export class Session {
     const { app, cfg } = this, key = cfg.track + (cfg.rev ? 'r' : '') + app.q.id; await step(0.08, 'Rolling out the road');
     if (app.world?.key !== key) { app.world?.w.dispose(); app.world = null; const t = new Track(trackById[cfg.track], !!cfg.rev); await step(0.2, 'Raising the scenery'); app.world = { key, t, w: await World.make(t, app.r, app.q.world) }; }
     this.track = app.world.t; this.world = app.world.w; const w = this.world, sc = this.scene = new THREE.Scene(); w.t = 0; sc.add(w.group); sc.fog = w.fog; sc.environment = w.env; sc.environmentIntensity = w.envI; this.exposure = w.exposure;
-    await step(0.55, 'Warming the tyres'); this.fx = new Effects(sc, w, app.q.fx); this.line = lineFor(this.track); this.dline = driftLine(this.track);
+    await step(0.55, 'Warming the tyres'); this.fx = new Effects(sc, w, app.q.fx); this.lines();
     this.me = await this.addCar({ id: cfg.car ?? app.store.d.cur, setup: cfg.setup ?? app.store.setup, name: app.opt.name, me: true })
     let k = 0; for (const r of cfg.rivals ?? []) { this.others.push(await this.addCar(r)); await step(0.6 + 0.25 * ++k / cfg.rivals.length, 'Rivals are rolling in'); }
-    if (w.night) { const L = this.beam = new THREE.SpotLight('#fff2d8', 420, 75, 0.52, 0.7, 1.45); sc.add(L, L.target); }
+    if (w.night) { const L = this.beam = new THREE.SpotLight('#fff2d8', w.track.def.drag ? 26 : 46, 90, 0.5, 1, 0.72); sc.add(L, L.target); }
     this.cam = new THREE.PerspectiveCamera(60, 1, 0.25, 2400); this.camP = new THREE.Vector3(); this.camL = new THREE.Vector3(); this.camA = 0; this.kick = 0; this.orb = 0; this.orbY = 0; if (cfg.mode === 'time') { await step(0.88, 'Timing the reference lap'); const t = refLap(this.me.def, this.me.setup, this.track); cfg.times = MEDALS.map((k) => Math.round(t * k * 100) / 100); this.loadGhost(); }
-    this.score = cfg.mode === 'drift' || cfg.mode === 'free' ? new DriftScore(this.track) : null; if (cfg.mode === 'drift' || cfg.mode === 'free') this.markers(); this.hud = new Hud(this); this.reset(); await step(0.93, 'Checking mirrors'); this.view(0, 1); this.world.update(0, this.cam, this.me.view.group.position, 800); app.r.compile(sc, this.cam); await paint();
+    this.score = cfg.mode === 'drift' || cfg.mode === 'free' ? new DriftScore(this.track) : null; if (cfg.mode === 'drift' || cfg.mode === 'free') this.markers(); this.hud = this.dials(); this.reset(); await step(0.93, 'Checking mirrors'); this.view(0, 1); this.world.update(0, this.cam, this.me.view.group.position, 800); app.r.compile(sc, this.cam); await paint();
   }
+  lines() { this.line = lineFor(this.track); this.dline = driftLine(this.track); }
+  dials() { return new Hud(this); }
   async addCar(o) {
     const { app } = this, def = CAR[o.id], me = !!o.me, q = app.q, car = new Car(def, o.setup, this.drift, me ? { assist: app.opt.assist, tcs: app.opt.assist > 0, abs: app.opt.assist > 0, auto: !app.opt.manual } : {}); await loadCar(o.id, o.setup, !me || q.small); await paint();
     const view = new CarView(def, o.setup, me ? { small: q.small, tex: q.tex, cheap: q.cheap, shadow: q.world.shadows } : { small: true, tex: q.tex * 0.5, cheap: true, shadow: q.world.shadows }), night = this.world.night, sh = groundShadow(app.r, view, this.world.share); view.group.add(sh); view.setLights(night, false, o.setup.lamp); const glow = night ? new LampGlow(view, o.setup.lamp) : null; if (o.setup.glow) view.group.add(underglow(def, o.setup.glow)); this.scene.add(view.group); view.group.rotation.order = 'YXZ';

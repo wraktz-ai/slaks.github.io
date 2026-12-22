@@ -16,6 +16,7 @@ export const ENVS = {
   harbor: { pic: 'harbor', M: 0.402, tint: [0.62, 0.7, 0.95], sun: [-2.25, 32], beam: [0.12, 0.16, 0.26], amb: [0.12, 0.15, 0.24], gnd: [0.03, 0.027, 0.024], haze: [0.045, 0.05, 0.065], fog: [40, 1500], exp: 1.35, ground: 'conc', road: 'dock', wet: 0.6, wall: 'jersey', stripe: ['#e8b21a', '#17181a'], verge: '#3c3d41', flat: 1, lamp: '#ffddb2', lampGap: 30, lampH: 9, night: 1, seed: 12, tar: [0.06, 0.062, 0.07], refl: [5, 3.2, 1.6, 1] },
   neon: { pic: 'neon', M: 5.821, tint: [0.3, 0.32, 0.43], sat: 0.5, sun: [0.93, 40], beam: [0.06, 0.06, 0.12], amb: [0.36, 0.3, 0.4], gnd: [0.05, 0.042, 0.05], haze: [0.1, 0.085, 0.12], fog: [40, 1400], exp: 1.3, ground: 'conc', road: 'city', wet: 0.75, wall: 'jersey', stripe: ['#d8202c', '#e9e9ea'], verge: '#37383f', flat: 1, lamp: '#fff0df', lampGap: 34, lampH: 10, night: 1, seed: 21, tar: [0.056, 0.057, 0.064], refl: [4, 3.4, 2.6, 1] },
   canyon: { pic: 'canyon', M: 2.558, sun: [2.68, 15], beam: [10.6, 7.9, 4.5], amb: [0.36, 0.46, 0.78], gnd: [0.27, 0.17, 0.1], haze: [0.42, 0.38, 0.36], fog: [80, 3600], exp: 1.15, ground: 'sand', road: 'desert', wall: 'rail', verge: '#a9744a', amp: 26, seed: 31, air: 'dust', tar: [0.115, 0.108, 0.1], dirt: [0.33, 0.21, 0.125] },
+  strip: { pic: 'strip', M: 3.526, tint: [0.5, 0.47, 0.5], sun: [1.92, 2.2], beam: [0.18, 0.03, 0.01], amb: [0.42, 0.58, 0.9], gnd: [0.05, 0.046, 0.045], haze: [0.2, 0.19, 0.21], fog: [90, 3400], exp: 1.35, ground: 'lot', road: 'strip', wall: 'block', verge: '#4a4b4f', flat: 1, lamp: '#fff4e2', lampGap: 44, lampH: 13, night: 1, seed: 9, tar: [0.07, 0.07, 0.074], refl: [5, 4.4, 3.6, 0.8] },
   snow: { pic: 'snow', M: 7.415, sun: [0.79, 20], beam: [3.6, 2.9, 2.3], amb: [2.1, 2.15, 2.5], gnd: [0.7, 0.71, 0.78], haze: [0.72, 0.72, 0.76], fog: [30, 1500], exp: 0.95, ground: 'snow', road: 'snow', wall: 'bank', verge: '#e4eaf2', amp: 18, seed: 44, air: 'snow', tar: [0.62, 0.64, 0.69], dirt: [0.7, 0.72, 0.78] },
 };
 
@@ -55,7 +56,7 @@ export class World {
     this.sky = new Sky(renderer, sky, { M: e.M, az, tint: e.tint, sat: e.sat, gnd: e.gnd, lamps: e.refl }); this.group.add(this.sky.dome); this.env = this.sky.env.texture; this.fog = new THREE.Fog(0, e.fog[0], e.fog[1]); this.fog.color.setRGB(...film(e.haze, e.exp));
     const sun = this.sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(); sun.color.setRGB(...e.beam); hemi.color.setRGB(...e.amb); hemi.groundColor.setRGB(...e.gnd.map((v) => v * Math.PI)); this.group.add(sun, sun.target, hemi); { const lum = ([r, g, b]) => r * 0.21 + g * 0.72 + b * 0.07, d = lum(e.beam) * Math.max(0, this.sunDir.y), a = lum(e.amb); this.share = this.night ? 0.85 : q.shadows ? Math.min(0.9, a / (a + d) + 0.05) : 0.8; }
     if (this.q.shadows && !this.night) { sun.castShadow = true; const s = sun.shadow, R = 42; s.mapSize.set(this.q.shadowMap ?? 1024, this.q.shadowMap ?? 1024); Object.assign(s.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 260 }); s.bias = -0.0006; s.normalBias = 0.05; this.shR = R; }
-    this.placeLamps(); this.buildRoad(); this.buildGround(); this.buildVerge(); this.buildWalls(); this.buildSigns(); this.buildStart(); this.buildLamps(); this.solid = new Mesher(); SCENES[track.def.env]?.(this); this.finishSolid(); this.buildAir();
+    this.placeLamps(); this.buildRoad(); this.buildGround(); this.buildVerge(); this.buildWalls(); this.buildSigns(); this.startLamps = []; if (!track.def.drag) this.buildStart(); this.buildLamps(); this.solid = new Mesher(); SCENES[track.def.env]?.(this); this.finishSolid(); this.buildAir();
     if (this.night) { this.pl = [0, 1].map(() => { const l = new THREE.PointLight(e.lamp, 0, 30, 1.6); this.group.add(l); return l; }); }
     this.group.traverse((o) => { if (o.isMesh || o.isPoints) { o.matrixAutoUpdate = false; o.updateMatrix(); } }); this.sky.dome.matrixAutoUpdate = false;
   }
@@ -75,8 +76,8 @@ export class World {
   glow(x, y, z, i) { if (!this.lampIx) return null; const o = [0, 0, 0]; for (const l of this.lampIx[this.track.idx(Math.round(i) || 0)]) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, k = l.I * dy * dy / (d2 * Math.sqrt(d2)) * 5.2 / (1 + d2 * 0.004); o[0] += l.c[0] * k; o[1] += l.c[1] * k; o[2] += l.c[2] * k; } const b = this.extraGlow; if (b) for (const l of b) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 900) continue; const k = l.I / (6 + d2); o[0] += l.c[0] * k; o[1] += l.c[1] * k; o[2] += l.c[2] * k; } return o; }
 
   // Sweeps a cross-section along the lap. prof(i) → [[lateral, height], ...]; uv(i, j, k, s) → [u, v]; col(i, j) → rgb.
-  sweep(prof, mat, { uv = () => [0, 0], col = () => [1, 1, 1], skip, chunk = 90, cast = false, recv = true, from = 0, to = this.track.n, order, hard } = {}) {
-    const t = this.track, out = [];
+  sweep(prof, mat, { uv = () => [0, 0], col = () => [1, 1, 1], skip, chunk = 90, cast = false, recv = true, from = this.track.open?.[0] ?? 0, to = this.track.open?.[1] ?? this.track.n, order, hard } = {}) {
+    const t = this.track, out = []; chunk = Math.round(chunk * (this.q.chunk ?? 1));
     for (let a = from; a < to; a += chunk) {
       const M = new Mesher(), b = Math.min(to, a + chunk); let prev = null;
       for (let i = a; i <= b; i++) {
@@ -168,7 +169,7 @@ export class World {
   posts(list, w, h, col) { const g = new THREE.BoxGeometry(w, h, w); g.translate(0, h / 2 - 0.05, 0); this.instances(g, this.mat(new THREE.MeshLambertMaterial({ color: col })), list.map(([i, lat]) => { const [x, y, z] = this.P(i, lat); return [x, y, z, 0, 1]; }), { cast: false }); }
   // list: [x, y, z, turn, scale | [sx, sy, sz], colour?]
   instances(geo, mat, list, { cast = false, recv = false, chunk = 0 } = {}) {
-    if (!list.length) return null; if (chunk) { const by = new Map(); for (const l of list) { const k = Math.floor(l[0] / chunk) + ',' + Math.floor(l[2] / chunk); if (!by.has(k)) by.set(k, []); by.get(k).push(l); } for (const l of by.values()) this.instances(geo, mat, l, { cast, recv }); return null; }
+    if (!list.length) return null; if (chunk) { chunk *= this.q.chunk ?? 1; const by = new Map(); for (const l of list) { const k = Math.floor(l[0] / chunk) + ',' + Math.floor(l[2] / chunk); if (!by.has(k)) by.set(k, []); by.get(k).push(l); } for (const l of by.values()) this.instances(geo, mat, l, { cast, recv }); return null; }
     const m = new THREE.InstancedMesh(geo, mat, list.length), d = new THREE.Object3D(), c = new THREE.Color(); list.forEach(([x, y, z, r, s, col], i) => { d.position.set(x, y, z); d.rotation.set(0, r, 0); if (Array.isArray(s)) d.scale.set(...s); else d.scale.setScalar(s); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (col) m.setColorAt(i, Array.isArray(col) ? c.setRGB(...col) : c.set(col)); });
     m.castShadow = cast; m.receiveShadow = recv; m.computeBoundingSphere(); this.group.add(m); return m;
   }

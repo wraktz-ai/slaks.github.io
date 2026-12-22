@@ -6,13 +6,14 @@ import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { Stage } from './stage.js';
 import { Session, CAMS } from './session.js';
+import { DragSession } from './dragrace.js';
 import { UI } from './ui.js';
 import { paint, wait } from './dom.js';
 import { clamp } from './util.js';
 
 const PRESET = {
-  low: { id: 'low', pr: 1.25, aa: false, small: true, cheap: true, tex: 0.5, stageTex: 0.75, world: { shadows: false, shadowMap: 512, trees: 0.55, std: false, sky: 2048, air: 0.5 }, fx: { smoke: 200, marks: 700, rate: 0.6 } },
-  med: { id: 'med', pr: 1.6, aa: true, small: false, cheap: false, tex: 0.75, stageTex: 1, world: { shadows: true, shadowMap: 1024, trees: 0.8, std: true, sky: 0, air: 0.8 }, fx: { smoke: 320, marks: 1200, rate: 0.85 } },
+  low: { id: 'low', pr: 1.25, aa: false, small: true, cheap: true, tex: 0.5, stageTex: 0.75, world: { shadows: false, shadowMap: 512, trees: 0.55, chunk: 2, std: false, sky: 2048, air: 0.5 }, fx: { smoke: 200, marks: 700, rate: 0.6 } },
+  med: { id: 'med', pr: 1.6, aa: true, small: false, cheap: false, tex: 0.75, stageTex: 1, world: { shadows: true, shadowMap: 1024, trees: 0.8, chunk: 1.6, std: true, sky: 0, air: 0.8 }, fx: { smoke: 320, marks: 1200, rate: 0.85 } },
   high: { id: 'high', pr: 2, aa: true, small: false, cheap: false, tex: 1, stageTex: 1, world: { shadows: true, shadowMap: 2048, trees: 1, std: true, sky: 0, air: 1 }, fx: { smoke: 460, marks: 1800, rate: 1 } },
 };
 const FONTS = ["italic 900 40px 'Barlow Condensed'", "700 40px 'Barlow Condensed'", "600 16px 'Barlow Semi Condensed'", "40px 'Racing Sans One'", "40px 'Permanent Marker'", "40px 'Black Ops One'", "40px 'Dela Gothic One'", "40px 'Anton'", "40px 'Monoton'", "40px 'Press Start 2P'"];
@@ -48,7 +49,7 @@ class App {
     store.adopt(d); this.input.opt = store.opt; this.input.build(); const { master, engine, fx, music } = store.opt; this.snd.setVol({ master, engine, fx, music }); if (!this.ui) { this.q = PRESET[this.pickQuality()]; return; } this.setQuality(); this.ui.go('home', {}, true); this.ui.toast('Your garage from last time is back.', 'good');
   }
   // Plays whichever track suits the moment.
-  tune() { const s = this.session; this.snd.music(this.loading ? null : s ? (s.cfg.mode === 'race' || s.cfg.mode === 'time' ? 'race' : 'drift') : 'menu'); }
+  tune() { const s = this.session; this.snd.music(this.loading ? null : s ? (['race', 'time', 'drag'].includes(s.cfg.mode) ? 'race' : 'drift') : 'menu'); }
   resize() {
     const w = Math.max(1, innerWidth), hh = Math.max(1, innerHeight); this.w = w; this.h = hh; const pr = Math.min(devicePixelRatio || 1, this.q.pr) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, hh, false); this.session?.resize(w / hh); this.ui?.layout(); this.dirty = true;
   }
@@ -68,9 +69,9 @@ class App {
   // ---------- going out on track ----------
   async drive(cfg) {
     if (this.loading) return; this.loading = true; this.tune(); this.held = false; const step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
-    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low') this.q = { ...PRESET.low, pr: this.q.pr }; const s = new Session(this, cfg);
+    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low') this.q = { ...PRESET.low, pr: this.q.pr }; const s = new (cfg.mode === 'drag' ? DragSession : Session)(this, cfg);
     try { await s.load(step); } catch (e) { console.error(e); s.dispose(); this.loading = false; this.ui.go('home', {}, true); this.ui.toast('That track would not load. Try again.'); return; }
-    this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.el, this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.clear(); this.snd.unlock(); await step(1, 'Go'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
+    this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.kind = cfg.mode; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.el, this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.clear(); this.snd.unlock(); await step(1, 'Go'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
   }
   // Tilt drivers never touch the glass, so ask the phone not to dim.
   async awake(on) { if (self !== top) return; try { if (!on) { this.lock?.release(); this.lock = null; } else if (!this.lock) { const l = await navigator.wakeLock?.request('screen'); if (l) { this.lock = l; l.addEventListener('release', () => { if (this.lock === l) this.lock = null; }); if (!this.session) this.awake(false); } } } catch {} }
@@ -79,7 +80,7 @@ class App {
   pause(auto) { const s = this.session; if (!s || this.held || this.loading || s.state === 'done' || s.state === 'hold') return; this.held = true; this.input.clear(); s.hush(); this.ui.go('pause', { auto }, true); }
   resume() { this.held = false; this.awake(true); this.last = performance.now(); this.ui.driving(); }
   camera() { const s = this.session; if (!s || this.held) return; this.opt.cam = (this.opt.cam + 1) % CAMS.length; store.save(); s.hud.say(CAMS[this.opt.cam] + ' camera', 1.2); this.snd.ui('tap'); }
-  shift(d) { const s = this.session; if (s && this.opt.manual && s.state === 'run') s.me.car.shift?.(d); }
+  shift(d) { const s = this.session; if (s?.tap) { if (d > 0 && !this.held && !this.loading) s.tap(); return; } if (s && this.opt.manual && s.state === 'run') s.me.car.shift?.(d); }
   onFinish(r) { this.input.live = false; this.hudRoot.className = 'over'; this.ui.go('results', { r }, true); }
   onPass(p) { this.hudRoot.className = 'over'; this.ui.go('pass', p, true); }
 }

@@ -100,7 +100,7 @@ export class Car {
     this.reset(0, 0, 0);
   }
   reset(x, z, psi, v = 0) {
-    Object.assign(this, { x, z, psi, y: 0, vx: v, vy: 0, r: 0, wf: v, wr: v, delta: 0, s: 0, gear: 0, rpm: this.d.idle, shiftT: 0, boost: 0, nos: 1, nosOn: false, ax: 0, ay: 0, beta: 0, dbeta: 0, aF: 0, aR: 0, slipR: 0, slipF: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, surf: 1, off: false, hit: 0, hitX: 0, hitZ: 0, reverse: false, rev: 0, limiter: false, angF: 0, angR: 0, heave: 0, slope: 0, bank: 0, loadF: 0, scrub: 0, stall: 0, bov: 0, dist: 0, px: x, pz: z, ppsi: psi, cut: 0, guide: null, sliding: 0 });
+    Object.assign(this, { x, z, psi, y: 0, vx: v, vy: 0, r: 0, wf: v, wr: v, delta: 0, s: 0, gear: 0, rpm: this.d.idle, shiftT: 0, boost: 0, nos: 1, nosOn: false, ax: 0, ay: 0, beta: 0, dbeta: 0, aF: 0, aR: 0, slipR: 0, slipF: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, surf: 1, off: false, hit: 0, hitX: 0, hitZ: 0, reverse: false, rev: 0, limiter: false, angF: 0, angR: 0, heave: 0, slope: 0, bank: 0, loadF: 0, scrub: 0, stall: 0, bov: 0, dist: 0, px: x, pz: z, ppsi: psi, cut: 0, guide: null, sliding: 0, strip: null });
     while (this.gear < this.d.vg.length - 1 && v > this.d.vg[this.gear] * 0.8) this.gear++;
   }
   get speed() { return Math.hypot(this.vx, this.vy); }
@@ -152,8 +152,9 @@ export class Car {
     // ---- engine and gearbox ----
     if (this.shiftT > 0) this.shiftT -= dt;
     const vg = d.vg[this.gear], wd = d.awdF ? lerp(this.wr, this.wf, d.awdF) : this.wr, x = Math.abs(wd) / vg;
-    const free = this.shiftT > 0 || hand;
-    const target = free ? d.idle + (d.red - d.idle) * gas * 0.9 : clamp(Math.max(x * d.red, d.idle + gas * 1900 * (1 - smooth(0, 9, Math.abs(wd)))), d.idle, d.red * 1.03);
+    const S = this.strip, free = !S && this.shiftT > 0 || hand; let hang = 0; // S: a standing start on the drag strip, see drag.js
+    if (S && S.clutch > 0) { hang = S.rl * S.clutch; S.clutch = Math.max(0, S.clutch - dt / 1.05); }
+    const target = free ? d.idle + (d.red - d.idle) * gas * 0.9 : clamp(Math.max(x * d.red, hang, d.idle + gas * 1900 * (1 - smooth(0, 9, Math.abs(wd)))), d.idle, d.red * 1.03);
     this.rpm = damp(this.rpm, target, free ? 9 : 34, dt);
     const xr = this.rpm / d.red; this.limiter = xr > 0.985 && !free;
     if (this.limiter) this.cut = 0.035; else if (this.cut > 0) this.cut -= dt;
@@ -162,7 +163,7 @@ export class Car {
     let T = d.torque(Math.max(xr, 0.12)) * gas * (1 - d.turbo * (1 - this.boost) * 0.75);
     this.nosOn = false;
     if (u.nos > 0.3 && d.nitro && this.nos > 0 && gas > 0.3 && !this.reverse) { this.nosOn = true; this.nos = Math.max(0, this.nos - dt / (2.6 + d.nitro)); T += d.nosHp * 745.7 / Math.max(this.rpm * Math.PI / 30, 350); }
-    if (this.cut > 0 || hand) T = 0; else if (this.shiftT > 0) T *= sliding * 0.6;
+    if (S) T *= S.pw * (1 - S.bog); if (this.cut > 0 || hand) T = 0; else if (this.shiftT > 0) T *= sliding * 0.6;
     const k = (d.red * Math.PI / 30) / vg * (this.reverse ? 1.2 : 1), engBrake = gas < 0.05 && !free ? d.nm * 0.13 * xr * k : 0;
     let drive = T * k * 0.88 * dir;
 
@@ -175,13 +176,13 @@ export class Car {
     const muR = d.muR * surf * kick * (hand ? 0.86 : 1);
     const hold = v / Math.max(0.42, Math.cos(beta)); // wheel speed that keeps a slide going at constant pace
     if (o.tcs && gas > 0) {
-      const spin = d.drift ? lerp(Math.abs(vlr) * 1.1 + 2.4, hold * (d.spin + 0.35 * (1 - smooth(7, 19, v))) + 1.4, Math.max(sliding, 0.35 * Math.abs(this.s))) : lerp(Math.abs(vlr) * 1.12 + 1.5, hold * 1.12 + 1, sliding);
+      const spin = S ? Math.abs(vlr) * 1.05 + 0.75 + S.spin : d.drift ? lerp(Math.abs(vlr) * 1.1 + 2.4, hold * (d.spin + 0.35 * (1 - smooth(7, 19, v))) + 1.4, Math.max(sliding, 0.35 * Math.abs(this.s))) : lerp(Math.abs(vlr) * 1.12 + 1.5, hold * 1.12 + 1, sliding);
       const over = Math.abs(this.wr) - spin; if (over > -0.6) drive *= clamp(1 - (over + 0.6) * 0.9, 0.02, 1);
       if (d.awdF) { const of = Math.abs(this.wf) - Math.abs(vlf) * 1.1 - 1.2; if (of > 0) drive *= clamp(1 - of * 0.5, 0.1, 1); }
     }
 
     // ---- wheels: semi-implicit so stiff tyres stay stable ----
-    const kpR = d.drift ? 0.17 : 0.13, apR = d.drift ? 0.165 : 0.135, fallR = d.drift ? 0.1 : 0.16, fallF = 0.1, kpF = 0.13;
+    const kpR = d.drift ? 0.17 : 0.13, apR = d.drift ? 0.165 : 0.135, fallR = d.drift ? 0.1 : S ? 0.34 : 0.16, fallF = 0.1, kpF = 0.13;
     const Me = 0.16 * (d.nm > 700 ? 1.8 : 1) * k * k * (hand || (free && !sliding) ? 0 : 1), brakeF = m * G * d.brake * 1.05 * brk;
     const tyre = (w, vl, vt, N, mu, kp, ap, fall, out) => { const vr = Math.max(Math.abs(vl), 2.6), sx = (w - vl) / vr / kp, sy = -vt / vr / ap, s = Math.hypot(sx, sy), f = s > 1e-6 ? mu * N * grip(s, fall) / s : 0; out[0] = sx * f * LX; out[1] = sy * f; out[2] = s; };
     const LX = d.drift ? 1 : 1.16, o1 = this._a ??= [0, 0, 0], o2 = this._b ??= [0, 0, 0];

@@ -23,19 +23,35 @@ export const SERIES = [
     { name: 'Powder Day', kind: 'drift', r: 640, pay: 52000 }, { name: 'Ice Age', kind: 'race', laps: 3, n: 5, r: 655, pay: 56000 }, { name: 'White Out', kind: 'time', rev: 1, laps: 3, r: 670, pay: 60000 }, { name: 'Freja', kind: 'tandem', boss: 1, r: 690, skill: 0.68, pay: 85000 }] },
   { id: 'final', pace: 0.8, name: 'Full Lock', jp: '全開', track: 'neon', blurb: 'Four nights. Four roads. One of you goes home with both keys.', boss: { name: 'Zero', car: 'svj', line: 'Win, and the bull is yours.', look: { design: 'endurance', colors: ['#14151a', '#e0102c', '#ff7a00', '#ffffff'], rim: ['m:huracan', '#e0102c'], wing: 'mega', front: 'split', sides: 'blade', rear: 'race', wide: 'wide', finish: 'satin' } }, ev: [
     { name: 'Mei', kind: 'tandem', track: 'sakura', rev: 1, r: 730, skill: 0.84, pay: 75000, who: { name: 'Mei', car: 'f40', look: { design: 'none', colors: ['#c8102e', '#14151a', '#ffffff', '#ffd400'], rim: ['m:hellcat', '#d8b04a'] } } }, { name: 'City on Fire', kind: 'race', track: 'neon', rev: 1, laps: 2, n: 5, r: 760, pay: 80000 }, { name: 'Walls Closing In', kind: 'drift', track: 'harbor', r: 780, pay: 90000 }, { name: 'Zero', kind: 'race', boss: 1, track: 'canyon', laps: 3, n: 1, r: 830, skill: 0.95, pace: 0.84, pay: 200000 }] },
+  // The drag ladder stands apart from the main career: it is open from the first day and has its own order. d: distance in metres.
+  { id: 'drag', side: 1, name: 'Strip Kings', jp: 'ゼロヨン', track: 'strip', blurb: 'Ten names on a wall. Beat one and yours moves up.', boss: { name: 'Kaminari', car: 'chiron', line: 'Nobody has seen my number light up second.', look: { design: 'sweep', colors: ['#0d1b3e', '#39d5ff', '#ffffff', '#ffd400'], rim: ['stock', '#c5ccd3'], finish: 'pearl', glow: '#39d5ff' } }, ev: [
+    { name: 'Number Ten', kind: 'drag', d: 201.17, r: 264, skill: 0.1, pay: 4000, who: { name: 'Beans', car: 'ae86', line: 'Stock clutch, no fear.', look: { design: 'none', colors: ['#7a1f1f', '#14151a', '#ffffff', '#ffd400'], rim: ['m:ae86', '#c5ccd3'] } } },
+    { name: 'Number Nine', kind: 'drag', d: 201.17, r: 325, skill: 0.22, pay: 7000, who: { name: 'Paolo', car: 's15', line: 'Eighth mile. Do not blink.', look: { design: 'split', colors: ['#1f55c8', '#f4f4f1', '#ffd400', '#14151a'], wing: 'gt' } } },
+    { name: 'Number Eight', kind: 'drag', d: 402.34, r: 385, skill: 0.32, pay: 11000, who: { name: 'Marlene', car: 'mustang', line: 'Eight cylinders. You bring four, that is your problem.', look: { design: 'panda', colors: ['#1e5b3a', '#f3efe2', '#ffd400', '#14151a'], wing: 'none' } } },
+    { name: 'Number Seven', kind: 'drag', d: 402.34, r: 430, skill: 0.42, pay: 16000, who: { name: 'Tess', car: 'rx7', line: 'Listen for the turbos. Then watch me go.', look: { design: 'shards', colors: ['#e23a7a', '#ffffff', '#14151a', '#7fe0ff'], wing: 'swan', wide: 'wide' } } },
+    { name: 'Number Six', kind: 'drag', boss: 1, d: 402.34, r: 475, skill: 0.52, pay: 26000, who: { name: 'Big Sho', car: 'supra', line: 'Beat her and she is yours. Nobody has.', look: { design: 'none', colors: ['#f2f2ee', '#14151a', '#e0102c', '#ffd400'], rim: ['m:supra', '#d8b04a'], wing: 'street', front: 'split', hood: 'vent' } } },
+    { name: 'Number Five', kind: 'drag', pro: 1, d: 402.34, r: 530, skill: 0.6, pay: 36000, who: { name: 'Dutch', car: 'hellcat', line: 'Pro tree from here on. Four tenths, amber to green.', look: { design: 'flames', colors: ['#ff7a00', '#14151a', '#ffffff', '#ffd400'], wing: 'none', hood: 'scoop' } } },
+    { name: 'Number Four', kind: 'drag', pro: 1, d: 402.34, r: 590, skill: 0.68, pay: 48000, who: { name: 'Nadia', car: 'gt3', line: 'All four tyres. No drama.', look: { design: 'endurance', colors: ['#c5ccd3', '#e0102c', '#14151a', '#ffffff'], wing: 'swan' } } },
+    { name: 'Number Three', kind: 'drag', pro: 1, d: 804.67, r: 650, skill: 0.75, pay: 64000, who: { name: 'Rico', car: 'huracan', line: 'Half a mile. Now it gets honest.', look: { design: 'spine', colors: ['#9acd1e', '#14151a', '#ffffff', '#ff7a00'], wing: 'gt' } } },
+    { name: 'Number Two', kind: 'drag', pro: 1, d: 402.34, r: 730, skill: 0.84, pay: 90000, who: { name: 'Vesper', car: 'p720', line: 'You will be racing my tail lights.', look: { design: 'camo', colors: ['#14151a', '#5b3df5', '#39d5ff', '#ffffff'], wing: 'mega', finish: 'satin' } } },
+    { name: 'Kaminari', kind: 'drag', boss: 1, pro: 1, d: 804.67, r: 830, skill: 0.92, pay: 180000 }] },
 ];
 export const EVENTS = SERIES.flatMap((s, si) => s.ev.map((e, i) => ({ ...e, id: `${s.id}${i + 1}`, series: s, si, i, track: e.track ?? s.track, rev: !!e.rev })));
 export const EVENT = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
+export const MAIN = EVENTS.filter((e) => !e.series.side);
+// The events that follow each other: the whole career, or one side ladder.
+const chain = (e) => (e.series.side ? EVENTS.filter((x) => x.si === e.si) : MAIN);
+export const after = (e) => { const c = chain(e); return c[c.indexOf(e) + 1]; };
 // An event opens once the one before it has a star.
-export const isOpen = (e, stars, all) => { if (all) return true; const k = EVENTS.indexOf(e); return k === 0 || (stars[EVENTS[k - 1].id] ?? 0) > 0; };
-export const nextEvent = (stars) => EVENTS.find((e) => !(stars[e.id] > 0)) ?? EVENTS[EVENTS.length - 1];
+export const isOpen = (e, stars, all) => { if (all) return true; const c = chain(e), k = c.indexOf(e); return k === 0 || (stars[c[k - 1].id] ?? 0) > 0; };
+export const nextEvent = (stars, L = MAIN) => L.find((e) => !(stars[e.id] > 0)) ?? L[L.length - 1];
 export const payout = (e, got, had) => { const f = [0, 0.5, 0.75, 1], first = Math.max(0, f[got] - f[had]) * e.pay; return Math.round((first + (got ? f[got] * e.pay * (had ? 0.35 : 0) : e.pay * 0.12)) / 50) * 50; };
 
 // Points for one, two and three stars, per lap, and how many laps a drift event runs.
 const GOALS = { park: [5, 12, 25], minami: [9, 22, 44], sakura: [12, 28, 55], harbor: [11, 26, 50], neon: [10, 22, 40], canyon: [18, 40, 70], snow: [20, 45, 80] }, DLAPS = { park: 3, minami: 2, harbor: 2, snow: 2 };
 export const driftLaps = (id) => DLAPS[id] ?? 1;
 export const driftGoals = (id, laps, k = 1) => GOALS[id].map((g) => Math.round(g * laps * k * 2) * 500);
-export const KINDS = { race: { name: 'Race', jp: '勝負', icon: 'flag' }, drift: { name: 'Drift Run', jp: '単走', icon: 'wheel' }, tandem: { name: 'Tandem', jp: '追走', icon: 'swap' }, time: { name: 'Time Attack', jp: '計時', icon: 'clock' }, free: { name: 'Free Run', jp: '自由', icon: 'car' } };
+export const KINDS = { race: { name: 'Race', jp: '勝負', icon: 'flag' }, drift: { name: 'Drift Run', jp: '単走', icon: 'wheel' }, tandem: { name: 'Tandem', jp: '追走', icon: 'swap' }, time: { name: 'Time Attack', jp: '計時', icon: 'clock' }, drag: { name: 'Drag', jp: 'ゼロヨン', icon: 'bolt' }, free: { name: 'Free Run', jp: '自由', icon: 'car' } };
 
 // Turns a career event into the settings for one outing.
 export function eventCfg(e) {
@@ -44,6 +60,7 @@ export function eventCfg(e) {
   if (e.kind === 'time') c.laps = e.laps;
   if (e.kind === 'drift') { c.laps = driftLaps(e.track); c.goals = driftGoals(e.track, c.laps); }
   if (e.kind === 'tandem') c.rivals = [bossRival(e)];
+  if (e.kind === 'drag') { c.dist = e.d; c.pro = !!e.pro; c.par = parTime(e.r, e.d) * lerp(1.045, 1.012, e.skill); c.boss = !!e.boss; const o = bossRival(e); o.boss = !!e.boss; c.rivals = [o]; }
   return c;
 }
 // Stars for a finished outing.
@@ -51,9 +68,14 @@ export function starsFor(r) {
   const c = r.cfg; if (c.mode === 'race') { const n = r.table.length; return n === 2 ? (r.place === 1 ? 3 : 0) : [3, 2, 1][r.place - 1] ?? 0; }
   if (c.mode === 'drift') return c.goals.filter((g) => r.score >= g).length;
   if (c.mode === 'tandem') return r.win ? (r.sumMe - r.sumOt > 12 * (r.me.length / 2) ? 3 : 2) : 0;
+  if (c.mode === 'drag') { if (r.me.foul) return 0; if (!r.ot) return c.times.filter((t) => r.me.et <= t).length; return !r.win ? 0 : c.boss || r.lengths >= 4 ? 3 : r.lengths >= 2 ? 2 : 1; }
   if (c.mode === 'time') return r.best ? c.times.filter((t) => r.best <= t).length : 0; return 0;
 }
 
+// What a well driven car of a given rating needs for the quarter mile, and how other distances compare.
+const PAR = [[264, 16.5], [325, 14.3], [370, 13.2], [420, 12.45], [460, 11.9], [510, 11.4], [560, 10.8], [610, 10.3], [670, 9.9], [720, 9.5], [770, 9.25], [820, 9], [920, 8.4]];
+export const parTime = (r, d = 402.34) => { let k = 1; while (k < PAR.length - 1 && PAR[k][0] < r) k++; const [a, x] = PAR[k - 1], [b, y] = PAR[k]; return lerp(x, y, clamp((r - a) / (b - a), 0, 1.4)) * (d < 300 ? 0.655 : d > 500 ? 1.55 : 1); };
+export const MILES = { 201: '1/8 mile', 402: '1/4 mile', 805: '1/2 mile' };
 const NAMES = ['Kenta', 'Yuki', 'Marco', 'Sasha', 'Jun', 'Priya', 'Theo', 'Aiko', 'Diego', 'Lena', 'Tariq', 'Noor', 'Haru', 'Bex', 'Ivan', 'Suki', 'Omar', 'Wes', 'Mina', 'Rico', 'Taro', 'Vik', 'Ziggy', 'Koji'];
 const PAINT = [['#f4f4f1', '#e0102c', '#14151a', '#ffd400'], ['#14151a', '#ffd400', '#ffffff', '#e0102c'], ['#0c7a43', '#f3efe2', '#ffd400', '#14151a'], ['#1f55c8', '#ffffff', '#ffd400', '#14151a'], ['#ff7a00', '#14151a', '#ffffff', '#39d5ff'], ['#7b2fd0', '#39e0c0', '#ffffff', '#14151a'], ['#c5ccd3', '#1f55c8', '#e0102c', '#14151a'], ['#e23a7a', '#ffffff', '#14151a', '#7fe0ff'], ['#9acd1e', '#14151a', '#ffffff', '#ff7a00'], ['#7a1f1f', '#e8d9b0', '#14151a', '#ffffff'], ['#39a7c9', '#ff5a1f', '#ffffff', '#14151a'], ['#efe7d2', '#7a4a2a', '#c23a22', '#14151a']];
 
