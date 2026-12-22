@@ -33,6 +33,14 @@ class Store {
   // Takes over a newer save from somewhere else.
   adopt(d) { this.d = heal(d); this.last = this.text(); this.first = false; this.write(); }
   reset() { const opt = this.d.opt; this.d = fresh(); this.d.opt = opt; this.flush(); }
+  // Sandbox is a try-out: what is bought, won or sold in it is not kept. The save from before is put back when it is turned off.
+  // The settings and the save object stay the same, so the screens that hold on to them keep working.
+  setSandbox(on) {
+    const o = this.d.opt; if (!!o.sandbox === !!on) return;
+    if (on) { const keep = { ...this.d }; delete keep.opt; delete keep.real; this.d.real = structuredClone(keep); o.sandbox = true; }
+    else { const real = this.d.real; if (real) { for (const k of Object.keys(this.d)) delete this.d[k]; Object.assign(this.d, real, { opt: o }); } o.sandbox = false; }
+    this.save();
+  }
   get opt() { return this.d.opt; } get cash() { return this.d.cash; } get def() { return CAR[this.d.cur]; } get setup() { return this.d.cars[this.d.cur]; }
   owned(id) { return !!this.d.cars[id]; }
   // Money. In sandbox mode everything is free.
