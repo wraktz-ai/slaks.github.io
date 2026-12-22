@@ -112,7 +112,7 @@ export class MeetSession extends Session {
     old.lamps = e.glow; e.view = v; e.glow = v.lamps; e.trail.view = v; e.brake = -1; e.far = null; for (const s of [e.tagS, e.talk?.s]) if (s) g.add(s); v.setLights(e.still ? e.lit : true, false, e.setup.lamp); v.pose(0, e.still ? { steer: 0.12 * Math.sin(e.bay.z * 7) } : {}); old.group.removeFromParent(); this.scene.add(g);
   }
   camera(dt, H) {
-    const E = this.eye; if (!E) { if (this.show?.t > 7) this.idle(dt); else { this.lazy = 0; super.camera(dt, H); } return; } this.circle(dt, E);
+    if (this.app.vr?.on) { super.camera(dt, H); return; } const E = this.eye; if (!E) { if (this.show?.t > 7) this.idle(dt); else { this.lazy = 0; super.camera(dt, H); } return; } this.circle(dt, E);
   }
   // After a while on show the camera takes a slow walk round your car.
   idle(dt) { if (this.app.input.look.held) this.show.t = 0; this.circle(dt, this.lazy ||= this.shot(this.me, 0.5)); }

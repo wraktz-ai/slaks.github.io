@@ -1,5 +1,5 @@
 // The paint booth: designs, colours, stickers and layers, moved around directly on the car.
-import { h, icon } from './dom.js';
+import { h, icon, soon as later, drop } from './dom.js';
 import { btn, iconBtn, seg, slider, toggle, colours, PAINTS } from './widgets.js';
 import { store } from './store.js';
 import { DESIGNS, FINISHES, FONTS, SHAPES, SPONSORS, contrast, decalAt, decalThumb, designThumb, loadImage } from './livery.js';
@@ -17,10 +17,10 @@ async function shrink(file) {
 export function paintScreen(ui, a) {
   const { app } = ui, def = store.def, S = store.setup, st = app.stage; let L = copy(S.livery), sel = -1, tab = 'design', view = 'side', raf = 0, drag = null, slot = 0, kind = 'shape', keep = null; const past = [], next = [];
   const body = h('div.scroll.pn'), views = h('div.vw', { role: 'toolbar', 'aria-label': 'Views' }), quick = h('div.qk', { role: 'toolbar', 'aria-label': 'Selected sticker' }), hist = h('div.hs');
-  const D = () => L.decals[sel], show = (fast) => { const v = st.view; if (v?.def === def) v.painter.sel = D() ?? null; st.apply({ ...S, livery: L }, fast); }, soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; show(true); }); };
+  const D = () => L.decals[sel], show = (fast) => { const v = st.view; if (v?.def === def) v.painter.sel = D() ?? null; st.apply({ ...S, livery: L }, fast); }, soon = () => { if (!raf) raf = later(() => { raf = 0; show(true); }); };
   const same = (x, y) => JSON.stringify(x) === JSON.stringify(y), save = () => { S.livery = copy(L); store.flush(); if (store.full) ui.toast('Storage is full. Remove a picture sticker to keep saving.', 'bad'); };
   // Call after every finished change: files it for undo, repaints and saves.
-  const done = (quiet) => { cancelAnimationFrame(raf); raf = 0; if (!same(S.livery, L)) { past.push(copy(S.livery)); if (past.length > 60) past.shift(); next.length = 0; save(); } show(); bars(); if (!quiet) draw(); };
+  const done = (quiet) => { drop(raf); raf = 0; if (!same(S.livery, L)) { past.push(copy(S.livery)); if (past.length > 60) past.shift(); next.length = 0; save(); } show(); bars(); if (!quiet) draw(); };
   const jump = (from, to) => { if (!from.length) return; to.push(copy(L)); L = from.pop(); sel = Math.min(sel, L.decals.length - 1); save(); show(); draw(); bars(); app.snd.ui('tap'); };
   const look = (v) => { view = v; st.focus(v); marks(); }, marks = () => { for (const b of views.children) { b.classList.toggle('on', b._v === view); b.hidden = b._v === 'wing' && S.kit.wing === 'none'; } };
   const pick = (i, t = 'edit') => { sel = i; tab = i < 0 ? (tab === 'edit' ? 'add' : tab) : t; show(); draw(); bars(); };
@@ -85,5 +85,5 @@ export function paintScreen(ui, a) {
   };
   const keys = (e) => { if (e.target.matches?.('input,textarea') || document.querySelector('dialog[open]')) return; const c = e.ctrlKey || e.metaKey; if (c && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) jump(next, past); else jump(past, next); return; } if (c && e.key.toLowerCase() === 'y') { e.preventDefault(); jump(next, past); return; } const d = D(); if (!d) return; if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(sel); return; } const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (m && !e.target.matches?.('[role=radio]')) { e.preventDefault(); const f = d.p === 'side' && Math.sin(st.az) < 0 ? -1 : 1, v = d.p === 'top' ? -1 : 1; d.x = clamp(d.x + m[0] * f * 0.006 * (d.p === 'rear' ? -1 : 1), -1.1, 1.1); d.y = clamp(d.y + m[1] * v * 0.01, -1.1, 1.1); soon(); clearTimeout(keep); keep = setTimeout(() => done(true), 350); } };
   addEventListener('keydown', keys); views.append(...VIEWS.map(([v, t]) => { const b = h('button', { type: 'button', onclick: () => look(v) }, t); b._v = v; return b; })); marks(); const el = h('div', h('div.pt-top', views, hist), quick, h('aside.sheet', ui.bar('Paint', '塗装'), tabs, body)); st.show(def, S); draw(); bars(); void FINE; void a;
-  return { el, shot: view, touch, back: () => { if (sel >= 0) { pick(-1); return false; } return true; }, leave: () => { removeEventListener('keydown', keys); clearTimeout(keep); cancelAnimationFrame(raf); sel = -1; if (st.view) { st.view.painter.sel = null; st.view.painter.under = st.view.painter.over = null; } if (!same(S.livery, L)) save(); st.apply(S); }, inset: (land) => (land ? { l: views.getBoundingClientRect().right - 6, t: 14, b: 14 } : { t: 104 }) };
+  return { el, shot: view, touch, back: () => { if (sel >= 0) { pick(-1); return false; } return true; }, leave: () => { removeEventListener('keydown', keys); clearTimeout(keep); drop(raf); sel = -1; if (st.view) { st.view.painter.sel = null; st.view.painter.under = st.view.painter.over = null; } if (!same(S.livery, L)) save(); st.apply(S); }, inset: (land) => (land ? { l: views.getBoundingClientRect().right - 6, t: 14, b: 14 } : { t: 104 }) };
 }

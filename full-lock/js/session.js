@@ -175,7 +175,8 @@ export class Session {
     if (this.beam) { const c = me.car, s = Math.sin(c.psi), t = Math.cos(c.psi), g = me.view.group.position, f = c.d.WB / 2 + 0.6; this.beam.position.set(g.x + s * f, g.y + 0.75, g.z + t * f); this.beam.target.position.set(g.x + s * 22, g.y - 0.1, g.z + t * 22); }
     this.camera(dt, H);
   }
-  camera(dt) {
+  camera(dt, H) {
+    const vr = this.app.vr; if (vr?.on) { vr.camera(this, dt); return; }
     const c = this.me.car, g = this.me.view.group.position, v = c.speed, cam = this.cam, L = this.app.input.look, mode = this.app.opt.cam % CAMS.length, done = this.state === 'done' || this.state === 'hold', port = cam.aspect < 1;
     if (L.held) { this.orb = clamp(this.orb - L.x * 0.006, -3.4, 3.4); this.orbY = clamp(this.orbY + L.y * 0.004, -0.25, 1); this.orbT = 0.9; } else if ((this.orbT = (this.orbT ?? 0) - dt) < 0) { this.orb = damp(this.orb, 0, 5, dt); this.orbY = damp(this.orbY, 0, 5, dt); } L.x = L.y = 0; this.kick = damp(this.kick, 0, 7, dt);
     const course = v > 3 ? Math.atan2(c.wx, c.wz) : c.psi, want = c.psi + wrapPi(course - c.psi) * (this.drift ? 0.72 : 0.45) * smooth(3, 9, v) * (Math.abs(c.beta) > 1.7 ? 0 : 1); this.swoop = Math.max(0, this.swoop - dt / 2.4); const sw = this.swoop * this.swoop * (3 - 2 * this.swoop);
@@ -193,7 +194,7 @@ export class Session {
   resize(a = this.cam.aspect) { const c = this.cam, d = this.sheet ?? 0; c.aspect = a; c.setViewOffset(1000 * a, 1000, a > 1 ? 225 * a * d : 0, a < 1 ? lerp(45, 270, d) : 58, 1000 * a, 1000); }
 
   sounds(dt) {
-    const S = this.app.snd; if (!S.ctx) return; const { me, others } = this, c = me.car, P = me.setup.parts ?? {}; this.eng ??= S.engine(ENGINES[me.setup.swap ?? me.def.spec.engine], { loud: P.ecu ?? 0, turbo: P.turbo ?? 0, gears: P.gearbox ?? 0 }); if (!this.eng) return; this.eng.inside = this.app.opt.cam % CAMS.length === 2; this.eng.set(c, 1);
+    const S = this.app.snd; if (!S.ctx) return; const { me, others } = this, c = me.car, P = me.setup.parts ?? {}; this.eng ??= S.engine(ENGINES[me.setup.swap ?? me.def.spec.engine], { loud: P.ecu ?? 0, turbo: P.turbo ?? 0, gears: P.gearbox ?? 0 }); if (!this.eng) return; this.eng.inside = this.app.vr?.on ? this.app.vr.view < 2 : this.app.opt.cam % CAMS.length === 2; this.eng.set(c, 1);
     const near = others.map((o) => ({ o, d: Math.hypot(o.car.x - this.camP.x, o.car.z - this.camP.z) })).sort((a, b) => a.d - b.d), rx = Math.cos(this.camA), rz = -Math.sin(this.camA); let rv = null;
     this.rv ??= new Map(); near.forEach(({ o, d }, i) => { let e = this.rv.get(o); if (i < 2 && d < 70) { if (!e) { e = S.engine(ENGINES[o.setup.swap ?? o.def.spec.engine], { rival: true }); this.rv.set(o, e); } const pan = -((o.car.x - this.camP.x) * rx + (o.car.z - this.camP.z) * rz) / Math.max(4, d), cl = ((o.car.wx - c.wx) * (o.car.x - this.camP.x) + (o.car.wz - c.wz) * (o.car.z - this.camP.z)) / Math.max(3, d); e.set(o.car, 0.75 / (1 + d * d / 130), pan * 0.8, clamp(1 - cl / 340, 0.85, 1.15)); if (!rv) rv = { g: clamp((o.car.slipR - 2) / 7, 0, 1) / (1 + d * d / 200), pan }; } else if (e) { e.stop(); S.engines.delete(e); this.rv.delete(o); } });
     S.drive(c, dt, { snow: this.fx.snow, rub: c.rub, rv, bell: this.eng.inside && me.def.id === 'ae86' });

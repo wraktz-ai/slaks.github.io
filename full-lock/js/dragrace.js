@@ -106,6 +106,7 @@ export class DragSession extends Session {
     this.view(dt, this.acc / DT, H); this.fx.update(dt); this.hud.update(dt); this.world.update(dt, this.cam, me.view.group.position, H ?? 800); this.sounds(dt);
   }
   camera(dt) {
+    if (this.app.vr?.on) { super.camera(dt); return; }
     const { me, cam } = this, L = me.L, c = me.car, g = me.view.group.position, look = this.app.input.look, port = cam.aspect < 1, v = c.vx, mode = this.app.opt.cam % 4, D = this.dist + L.z0; if (look.held) { this.orb = clamp(this.orb - look.x * 0.006, -3.4, 3.4); this.orbY = clamp(this.orbY + look.y * 0.004, -0.2, 1); this.orbT = 0.9; } else if ((this.orbT = (this.orbT ?? 0) - dt) < 0) { this.orb = damp(this.orb, 0, 5, dt); this.orbY = damp(this.orbY, 0, 5, dt); } look.x = look.y = 0; this.kick = damp(this.kick, 0, 5, dt); this.nk = damp(this.nk, c.nosOn ? 1 : 0, 5, dt || 0.016);
     let p, l, fov, rate; const x = L.lane, s = Math.sign(x);
     if (this.shot === 'box') { const a = port ? 0.74 : 0.62, d = port ? 10.2 : 6.4, b = Math.sin(this.clock * 0.35) * 0.1; p = [x - s * Math.sin(a + b) * d, 0.95, g.z + Math.cos(a + b) * d]; l = [x + s * 0.1, port ? 1.15 : 0.75, g.z + (port ? -0.5 : -0.4)]; fov = port ? 60 : 44; rate = 6; }

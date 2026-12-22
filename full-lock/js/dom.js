@@ -14,6 +14,10 @@ const P = {
 };
 export const icon = (n, cls = '') => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic ' + cls); s.setAttribute('aria-hidden', 'true'); s.innerHTML = P[n] ?? ''; return s; };
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// While a headset shows the game, the window's own drawing beat may stand still. `beat.q` then holds what waits for the headset's next picture.
+export const beat = { q: null, n: 0 };
+export const soon = (f) => { if (!beat.q) return requestAnimationFrame(f); beat.q.set(--beat.n, f); return beat.n; };
+export const drop = (id) => { if (id < 0) beat.q?.delete(id); else cancelAnimationFrame(id); };
 // Lets the browser draw before the next heavy step.
-export const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+export const paint = () => new Promise((r) => soon(() => setTimeout(r, 0)));
 export const set = (e, v) => { if (e && e._t !== v) { e._t = v; e.textContent = v; } };
