@@ -4,7 +4,8 @@ import { clamp, lerp, smooth, damp, curve, rad, wrapPi } from './util.js';
 
 export const G = 9.81, DT = 1 / 120;
 
-// red = redline, idle, cyl/bank drive the engine sound, turbo = share of torque that arrives with boost
+// red = redline, cyl/cross/flat drive the engine sound, turbo = share of torque that arrives with boost.
+// voice: whose recording it speaks with. hush: how much of it stays under the bonnet, 0 to 1.
 export const ENGINES = {
   '4AGE': { name: '4A-GE 1.6', cyl: 4, hp: 128, nm: 149, red: 7800, turbo: 0, kg: 125 },
   SR20: { name: 'SR20DET 2.0 Turbo', cyl: 4, hp: 247, nm: 275, red: 7300, turbo: 0.32, kg: 150 },
@@ -21,10 +22,22 @@ export const ENGINES = {
   F120: { name: '2.9 Twin Turbo V8', cyl: 8, hp: 471, nm: 577, red: 7800, turbo: 0.42, kg: 180 },
   M840: { name: '4.0 Twin Turbo V8', cyl: 8, hp: 710, nm: 770, red: 8300, turbo: 0.3, kg: 170 },
   W16: { name: '8.0 Quad Turbo W16', cyl: 16, hp: 1479, nm: 1600, red: 6900, turbo: 0.3, kg: 400 },
+  N73: { name: '6.75 V12', cyl: 12, hp: 453, nm: 720, red: 5900, turbo: 0, kg: 280, voice: 'V12', hush: 0.7 },
+  N74: { name: '6.6 Twin Turbo V12', cyl: 12, hp: 624, nm: 800, red: 6500, turbo: 0.24, kg: 290, voice: 'V12', hush: 0.6 },
+  N74S: { name: '6.75 Twin Turbo V12', cyl: 12, hp: 563, nm: 850, red: 6200, turbo: 0.24, kg: 290, voice: 'V12', hush: 0.6 },
+  W12: { name: '6.0 Twin Turbo W12', cyl: 12, hp: 626, nm: 820, red: 6300, turbo: 0.28, kg: 280, voice: 'W16', hush: 0.25 },
+  M279: { name: '6.0 Twin Turbo V12', cyl: 12, hp: 523, nm: 830, red: 6100, turbo: 0.26, kg: 285, voice: 'V12', hush: 0.5 },
+  M157: { name: '5.5 Twin Turbo V8', cyl: 8, cross: 1, hp: 536, nm: 760, red: 6500, turbo: 0.28, kg: 215, voice: 'LT2' },
+  EA825: { name: '4.0 Twin Turbo V8', cyl: 8, cross: 1, hp: 641, nm: 850, red: 6900, turbo: 0.3, kg: 220, voice: 'LT2' },
+  AE31: { name: '5.2 Twin Turbo V12', cyl: 12, hp: 600, nm: 700, red: 7000, turbo: 0.26, kg: 270, voice: 'V12', hush: 0.15 },
+  F136: { name: '4.7 V8', cyl: 8, cross: 1, hp: 454, nm: 520, red: 7500, turbo: 0, kg: 178, voice: 'COYOTE' },
+  M198: { name: '3.0 Straight Six', cyl: 6, hp: 212, nm: 275, red: 6200, turbo: 0, kg: 250, voice: 'S54', hush: 0.1 },
+  M158: { name: '6.0 Twin Turbo V12', cyl: 12, hp: 720, nm: 1000, red: 6600, turbo: 0.32, kg: 260, voice: 'V12' },
+  F140: { name: '6.3 V12 Hybrid', cyl: 12, hp: 950, nm: 900, red: 9200, turbo: 0, kg: 265, voice: 'V12' },
 };
-for (const k in ENGINES) ENGINES[k].id = k;
+for (const k in ENGINES) { ENGINES[k].id = k; ENGINES[k].voice ??= k; }
 // Engines that can be fitted to any car, with the crate price.
-export const SWAPS = { SR20: 9000, '13B': 14000, '2JZ': 24000, RB26: 26000, COYOTE: 28000, HEMI: 60000, V10: 110000, V12: 160000 };
+export const SWAPS = { SR20: 9000, '13B': 14000, '2JZ': 24000, RB26: 26000, COYOTE: 28000, HEMI: 60000, N74: 95000, V10: 110000, V12: 160000 };
 
 export const PARTS = {
   engine: { name: 'Engine', jp: 'エンジン', fx: 'Power', cost: 0.05, base: 900, lv: ['Stock', 'Cams + Head', 'Forged Internals', 'Stroker', 'Full Race'] },

@@ -92,7 +92,7 @@ export function rivalSetup(def, target, seed, look) {
 }
 // Picks cars whose stock rating sits just under the target.
 export function rivals(n, target, seed, skill) {
-  const r = rng(seed * 131 + 7), pool = CARS.map((d) => ({ d, k: rating(d, { parts: {}, tune: defaultTune() }) })).filter((c) => c.k <= target + 12 && c.k > target - 260).sort((a, b) => b.k - a.k).slice(0, 7), names = [...NAMES], out = [];
+  const r = rng(seed * 131 + 7), pool = CARS.filter((d) => !d.lux).map((d) => ({ d, k: rating(d, { parts: {}, tune: defaultTune() }) })).filter((c) => c.k <= target + 12 && c.k > target - 260).sort((a, b) => b.k - a.k).slice(0, 7), names = [...NAMES], out = [];
   let left = [...pool]; for (let i = 0; i < n; i++) { if (!left.length) left = [...pool]; const c = left.splice(Math.floor(r() * left.length), 1)[0] ?? { d: CARS[0] }; const name = names.splice(Math.floor(r() * names.length), 1)[0]; out.push({ name, id: c.d.id, setup: rivalSetup(c.d, target * lerp(0.95, 1.02, r()), seed * 17 + i + 1, null), skill: clamp(skill + (r() - 0.5) * 0.1, 0.1, 1) }); }
   return out;
 }

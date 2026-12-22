@@ -97,7 +97,7 @@ const LAMP = { v: 'attribute float size; attribute vec3 color; varying vec3 vC; 
 // Halos on a car's head and tail lights, placed from the lamp meshes themselves.
 export class LampGlow {
   constructor(view, lamp = '#fff4dc') {
-    const p = [], c = [], s = [], find = (name, col, size) => { const a = view.d.lamps[name]; if (!a) return; for (const k of [1, -1]) { p.push(k * a[0], a[1], a[2] + (name === 'head' ? 0.12 : -0.1)); c.push(...col); s.push(size); } };
+    const p = [], c = [], s = [], find = (name, col, size) => { const h = name === 'head', D = view.def, X = D.W * 0.36, Y = D.H * 0.44, a = view.d.lamps[name] ?? [X, Y, h ? view.pr.nose(X, Y) : view.pr.tail(X, Y)]; for (const k of [1, -1]) { p.push(k * a[0], a[1], a[2] + (h ? 0.12 : -0.1)); c.push(...col); s.push(size); } };
     find('head', new THREE.Color(lamp).toArray(), 1.5); find('tail', [1, 0.05, 0.03], 0.8);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(s, 1));
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { H: { value: 800 }, lv: { value: new THREE.Vector2(1, 1) } }, vertexShader: LAMP.v, fragmentShader: LAMP.f }); this.mesh = new THREE.Points(g, this.m); this.mesh.renderOrder = 6; this.mesh.frustumCulled = false; view.body.add(this.mesh);
@@ -143,6 +143,6 @@ export class Trail {
     if (far) return;
     // exhaust: flames on nitro, pops on the overrun and between gears
     this.pop -= dt; const shift = c.gear > this.gear && c.d.hp > 220, lift = c.in.gas < 0.1 && this.gas > 0.7 && c.rpm > c.d.red * 0.6; this.gear = c.gear; this.gas = lerp(this.gas ?? 0, c.in.gas, 0.3); let bang = 0; if ((shift || (lift && Math.random() < 0.2)) && this.pop < 0) { bang = 1; this.pop = 0.3; this.bang = true; }
-    if (bang || c.nosOn) for (const e of this.ex) { const lz = -(c.def.L - c.def.FO - c.d.WB / 2) + 0.02, lx = e[0], x = c.x + k * lx + s * lz, z = c.z - s * lx + k * lz, y = q.y + e[1] - c.pitch * lz * -1; for (let j = 0; j < (bang ? 5 : 2); j++) { const u = 2.5 + Math.random() * (c.nosOn ? 6 : 3), hot = c.nosOn && !bang ? [0.35, 0.75, 2.6] : [2.6, 1.05, 0.28]; fx.fire.add(x, y, z, c.wx - s * u, 0.4, c.wz - k * u, 0.07 + Math.random() * 0.08, 0.1, 0.17, 0.9, ...hot, 0, 0.12); } }
+    if (bang || c.nosOn) for (const e of this.ex) { const lz = e[3] ?? -(c.def.L - c.def.FO - c.d.WB / 2) + 0.02, lx = e[0], x = c.x + k * lx + s * lz, z = c.z - s * lx + k * lz, y = q.y + e[1] - c.pitch * lz * -1; for (let j = 0; j < (bang ? 5 : 2); j++) { const u = 2.5 + Math.random() * (c.nosOn ? 6 : 3), hot = c.nosOn && !bang ? [0.35, 0.75, 2.6] : [2.6, 1.05, 0.28]; fx.fire.add(x, y, z, c.wx - s * u, 0.4, c.wz - k * u, 0.07 + Math.random() * 0.08, 0.1, 0.17, 0.9, ...hot, 0, 0.12); } }
   }
 }

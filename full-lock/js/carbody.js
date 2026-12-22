@@ -15,19 +15,8 @@ export const CHARTS = {
   wing: { x: 1393, y: 834, w: 605, h: 220, mw: 2.24, mh: 0.815 },
   flat: { x: 1393, y: 1070, w: 605, h: 350, mw: 2.24, mh: 1.33 },
 };
-// Chart metres -> atlas pixels. Side views measure s along the car; front/rear/top measure across from the centre line.
-export function chartPx(chart, a, b, L) {
-  const c = CHARTS[chart];
-  switch (chart) {
-    case 'left': return [c.x + a * P, c.y + c.h - b * P];
-    case 'right': return [c.x + (L - a) * P, c.y + c.h - b * P];
-    case 'top': return [c.x + a * P, c.y + c.h / 2 + b * P];      // b = x (left +): the car's right side is up
-    case 'front': return [c.x + c.w / 2 + a * P, c.y + c.h - b * P];
-    case 'rear': return [c.x + c.w / 2 - a * P, c.y + c.h - b * P];
-    case 'wing': return [c.x + c.w / 2 + a * P, c.y + b * P];
-    default: return [c.x + c.w / 2, c.y + c.h / 2];
-  }
-}
+// Pixels to the metre on one car's canvas. Cars too long or too tall for the charts are laid out a little smaller; the wing chart never is.
+export const ppmOf = (def) => P * Math.min(1, 5.1 / def.L, 1.5 / def.H);
 
 const cross = (v) => {
   const ax = v[1].x - v[0].x, ay = v[1].y - v[0].y, az = v[1].z - v[0].z, bx = v[2].x - v[0].x, by = v[2].y - v[0].y, bz = v[2].z - v[0].z;

@@ -4,7 +4,8 @@
 // Vertices carry position, normal + baked shade, and for the solid parts a colour, roughness, metalness and lamp kind.
 import * as THREE from '../vendor/three.module.min.js';
 import { MeshoptDecoder as D } from '../vendor/meshopt_decoder.js';
-import { ATLAS, CHARTS } from './carbody.js';
+import { ATLAS, CHARTS, ppmOf } from './carbody.js';
+import { CAR } from './cars.js';
 import { clamp, lerp, mesh, smooth } from './util.js';
 
 export const SCALE = 3.2, WHEEL_SCALE = 1.05;
@@ -26,7 +27,7 @@ async function unpack(buf) {
   { const { NS, NX, NY, at } = h.prof, q = new Int16Array(raw(at).slice().buffer); let o = 0; const cut = (len) => { const r = q.subarray(o, o + len); o += len; return r; }; d.tab = { top: cut(NS * NX), side: cut(NS * NY), front: cut(NY * NX), rear: cut(NY * NX), sill: cut(NS), lipF: cut(NX * 2), lipR: cut(NX * 2) }; }
   if (h.tex) { const im = await createImageBitmap(new Blob([raw(h.tex)], { type: 'image/webp' })); d.map = new THREE.Texture(im); d.map.flipY = false; d.map.colorSpace = THREE.SRGBColorSpace; d.map.anisotropy = 4; d.map.generateMipmaps = true; d.map.minFilter = THREE.LinearMipmapLinearFilter; d.map.needsUpdate = true; }
   // where the lamps are, for their glow at night, and where a factory wing sits
-  { const g = d.geo.detail, p = g.attributes.position, m = g.attributes.aM.array, sum = { 1: [0, 0, 0, 0], 2: [0, 0, 0, 0] }; for (let i = 0; i < p.count; i++) { const s = sum[m[i * 4 + 2]]; if (!s || p.getX(i) <= 0.04) continue; s[0] += p.getX(i); s[1] += p.getY(i); s[2] += p.getZ(i); s[3]++; } d.lamps = {}; for (const [k, name] of [[1, 'head'], [2, 'tail']]) if (sum[k][3] > 3) d.lamps[name] = sum[k].slice(0, 3).map((v) => v / sum[k][3] * SCALE); }
+  d.lamps = {}; for (const [k, name, end] of [[1, 'head', 1], [2, 'tail', -1]]) { let best = [0, 0, 0, 3]; for (const g of [d.geo.detail, d.geo.lens]) { if (!g) continue; const p = g.attributes.position, m = g.attributes.aM.array, s = [0, 0, 0, 0]; for (let i = 0; i < p.count; i++) if (m[i * 4 + 2] === k && p.getX(i) > 0.04 && p.getZ(i) * end > 0) { s[0] += p.getX(i); s[1] += p.getY(i); s[2] += p.getZ(i); s[3]++; } if (s[3] > best[3]) best = s; } if (best[3] > 3) d.lamps[name] = best.slice(0, 3).map((v) => v / best[3] * SCALE); }
   { const g = d.geo.paint, p = g.attributes.position, m = g.attributes.aM.array; let a = 9, b = -9, n = 0; for (let i = 0; i < p.count; i++) if (m[i * 4 + 3] > 127) { const z = p.getZ(i) * SCALE; a = Math.min(a, z); b = Math.max(b, z); n++; } d.wing = n ? { z: (a + b) / 2, chord: Math.max(0.15, b - a) } : null; }
   return d;
 }
@@ -34,8 +35,8 @@ export function load(name) {
   let p = files.get(name); if (!p) { p = D.ready.then(() => mesh(`cars/${name}`)).then(unpack).then((d) => { done.set(name, d); return d; }); files.set(name, p); p.catch(() => files.delete(name)); } return p;
 }
 export const peek = (name) => done.get(name) ?? null;
-// The rim a setup asks for: a model's own wheel ("m:ae86"), the car's factory wheel, or a style built in code.
-export const rimModel = (id, style) => (style === 'stock' ? id : style?.startsWith('m:') ? style.slice(2) : null);
+// The rim a setup asks for: a model's own wheel ("m:ae86"), the car's factory wheel (some share one), or a style built in code.
+export const rimModel = (id, style) => (style === 'stock' ? CAR[id]?.rimOf ?? id : style?.startsWith('m:') ? style.slice(2) : null);
 // Gets everything needed to draw a car. Falls back on the light body if the full one can't be had.
 export async function loadCar(id, setup, small = false) {
   const names = small ? [`${id}.s`, id] : [id, `${id}.s`], rim = rimModel(id, setup?.rim?.style), body = load(names[0]).catch(() => load(names[1]));
@@ -55,26 +56,27 @@ const AO = `{ float dnv = saturate(dot(normal, normalize(vViewPosition))), ao = 
 const px = ATLAS.ppm.toFixed(1), C = CHARTS, W = ATLAS.w.toFixed(1), H = ATLAS.h.toFixed(1), f1 = (v) => v.toFixed(1);
 // Which flat view of the car a point belongs to. Kept in step with `panelUv` below.
 const SKIN = `uniform vec4 uCar; uniform vec2 uWb; vec2 atl(int k, vec3 p, float o) {
- if (k == 0) return vec2(-p.z * ${px} + o * (${f1(C.left.x)} + uCar.x * ${px}), -p.y * ${px} + o * ${f1(C.left.y + C.left.h)});
- if (k == 1) return vec2(p.z * ${px} + o * (${f1(C.right.x)} + (uCar.y - uCar.x) * ${px}), -p.y * ${px} + o * ${f1(C.right.y + C.right.h)});
- if (k == 2) return vec2(-p.z * ${px} + o * (${f1(C.top.x)} + uCar.x * ${px}), p.x * ${px} + o * ${f1(C.top.y + C.top.h / 2)});
- if (k == 3) return vec2(p.x * ${px} + o * ${f1(C.front.x + C.front.w / 2)}, -p.y * ${px} + o * ${f1(C.front.y + C.front.h)});
- if (k == 4) return vec2(-p.x * ${px} + o * ${f1(C.rear.x + C.rear.w / 2)}, -p.y * ${px} + o * ${f1(C.rear.y + C.rear.h)});
+ if (k == 0) return vec2(-p.z * uCar.z + o * (${f1(C.left.x)} + uCar.x * uCar.z), -p.y * uCar.z + o * ${f1(C.left.y + C.left.h)});
+ if (k == 1) return vec2(p.z * uCar.z + o * (${f1(C.right.x)} + (uCar.y - uCar.x) * uCar.z), -p.y * uCar.z + o * ${f1(C.right.y + C.right.h)});
+ if (k == 2) return vec2(-p.z * uCar.z + o * (${f1(C.top.x)} + uCar.x * uCar.z), p.x * uCar.z + o * ${f1(C.top.y + C.top.h / 2)});
+ if (k == 3) return vec2(p.x * uCar.z + o * ${f1(C.front.x + C.front.w / 2)}, -p.y * uCar.z + o * ${f1(C.front.y + C.front.h)});
+ if (k == 4) return vec2(-p.x * uCar.z + o * ${f1(C.rear.x + C.rear.w / 2)}, -p.y * uCar.z + o * ${f1(C.rear.y + C.rear.h)});
  return vec2(p.x * ${px} + o * ${f1(C.wing.x + C.wing.w / 2)}, -p.z * uWb.y + o * (${f1(C.wing.y + C.wing.h / 2)} + uWb.x * uWb.y)); }
 vec4 box(int k) { return k == 0 ? vec4(${[C.left.x, C.left.y, C.left.x + C.left.w, C.left.y + C.left.h].map(f1)}) : k == 1 ? vec4(${[C.right.x, C.right.y, C.right.x + C.right.w, C.right.y + C.right.h].map(f1)}) : k == 2 ? vec4(${[C.top.x, C.top.y, C.top.x + C.top.w, C.top.y + C.top.h].map(f1)}) : k == 3 ? vec4(${[C.front.x, C.front.y, C.front.x + C.front.w, C.front.y + C.front.h].map(f1)}) : k == 4 ? vec4(${[C.rear.x, C.rear.y, C.rear.x + C.rear.w, C.rear.y + C.rear.h].map(f1)}) : vec4(${[C.wing.x, C.wing.y, C.wing.x + C.wing.w, C.wing.y + C.wing.h].map(f1)}); }
 int chart(vec3 p, vec3 n, float wing) { vec3 a = abs(n); float s = uCar.x - p.z; if (wing > .5) return a.y > a.x ? 5 : (p.x > 0. ? 0 : 1); if (n.y > max(a.x, a.z) && p.y > .5) return 2; if (s < .95 && (n.z > a.x || (a.y > a.x && s < .4))) return 3; if (s > uCar.y - .95 && (-n.z > a.x || (a.y > a.x && s > uCar.y - .4))) return 4; return p.x > 0. ? 0 : 1; }
 `;
 const MAP = `{ int k = chart(vO, normalize(vNo), vWg); vec4 b = box(k); vec2 t = clamp(atl(k, vO, 1.), b.xy + 2., b.zw - 2.), gx = atl(k, dFdx(vO), 0.), gy = atl(k, dFdy(vO), 0.), m = vec2(1. / ${W}, -1. / ${H}); diffuseColor *= textureGrad(map, vec2(t.x / ${W}, 1. - t.y / ${H}), gx * m, gy * m); }`;
-export function panelUv(p, n, wing, d, L) {
-  const a = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)], P = ATLAS.ppm, zF = d.size.hi[2], s = zF - p.z; let k = p.x > 0 ? 'left' : 'right'; if (wing && d.wing) k = a[1] > a[0] ? 'wing' : k; else if (n.y > Math.max(a[0], a[2]) && p.y > 0.5) k = 'top'; else if (s < 0.95 && (n.z > a[0] || (a[1] > a[0] && s < 0.4))) k = 'front'; else if (s > L - 0.95 && (-n.z > a[0] || (a[1] > a[0] && s > L - 0.4))) k = 'rear';
-  const c = C[k], x = k === 'left' ? c.x + s * P : k === 'right' ? c.x + (L - s) * P : k === 'top' ? c.x + s * P : k === 'rear' ? c.x + c.w / 2 - p.x * P : c.x + c.w / 2 + p.x * P, y = k === 'top' ? c.y + c.h / 2 + p.x * P : k === 'wing' ? c.y + c.h / 2 + (d.wing.z - p.z) * wingPx(d) : c.y + c.h - p.y * P;
+export function panelUv(p, n, wing, d, { L, H }) {
+  const ppm = ppmOf({ L, H });
+  const a = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)], zF = d.size.hi[2], s = zF - p.z; let k = p.x > 0 ? 'left' : 'right'; if (wing && d.wing) k = a[1] > a[0] ? 'wing' : k; else if (n.y > Math.max(a[0], a[2]) && p.y > 0.5) k = 'top'; else if (s < 0.95 && (n.z > a[0] || (a[1] > a[0] && s < 0.4))) k = 'front'; else if (s > L - 0.95 && (-n.z > a[0] || (a[1] > a[0] && s > L - 0.4))) k = 'rear';
+  const c = C[k], P = k === 'wing' ? ATLAS.ppm : ppm, x = k === 'left' ? c.x + s * P : k === 'right' ? c.x + (L - s) * P : k === 'top' ? c.x + s * P : k === 'rear' ? c.x + c.w / 2 - p.x * P : c.x + c.w / 2 + p.x * P, y = k === 'top' ? c.y + c.h / 2 + p.x * P : k === 'wing' ? c.y + c.h / 2 + (d.wing.z - p.z) * wingPx(d) : c.y + c.h - p.y * P;
   return new THREE.Vector2(clamp(x, c.x + 2, c.x + c.w - 2) / ATLAS.w, 1 - clamp(y, c.y + 2, c.y + c.h - 2) / ATLAS.h);
 }
 const wingPx = (d) => C.wing.h * 0.8 / (d.wing.chord * 1.1);
 
 // One set of materials per car on screen. `cheap` leaves out the clear coat for small phones and distant rivals.
 export function skins(d, def, cheap) {
-  const u = { uFl: { value: new THREE.Vector4(def.WB / 2, -def.WB / 2, 0, 0) }, uAr: { value: new THREE.Vector4(0.36, 0.36, 0.32, 0.6) }, uWing: { value: 1 }, uCar: { value: new THREE.Vector4(d.size.hi[2], def.L, 0, 0) }, uWb: { value: new THREE.Vector2(d.wing?.z ?? 0, d.wing ? wingPx(d) : 1) }, uLamp: { value: new THREE.Vector4(0.1, 0.12, 0.1, 0.05) }, uHead: { value: new THREE.Color('#fff4dc') }, uAtlas: { value: d.map ?? null } };
+  const u = { uFl: { value: new THREE.Vector4(def.WB / 2, -def.WB / 2, 0, 0) }, uAr: { value: new THREE.Vector4(0.36, 0.36, 0.32, 0.6) }, uWing: { value: 1 }, uCar: { value: new THREE.Vector4(d.size.hi[2], def.L, ppmOf(def), 0) }, uWb: { value: new THREE.Vector2(d.wing?.z ?? 0, d.wing ? wingPx(d) : 1) }, uLamp: { value: new THREE.Vector4(0.1, 0.12, 0.1, 0.05) }, uHead: { value: new THREE.Color('#fff4dc') }, uAtlas: { value: d.map ?? null } };
   const patch = (m, key, fn) => { m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); fn(s); }; m.customProgramCacheKey = () => key; return m; }, Std = THREE.MeshStandardMaterial, Phys = cheap ? Std : THREE.MeshPhysicalMaterial, frag = (s, head) => { s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VARY}${head}`).replace('#include <aomap_fragment>', AO); };
   const skin = patch(new Phys(cheap ? {} : { clearcoatRoughness: 0.03 }), 'skin' + cheap, (s) => { s.vertexShader = vert(s.vertexShader); frag(s, SKIN); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', MAP); });
   const SV = 'attribute vec4 aC; varying vec4 vC; varying vec2 vM; flat varying float vK;', SF = 'varying vec4 vC; varying vec2 vM; flat varying float vK; uniform vec4 uLamp; uniform vec3 uHead; vec3 lin3(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }\n', tx = !!d.map;

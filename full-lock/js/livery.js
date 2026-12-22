@@ -1,6 +1,6 @@
 // Everything that ends up as paint: base colours, one-tap designs, decals and body details, drawn on the livery atlas.
 import * as THREE from '../vendor/three.module.min.js';
-import { ATLAS, CHARTS, chartPx, roundPoly } from './carbody.js';
+import { ATLAS, CHARTS, ppmOf, roundPoly } from './carbody.js';
 import { TAU, clamp, lerp, mix, luma, rng, alpha } from './util.js';
 
 const P = ATLAS.ppm;
@@ -174,6 +174,13 @@ export const DESIGNS = {
   rally: { name: 'Rally', n: 3, d: (v, L, W, H, c) => {
     v.side((x) => { x.fillStyle = c[1]; poly(x, [[0, 0], [0, 0.5], [L * 0.34, 0.6], [L * 0.52, 0]]); x.fillStyle = c[2]; poly(x, [[L * 0.36, 0.6], [L * 0.4, 0.62], [L * 0.58, 0], [L * 0.54, 0]]); poly(x, [[L * 0.42, 0.63], [L * 0.44, 0.64], [L * 0.62, 0], [L * 0.6, 0]]); });
     v.front((x) => { x.fillStyle = c[1]; x.fillRect(-W, 0, W * 2, H); }); v.top((x) => { x.fillStyle = c[1]; poly(x, [[0, -W], [0, W], [L * 0.2, W], [L * 0.29, 0], [L * 0.2, -W]]); x.fillStyle = c[2]; x.lineWidth = 0.06; x.strokeStyle = c[2]; x.beginPath(); x.moveTo(L * 0.22, -W); x.lineTo(L * 0.31, 0); x.lineTo(L * 0.22, W); x.stroke(); }); } },
+  twotone: { name: 'Two-Tone', n: 3, d: (v, L, W, H, c) => {
+    // bonnet, roof and boot in the first colour, the flanks in the second, parted by a hand-painted line that falls gently to the tail
+    const y0 = Math.min(H * 0.6, 1.0), y1 = y0 - 0.035, k = (s) => lerp(y0, y1, clamp(s / L, 0, 1)), low = (x, a, b) => { x.fillStyle = c[1]; x.fillRect(-W, -0.2, W * 2, a + 0.2); x.fillStyle = c[2]; x.fillRect(-W, a - 0.034, W * 2, b); };
+    v.side((x) => { x.fillStyle = c[1]; poly(x, [[-0.1, -0.2], [-0.1, k(0)], [L + 0.1, k(L)], [L + 0.1, -0.2]]); x.fillStyle = c[2]; poly(x, [[-0.1, k(0) - 0.034], [-0.1, k(0) - 0.023], [L + 0.1, k(L) - 0.023], [L + 0.1, k(L) - 0.034]]); });
+    v.front((x) => low(x, y0, 0.011)); v.rear((x) => low(x, y1, 0.011));
+    // bumper tops and arch lips face the sky but belong to the lower colour
+    v.top((x) => { x.fillStyle = c[1]; x.fillRect(-0.2, -W, 0.3, W * 2); x.fillRect(L - 0.12, -W, 0.4, W * 2); for (const k of [-W, W - 0.17]) x.fillRect(-0.2, k, L + 0.4, 0.17); }); } },
   split: { name: 'Half & Half', n: 2, d: (v, L, W, H, c) => { v.top((x) => { x.fillStyle = c[1]; x.fillRect(0, 0, L, W); }); v.left((x) => { x.fillStyle = c[1]; x.fillRect(0, 0, L, H * 1.2); }); v.front((x) => { x.fillStyle = c[1]; x.fillRect(0, 0, W, H); }); v.rear((x) => { x.fillStyle = c[1]; x.fillRect(0, 0, W, H); }); } },
   spine: { name: 'Racing Spine', n: 3, d: (v, L, W, H, c) => {
     v.top((x) => { x.fillStyle = c[1]; x.fillRect(0, -0.36, L, 0.72); x.fillStyle = c[2]; x.fillRect(0, 0.4, L, 0.03); x.fillRect(0, -0.43, L, 0.03); }); for (const k of ['front', 'rear']) v[k]((x) => { x.fillStyle = c[1]; x.fillRect(-0.36, 0, 0.72, H); x.fillStyle = c[2]; x.fillRect(0.4, 0, 0.03, H); x.fillRect(-0.43, 0, 0.03, H); });
@@ -193,7 +200,7 @@ export const defaultLivery = (color = '#e0102c') => ({ design: 'none', colors: [
 // ---------- painter ----------
 export class Painter {
   constructor(def, scale = 1) {
-    this.def = def; this.scale = scale;
+    this.def = def; this.scale = scale; this.ppm = ppmOf(def);
     this.canvas = document.createElement('canvas'); this.canvas.width = ATLAS.w * scale; this.canvas.height = ATLAS.h * scale;
     this.ctx = this.canvas.getContext('2d');
     this.texture = new THREE.CanvasTexture(this.canvas); this.texture.colorSpace = THREE.SRGBColorSpace; this.texture.anisotropy = 4;
@@ -201,11 +208,11 @@ export class Painter {
   }
   // Calls fn with a metre-space context for one chart.
   view(ctx, chart, fn) {
-    const c = CHARTS[chart], S = this.scale, L = this.def.L; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const c = CHARTS[chart], S = this.scale, L = this.def.L, Q = chart === 'wing' ? P : this.ppm; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.beginPath(); ctx.rect(c.x * S, c.y * S, c.w * S, c.h * S); ctx.clip();
-    const k = P * S;
+    const k = Q * S;
     if (chart === 'left') ctx.setTransform(k, 0, 0, -k, c.x * S, (c.y + c.h) * S);
-    else if (chart === 'right') ctx.setTransform(-k, 0, 0, -k, (c.x + L * P) * S, (c.y + c.h) * S);
+    else if (chart === 'right') ctx.setTransform(-k, 0, 0, -k, (c.x + L * Q) * S, (c.y + c.h) * S);
     else if (chart === 'top') ctx.setTransform(k, 0, 0, k, c.x * S, (c.y + c.h / 2) * S);
     else if (chart === 'front') ctx.setTransform(k, 0, 0, -k, (c.x + c.w / 2) * S, (c.y + c.h) * S);
     else if (chart === 'rear') ctx.setTransform(-k, 0, 0, -k, (c.x + c.w / 2) * S, (c.y + c.h) * S);
@@ -270,7 +277,7 @@ export class Painter {
   }
   // Dashed frame round the selected decal, drawn straight onto the paint.
   outline(ctx, d) {
-    const S = P * this.scale; this.decal(ctx, d, (x) => { const [w, h] = decalBox(d), g = 0.012 / d.s; x.beginPath(); x.rect(-w - g / (d.w ?? 1), -h - g, (w + g / (d.w ?? 1)) * 2, (h + g) * 2); x.setTransform(S, 0, 0, S, 0, 0); x.lineWidth = 0.013; x.strokeStyle = '#14151a'; x.stroke(); x.setLineDash([0.045, 0.035]); x.strokeStyle = '#ffffff'; x.stroke(); });
+    const S = (d.p === 'wing' ? P : this.ppm) * this.scale; this.decal(ctx, d, (x) => { const [w, h] = decalBox(d), g = 0.012 / d.s; x.beginPath(); x.rect(-w - g / (d.w ?? 1), -h - g, (w + g / (d.w ?? 1)) * 2, (h + g) * 2); x.setTransform(S, 0, 0, S, 0, 0); x.lineWidth = 0.013; x.strokeStyle = '#14151a'; x.stroke(); x.setLineDash([0.045, 0.035]); x.strokeStyle = '#ffffff'; x.stroke(); });
   }
   // Repaints everything. While a decal is being dragged only the decals change, so the rest is kept in layers.
   paint(lv, kit = {}, fast = false) {
@@ -291,15 +298,15 @@ export class Painter {
 
 // Turns a hit on the body texture back into a panel and decal position.
 export function hitPanel(uv, def) {
-  const px = uv.x * ATLAS.w, py = (1 - uv.y) * ATLAS.h;
+  const px = uv.x * ATLAS.w, py = (1 - uv.y) * ATLAS.h, Q = ppmOf(def);
   for (const [name, c] of Object.entries(CHARTS)) {
     if (px < c.x || px > c.x + c.w || py < c.y || py > c.y + c.h) continue;
-    const a = (px - c.x) / P, b = (c.y + c.h - py) / P;
+    const a = (px - c.x) / Q, b = (c.y + c.h - py) / Q;
     if (name === 'left') return { p: 'side', on: 1, x: a / def.L, y: b / def.H };
     if (name === 'right') return { p: 'side', on: 2, x: (def.L - a) / def.L, y: b / def.H };
-    if (name === 'top') return { p: 'top', x: a / def.L, y: ((py - c.y - c.h / 2) / P) / (def.W / 2) };
-    if (name === 'front') return { p: 'front', x: ((px - c.x - c.w / 2) / P) / (def.W / 2), y: b / def.H };
-    if (name === 'rear') return { p: 'rear', x: -((px - c.x - c.w / 2) / P) / (def.W / 2), y: b / def.H };
+    if (name === 'top') return { p: 'top', x: a / def.L, y: ((py - c.y - c.h / 2) / Q) / (def.W / 2) };
+    if (name === 'front') return { p: 'front', x: ((px - c.x - c.w / 2) / Q) / (def.W / 2), y: b / def.H };
+    if (name === 'rear') return { p: 'rear', x: -((px - c.x - c.w / 2) / Q) / (def.W / 2), y: b / def.H };
     if (name === 'wing') return { p: 'wing', x: ((px - c.x - c.w / 2) / P) / (def.W / 2), y: ((py - c.y - c.h / 2) / P) / 0.3 };
   }
   return null;
@@ -319,13 +326,15 @@ export function decalAt(lv, hit, def, slack = 0.03) {
   }
   return -1;
 }
+// How many metres of ground the baked side picture of a car shows: long and tall cars stand a little further back.
+export const sideView = (def) => Math.max(5.2, def.L + 0.12, def.H * 2.95);
 // Side view of a car wearing a design, for the picker: the design is drawn flat, then shaded with a baked picture of the car.
 const sides = new Map(), pic = (src) => { let p = sides.get(src); if (!p) { p = new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => { sides.delete(src); res(null); }; i.src = src; }); sides.set(src, p); } return p; };
 // With `foot` it also wears its stickers and stands that many pixels above the lower edge.
 export function designThumb(key, lv, def, w = 132, h = 46, foot = 0) {
   const c = document.createElement('canvas'), k = 2, D = foot ? lv.decals.filter((d) => d.p === 'side' && d.on & 1) : []; c.width = w * k; c.height = h * k;
   Promise.all([pic(`img/side/${def.id}.webp`), pic(`img/side/${def.id}-m.webp`), ...D.map((d) => d.src && loadImage(d.src).done)]).then(([lit, mask]) => {
-    if (!lit || !mask) return; const { L, H } = def, x = c.getContext('2d'), t = document.createElement('canvas'), W2 = c.width, H2 = Math.round(W2 * lit.height / lit.width), y0 = c.height - H2 - foot * k; t.width = W2; t.height = H2; const g = t.getContext('2d'), z = W2 / 5.2, x0 = (5.2 - L) / 2, no = () => {}, put = (fn) => { g.save(); fn(g); g.restore(); };
+    if (!lit || !mask) return; const { L, H } = def, x = c.getContext('2d'), t = document.createElement('canvas'), W2 = c.width, H2 = Math.round(W2 * lit.height / lit.width), y0 = c.height - H2 - foot * k; t.width = W2; t.height = H2; const g = t.getContext('2d'), V = sideView(def), z = W2 / V, x0 = (V - L) / 2, no = () => {}, put = (fn) => { g.save(); fn(g); g.restore(); };
     g.setTransform(z, 0, 0, -z, x0 * z, H2 - 0.04 * z); g.fillStyle = lv.colors[0]; g.fillRect(-1, -1, L + 2, H + 2); (DESIGNS[key] ?? DESIGNS.none).d({ side: put, left: put, right: no, top: no, front: no, rear: no, wing: no }, L, def.W / 2 + 0.12, H, lv.colors);
     for (const d of D) put((q) => { q.translate(d.x * L, d.y * H); q.scale(1, -1); q.rotate(d.r ?? 0); q.scale(d.s * (d.w ?? 1) * (d.fx ? -1 : 1), d.s); drawDecal(q, d); });
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0, W2, H2); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, W2, H2); g.globalCompositeOperation = 'multiply'; g.drawImage(lit, 0, 0, W2, H2); g.globalCompositeOperation = 'destination-in'; g.drawImage(lit, 0, 0, W2, H2); x.drawImage(t, 0, y0);
