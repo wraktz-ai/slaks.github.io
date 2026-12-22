@@ -136,6 +136,9 @@ export const CREDITS = [
   ['People', 'Posed, made lighter and recoloured. Copyright (c) 2020 Microsoft, MIT License. The licence text is in CREDITS.md.', [
     ['Rocketbox Avatar Library', 'Microsoft', 'mit', 'github.com/microsoft/Microsoft-Rocketbox'],
   ]],
+  ['Hands in VR', 'Dressed in gloves and made to hold a wheel. Copyright (c) 2019 Amazon, MIT License. The licence text is in CREDITS.md.', [
+    ['WebXR Input Profiles, generic hand', 'Amazon', 'mit', 'github.com/immersive-web/webxr-input-profiles'],
+  ]],
   ['Skies, ground, plants and rooms', 'Made smaller and turned into game textures and models.', [
     ['Driving school', 'Poly Haven', '0', 'polyhaven.com/a/driving_school'],
     ['Alps field', 'Poly Haven', '0', 'polyhaven.com/a/alps_field'],

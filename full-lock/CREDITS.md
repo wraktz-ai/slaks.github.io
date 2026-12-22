@@ -166,6 +166,14 @@ Posed, made lighter and recoloured. Copyright (c) 2020 Microsoft, MIT License. T
 | --- | --- | --- |
 | [Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | [MIT](https://opensource.org/license/mit) |
 
+## Hands in VR
+
+Dressed in gloves and made to hold a wheel. Copyright (c) 2019 Amazon, MIT License. The licence text is in CREDITS.md.
+
+| Title | By | Licence |
+| --- | --- | --- |
+| [WebXR Input Profiles, generic hand](https://github.com/immersive-web/webxr-input-profiles) | Amazon | [MIT](https://opensource.org/license/mit) |
+
 ## Skies, ground, plants and rooms
 
 Made smaller and turned into game textures and models.
@@ -228,6 +236,16 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## MIT License for the hands in VR
+
+Copyright (c) 2019 Amazon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## Code and fonts
 
-The game draws with three.js (MIT License). Players on the website meet through Trystero by Dan Motzenbecker, which contains noble-secp256k1 by Paul Miller (both MIT License). The licences of the code libraries are in `vendor/`, those of the fonts in `fonts/LICENSES.txt`.
+The game draws with three.js (MIT License). Players on the website meet through Trystero by Dan Motzenbecker, which contains noble-secp256k1 by Paul Miller (both MIT License). The roads of the open world are filled in with Delaunator by Mapbox (ISC License). The licences of the code libraries are in `vendor/`, those of the fonts in `fonts/LICENSES.txt`.

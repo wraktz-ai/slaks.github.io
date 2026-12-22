@@ -1,35 +1,26 @@
-// Hands inside a headset: controllers and tracked hands, what their buttons do, the pointer, and the gloves one sees.
+// Hands inside a headset: controllers and tracked hands, what their buttons do, how they steer, and the pointer. What one sees of them is in vrarms.js.
 import * as THREE from '../vendor/three.module.min.js';
-import { Soup, mat, rgb } from './carbody.js';
+import { Arms, loadHand } from './vrarms.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 
-const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), JOINTS = ['wrist', 'middle-finger-metacarpal', 'middle-finger-phalanx-proximal', 'index-finger-phalanx-proximal', 'pinky-finger-phalanx-proximal', 'index-finger-tip', 'thumb-tip', 'middle-finger-tip'];
-export const LOCK = 2.2; // how far the wheel turns to each side, in radians
-
-// ---------- gloves ----------
-// A fist around a rod that runs along z, thumb towards -z, knuckles towards -y, back of the hand towards +x: a right hand.
-function bone(S, a, b, r, col, r2 = r) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(), g = new THREE.CapsuleGeometry(1, 1, 4, 10); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), t = y > 0 ? 1 : 0, q = t ? r2 : r; p.setXYZ(i, p.getX(i) * q, t ? L / 2 + (y - 0.5) * q : -L / 2 + (y + 0.5) * q, p.getZ(i) * q); } g.computeVertexNormals(); S.add(g, col, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()), new THREE.Vector3(1, 1, 1))); }
-export function glove(side, { skin = '#1a1a1e', trim = '#c8102e', cuff = '#c8102e' } = {}) {
-  const S = new Soup(), k = rgb(skin), t = rgb(trim), c = rgb(cuff), z = (i) => -0.034 + i * 0.0225, len = [1, 1.08, 1.02, 0.86];
-  const palm = new THREE.SphereGeometry(1, 16, 12), P = palm.attributes.position; for (let i = 0; i < P.count; i++) { const f = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e); P.setXYZ(i, f(P.getX(i), 0.8) * 0.0165, f(P.getY(i), 0.6) * 0.047, f(P.getZ(i), 0.55) * 0.045); } palm.computeVertexNormals(); S.add(palm, k, mat(0.031, 0.012, 0.001, 0, 0, -0.1)); S.add(palm, t, mat(0.0345, 0.012, 0.001, 0, 0, -0.1, 0.86, 0.72, 0.4));
-  for (let i = 0; i < 4; i++) { const l = len[i], q = z(i); bone(S, [0.03, -0.028, q], [0.008, -0.05 * l, q], 0.0104, k); bone(S, [0.008, -0.05 * l, q], [-0.021, -0.036 * l, q], 0.0098, k); bone(S, [-0.021, -0.036 * l, q], [-0.024, -0.012, q + 0.001], 0.0092, k, 0.0082); }
-  bone(S, [0.022, 0.026, -0.036], [0.001, 0.008, -0.056], 0.0125, k, 0.0115); bone(S, [0.001, 0.008, -0.056], [-0.019, -0.016, -0.054], 0.0112, k, 0.0098);
-  bone(S, [0.034, 0.05, 0.003], [0.037, 0.082, 0.007], 0.0285, k, 0.031); bone(S, [0.037, 0.078, 0.007], [0.038, 0.094, 0.009], 0.0335, c, 0.0345);
-  const g = S.geometry(); if (side < 0) { g.scale(-1, 1, 1); const p = g.attributes.position.array, n = g.attributes.normal.array, w = (a, i) => { for (let j = 0; j < 3; j++) { const v = a[i + 3 + j]; a[i + 3 + j] = a[i + 6 + j]; a[i + 6 + j] = v; } }; for (let i = 0; i < p.length; i += 9) { w(p, i); w(n, i); } } return g;
-}
-// From the cuff to the elbow, one metre long along -y.
-export function sleeve({ cuff = '#c8102e' } = {}) { const g = new THREE.CylinderGeometry(0.0345, 0.052, 1, 14, 3, true); g.translate(0, -0.5, 0); const S = new Soup(); S.add(g, rgb(cuff)); return S.geometry(); }
+const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+export const LOCK = 2.6; // how far the wheel is seen to turn when nobody holds it, in radians
+// Calm, normal and quick steering. For full steering: how far the wheel has to be turned, how far two hands have to tip, both in radians.
+// Then how soft the middle is for those two and for the stick, and how fast the car follows the stick.
+const FEEL = [{ turn: 4.2, tip: 1.3, soft: 1.5, stick: 2.2, rate: 2.4 }, { turn: 2.8, tip: 1, soft: 1.35, stick: 1.85, rate: 3.2 }, { turn: 2.2, tip: 0.76, soft: 1.15, stick: 1.4, rate: 6 }];
+// numbers of some joints in the list of the WebXR standard
+const WRIST = 0, THUMB = 4, INDEX = 6, INDEX_TIP = 9, MIDDLE = 11, MIDDLE_TIP = 14, LITTLE = 21;
 
 // ---------- one hand's worth of input ----------
 class Side {
-  constructor(side) { this.side = side; this.src = null; this.on = false; this.o = V(); this.d = V(); this.p = V(); this.q = Q(); this.O = V(); this.D = V(); this.P = V(); this.R = Q(); this.b = []; this.was = []; this.x = this.y = 0; this.pinch = false; this.hand = false; this.grip = false; this.j = {}; }
+  constructor(side) { this.side = side; this.src = null; this.on = false; this.o = V(); this.d = V(); this.p = V(); this.q = Q(); this.O = V(); this.D = V(); this.P = V(); this.R = Q(); this.b = []; this.was = []; this.x = this.y = 0; this.pinch = false; this.hand = false; this.grip = false; this.J = null; this.see = {}; }
   down(i) { return this.b[i] > 0.5 && !(this.was[i] > 0.5); }
 }
 
 export class Hands {
   constructor(vr) {
-    this.vr = vr; this.L = new Side(1); this.R = new Side(-1); this.air = new Side(0); this.all = [this.R, this.L, this.air]; this.main = this.R; this.q = []; this.group = new THREE.Group(); this.flick = 0; this.roll = 0; this.held = null; this.grab = { L: null, R: null }; this.turn = 0;
-    const m = this.mat = new THREE.MeshLambertMaterial({ vertexColors: true }), arm = sleeve(); this.look = [1, -1].map((s) => { const g = new THREE.Mesh(glove(-s), m), a = new THREE.Mesh(arm, m); g.frustumCulled = a.frustumCulled = false; g.visible = a.visible = false; this.group.add(g, a); return { g, a, s, k: 0, p: V(), q: Q(), set: false }; });
+    this.vr = vr; this.L = new Side(1); this.R = new Side(-1); this.air = new Side(0); this.all = [this.R, this.L, this.air]; this.main = this.R; this.q = []; this.group = new THREE.Group(); this.flick = 0; this.roll = 0; this.held = null; this.grab = { L: null, R: null }; this.turn = 0; this.st = 0; this.was = 0; this.C = { p: V(), q: Q(), m: new THREE.Matrix4(), i: new THREE.Matrix4(), s: V() }; this.lean = V();
+    this.arms = null; loadHand().then((D) => { if (!this.gone) this.arms = new Arms(D); }, () => {});
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0011, 0.0022, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.dot = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: '#e0102c', transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.5, 20), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
     for (const [o, r] of [[this.beam, 950], [this.dot, 952], [this.ring, 951]]) { o.renderOrder = r; o.frustumCulled = false; o.visible = false; this.group.add(o); }
   }
@@ -47,10 +38,11 @@ export class Hands {
       const G = src.gamepad; if (G && !src.hand) { for (let i = 0; i < 6; i++) S.b[i] = G.buttons[i]?.value || (G.buttons[i]?.pressed ? 1 : 0) || 0; const n = G.axes.length > 3 ? 2 : 0; S.x = G.axes[n] ?? 0; S.y = G.axes[n + 1] ?? 0; } 
     }
   }
-  // A tracked hand has no grip of its own: work out where a rod in the fist would be.
+  // A tracked hand: every joint, and where a rod in the fist would be, because it has no grip of its own.
   joints(S, frame, hand, space) {
-    let n = 0; for (const k of JOINTS) { const j = hand.get(k), p = j && frame.getJointPose(j, space); if (!p) continue; const v = S.j[k] ??= V(); v.set(p.transform.position.x, p.transform.position.y, p.transform.position.z); n++; } if (n < JOINTS.length) { S.grip = false; return; }
-    const J = S.j, z = V().subVectors(J['pinky-finger-phalanx-proximal'], J['index-finger-phalanx-proximal']).normalize(), y = V().subVectors(J.wrist, J['middle-finger-phalanx-proximal']); y.addScaledVector(z, -y.dot(z)).normalize(); const x = V().crossVectors(y, z), M = new THREE.Matrix4().makeBasis(x, y, z); S.q.setFromRotationMatrix(M); S.p.copy(J['middle-finger-phalanx-proximal']).addScaledVector(x, S.side * 0.03).addScaledVector(y, 0.03); S.grip = true;
+    const J = S.J ??= { p: Array.from({ length: 25 }, V), q: Array.from({ length: 25 }, Q) }, m = S.m ??= new THREE.Matrix4(); if (S.of !== hand) { S.of = hand; S.sp = [...hand.values()].slice(0, 25); S.f = new Float32Array(400); } let ok = S.sp.length === 25;
+    if (ok && frame.fillPoses) { ok = frame.fillPoses(S.sp, space, S.f); if (ok) for (let i = 0; i < 25; i++) { m.fromArray(S.f, i * 16); J.p[i].setFromMatrixPosition(m); J.q[i].setFromRotationMatrix(m); } } else for (let i = 0; ok && i < 25; i++) { const p = frame.getJointPose(S.sp[i], space)?.transform; if (!p) ok = false; else { J.p[i].set(p.position.x, p.position.y, p.position.z); J.q[i].set(p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w); } } if (!ok) { S.grip = false; return; }
+    const P = J.p, z = V().subVectors(P[LITTLE], P[INDEX]).normalize(), y = V().subVectors(P[WRIST], P[MIDDLE]); y.addScaledVector(z, -y.dot(z)).normalize(); const x = V().crossVectors(y, z); S.q.setFromRotationMatrix(m.makeBasis(x, y, z)); S.p.copy(P[MIDDLE]).addScaledVector(x, S.side * 0.03).addScaledVector(y, 0.03); S.grip = true;
   }
   // From the player's room into the game's world, once the view has its place.
   lift() { const M = this.vr.rig.matrixWorld, q = this.vr.rig.quaternion; for (const S of this.all) { S.O.copy(S.o).applyMatrix4(M); S.D.copy(S.d).applyQuaternion(q); if (S.grip) { S.P.copy(S.p).applyMatrix4(M); S.R.copy(q).multiply(S.q); } } }
@@ -75,39 +67,41 @@ export class Hands {
 
   // ---------- behind the wheel ----------
   // Turns triggers, sticks and hands into steering and pedals. `rim`: the wheel in the world, or null when it is out of reach.
-  drive(dt, { rim, kind, manual, hot }) {
-    const { L, R, vr } = this, I = vr.app.input, on = I.on, out = { steer: null, gas: 0, brake: 0, hand: 0, nos: 0 }, two = (L.hand || R.hand) && !(L.on && !L.hand) && !(R.on && !R.hand);
+  drive(dt, { rim, kind, manual, hot, kmh = 0 }) {
+    const { L, R, vr } = this, I = vr.app.input, on = I.on, out = { steer: null, gas: 0, brake: 0, hand: 0, nos: 0 }, F = this.feel, fast = smooth(50, 210, kmh), two = (L.hand || R.hand) && !(L.on && !L.hand) && !(R.on && !R.hand);
     if (!two) {
-      if (hot !== R) out.gas = smooth(0.04, 0.9, R.b[0] ?? 0); if (hot !== L) out.brake = smooth(0.04, 0.9, L.b[0] ?? 0); const curve = (x) => (Math.abs(x) < 0.12 ? 0 : -Math.sign(x) * Math.pow((Math.abs(x) - 0.12) / 0.88, 1.35)), x = Math.abs(L.x) >= Math.abs(R.x) || Math.abs(R.y) > 0.5 ? L.x : R.x; if (Math.abs(x) > 0.12) out.steer = curve(x);
+      if (hot !== R) out.gas = smooth(0.04, 0.9, R.b[0] ?? 0); if (hot !== L) out.brake = smooth(0.04, 0.9, L.b[0] ?? 0); const x = Math.abs(L.x) >= Math.abs(R.x) || Math.abs(R.y) > 0.5 ? L.x : R.x;
       if (R.b[4] > 0.5) out.hand = 1; if (kind === 'drag') { if (R.down(4) || L.down(4)) on.up?.(); out.hand = 0; } else if (L.down(4)) on.camera?.(); if (L.down(5)) on.pause?.(); if (kind === 'meet') vr.horn(R.b[5] > 0.5); else if (R.b[5] > 0.5) out.nos = 1; if (L.down(3)) vr.centre(); if (R.down(3)) on.reset?.();
-      const f = R.y < -0.65 ? 1 : R.y > 0.65 ? -1 : 0; if (manual && f && !this.flick) (f > 0 ? on.up : on.down)?.(); this.flick = f; const w = this.wheel(dt, rim); if (w != null) out.steer = w; if (R.b[1] > 0.5 && !this.grab.R && !(L.b[1] > 0.5) && kind !== 'drag') out.hand = 1;
+      const f = R.y < -0.65 ? 1 : R.y > 0.65 ? -1 : 0; if (manual && f && !this.flick) (f > 0 ? on.up : on.down)?.(); this.flick = f; const w = this.wheel(dt, rim, fast);
+      if (w != null) this.st = damp(this.st, w, 28, dt); else { const a = L.b[1] > 0.5 && R.b[1] > 0.5 ? this.level(fast) : null; if (a != null) this.st = damp(this.st, a, 9, dt); else { const to = -Math.sign(x) * Math.pow(clamp((Math.abs(x) - 0.1) / 0.87, 0, 1), F.stick + 0.35 * fast), more = to * this.st >= 0 && Math.abs(to) > Math.abs(this.st), r = (more ? F.rate * lerp(1.15, 0.72, fast) : 7) * dt; this.st += clamp(to - this.st, -r, r); } }
+      if (R.b[1] > 0.5 && !this.grab.R && !(L.b[1] > 0.5) && kind !== 'drag' && !this.near(R, rim)) out.hand = 1;
     } else { // bare hands: held as if on a wheel they steer, and a pinch is the brake
-      const a = this.level(); if (a != null) out.steer = a; out.gas = 1; const pl = L.pinch, pr = R.pinch; if (hot !== L && hot !== R) { if (pl && pr) out.brake = 1; else if (pl) out.brake = 1; else if (pr) { if (I.kind === 'drag') { if (!this.pp) on.up?.(); } else out.hand = 1; } this.pp = pr; } if (out.brake) out.gas = 0; this.thumbs(dt);
-    } this.q.length = 0; return out;
+      this.turning = false; this.st = damp(this.st, this.level(fast) ?? 0, 9, dt); out.gas = 1; const pl = L.pinch, pr = R.pinch; if (hot !== L && hot !== R) { if (pl && pr) out.brake = 1; else if (pl) out.brake = 1; else if (pr) { if (I.kind === 'drag') { if (!this.pp) on.up?.(); } else out.hand = 1; } this.pp = pr; } if (out.brake) out.gas = 0; this.thumbs(dt);
+    } if (Math.abs(this.st) < 0.002) this.st = 0; else out.steer = this.st; this.q.length = 0; return out;
   }
+  get feel() { return FEEL[this.vr.opt.vrs ?? 1] ?? FEEL[1]; }
   // How far the line between two raised hands tips over.
-  level() { const { L, R } = this; if (!L.grip || !R.grip || !L.on || !R.on) return null; const d = Math.hypot(L.P.x - R.P.x, L.P.z - R.P.z), y = this.vr.eyeP.y; if (d < 0.1 || L.P.y < y - 0.75 || R.P.y < y - 0.75) return null; const a = Math.atan2(R.P.y - L.P.y, d); return clamp((Math.abs(a) < 0.05 ? 0 : a - Math.sign(a) * 0.05) / 0.72, -1, 1); }
+  level(fast = 0) { const { L, R, feel: F } = this; if (!L.grip || !R.grip || !L.on || !R.on) return null; const d = Math.hypot(L.P.x - R.P.x, L.P.z - R.P.z), y = this.vr.eyeP.y; if (d < 0.1 || L.P.y < y - 0.75 || R.P.y < y - 0.75) return null; const a = Math.atan2(R.P.y - L.P.y, d); return Math.sign(a) * Math.pow(clamp((Math.abs(a) - 0.06) / F.tip, 0, 1), F.soft + 0.2 * fast); }
   // A thumb held up on the left hand for a moment opens the pause page: bare hands have no buttons.
-  thumbs(dt) { const J = this.L.j, ok = this.L.hand && this.L.grip && J['thumb-tip'] && J['thumb-tip'].y > J['index-finger-phalanx-proximal'].y + 0.055 && J['index-finger-tip'].distanceTo(J.wrist) < 0.115 && J['middle-finger-tip'].distanceTo(J.wrist) < 0.115; this.up = ok ? (this.up ?? 0) + dt : 0; if (this.up > 0.9) { this.up = -9; this.vr.app.input.on.pause?.(); } }
+  thumbs(dt) { const P = this.L.J?.p, ok = this.L.hand && this.L.grip && P && P[THUMB].y > P[INDEX].y + 0.055 && P[INDEX_TIP].distanceTo(P[WRIST]) < 0.115 && P[MIDDLE_TIP].distanceTo(P[WRIST]) < 0.115; this.up = ok ? (this.up ?? 0) + dt : 0; if (this.up > 0.9) { this.up = -9; this.vr.app.input.on.pause?.(); } }
+  // How far a hand is from the rim, and where round it.
+  reach(S, rim) { const v = this._v ??= V(); v.copy(S.P).sub(rim.p); const x = v.dot(rim.x), y = v.dot(rim.y); return { a: Math.atan2(y, x), d: Math.hypot(Math.hypot(x, y) - rim.r, v.dot(rim.z)) }; }
+  near(S, rim) { return !!rim && S.grip && this.reach(S, rim).d < 0.26; }
   // Taking hold of the wheel with the grips and turning it, with one hand or both.
-  wheel(dt, rim) {
-    const hold = []; for (const k of ['L', 'R']) {
-      const S = this[k], g = S.b[1] > 0.5; if (!rim || !g || !S.grip) { this.grab[k] = null; continue; } const v = this._v ??= V(); v.copy(S.P).sub(rim.p); const x = v.dot(rim.x), y = v.dot(rim.y), z = v.dot(rim.z), a = Math.atan2(y, x); if (!this.grab[k]) { if (S.was[1] > 0.5 || Math.hypot(Math.hypot(x, y) - rim.r, z) > 0.13) continue; this.grab[k] = { a, off: this.turn }; this.buzz(S, 0.35, 18); } const G = this.grab[k]; let d = a - G.a; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; G.off += d; G.a = a; hold.push(G);
+  wheel(dt, rim, fast) {
+    const hold = [], F = this.feel; for (const k of ['L', 'R']) {
+      const S = this[k], g = S.b[1] > 0.5; if (!rim || !g || !S.grip) { this.grab[k] = null; continue; } const { a, d: far } = this.reach(S, rim); if (!this.grab[k]) { if (S.was[1] > 0.5 || far > 0.15) continue; this.grab[k] = { a, off: this.turn }; this.buzz(S, 0.35, 18); } const G = this.grab[k]; let d = a - G.a; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; G.off += d; G.a = a; hold.push(G);
     }
-    if (hold.length) { const t = clamp(hold.reduce((s, G) => s + G.off, 0) / hold.length, -LOCK, LOCK); for (const G of hold) G.off = t; this.turn = t; this.turning = true; return clamp(t / LOCK, -1, 1); }
-    this.turning = false; const both = this.L.b[1] > 0.5 && this.R.b[1] > 0.5; if (both) { const a = this.level(); if (a != null) return a; } return null;
+    if (hold.length) { const s = hold.reduce((s, G) => s + G.off, 0) / hold.length, t = clamp(s, -F.turn, F.turn), end = Math.abs(s) > F.turn; for (const G of hold) G.off = t; if (end && !this.end) for (const k of ['L', 'R']) if (this.grab[k]) this.buzz(this[k], 0.5, 30); this.end = end || (this.end && Math.abs(t) > F.turn - 0.12); this.turn = damp(this.turn, t, 30, dt); this.turning = true; return Math.sign(this.turn) * Math.pow(Math.min(1, Math.abs(this.turn) / F.turn), F.soft + 0.2 * fast); }
+    this.turning = this.end = false; return null;
   }
 
   // ---------- what one sees ----------
-  // seat: { rim, turn } puts resting hands on the wheel; otherwise the gloves are where the controllers are.
-  draw(dt, seat, k = 1) {
-    const M = this._M ??= new THREE.Matrix4(), v = this.vr; this.look.forEach((L, i) => {
-      const S = i ? this.R : this.L, s = L.s, G = this.grab[i ? 'R' : 'L'], tp = this._tp ??= V(), tq = this._tq ??= Q(), real = S.grip && S.on; let on = false, snap = !L.set, near = real; if (seat && real) { const R = seat.rim, w = this._w1 ??= V(); w.copy(S.P).sub(R.p); near = !G && Math.hypot(Math.hypot(w.dot(R.x), w.dot(R.y)) - R.r, w.dot(R.z)) < 0.15; }
-      if (seat && !near) { const R = seat.rim, a = G ? G.a : (s > 0 ? Math.PI - 0.12 : 0.12) + seat.turn, X = this._X ??= V(), Z = this._Z ??= V(), c = Math.cos(a), n = Math.sin(a); X.copy(R.x).multiplyScalar(c).addScaledVector(R.y, n); Z.copy(R.x).multiplyScalar(-n).addScaledVector(R.y, c); tp.copy(R.p).addScaledVector(X, R.r); if (s > 0) X.negate(); else Z.negate(); M.makeBasis(X, R.z, Z); tq.setFromRotationMatrix(M); on = true; } else if (real) { tp.copy(S.P); tq.copy(S.R); on = true; }
-      L.set = on; L.g.visible = on; L.a.visible = on; if (!on) return; if (snap || L.free !== near) { L.free = near; L.k = snap ? 1 : 0; } L.k = Math.min(1, L.k + dt * 7); const e = L.k; if (e < 1) { L.p.lerp(tp, e); L.q.slerp(tq, e); } else { L.p.copy(tp); L.q.copy(tq); } L.g.position.copy(L.p); L.g.quaternion.copy(L.q);
-      // the sleeve runs from the cuff towards the elbow
-      const w = this._w ??= V(), b = this._b ??= V(); w.set(-s * 0.038, 0.09, 0.009).applyQuaternion(L.q).add(L.p); b.set(-s * 0.25, -0.42, -0.02).applyAxisAngle(UP, v.bodyYaw).add(v.eyeP); b.sub(w); const len = Math.min(0.3, b.length()); b.normalize().negate(); L.a.position.copy(w); L.a.quaternion.setFromUnitVectors(UP, b); L.a.scale.set(1, len * k, 1);
-    });
+  // `pit`: the cabin one sits in, where the arms hold the wheel. Without it there are only gloves, and with `on` false nothing.
+  draw(dt, pit, on = true) {
+    const A = this.arms, o = this.vr.opt, spin = dt ? (this.turn - this.was) / dt : 0; this.was = this.turn; if (!A) return; if (!on || (pit && o.vrh === 2)) { A.hide(); return; }
+    const real = [this.L, this.R].map((S) => { if (!S.on || !S.grip) return null; const e = S.see; e.p = S.p; e.q = S.q; e.joints = S.hand ? S.J : null; e.squeeze = S.b[1] ?? 0; e.press = S.b[0] ?? 0; return e; }), rig = this.vr.rig; if (!pit) { A.free(rig, real, this.vr.app.r.toneMappingExposure); return; }
+    const C = this.C, l = this.lean; C.i.copy(pit.g.matrixWorld).invert(); C.m.multiplyMatrices(C.i, rig.matrixWorld).decompose(C.p, C.q, C.s); l.copy(this.vr.eyeP).applyMatrix4(C.i).sub(pit.E); l.set(clamp(l.x, -0.25, 0.25), clamp(l.y, -0.2, 0.2), clamp(l.z, -0.25, 0.25)); A.drive(dt, pit, { turn: this.turn, hold: [this.grab.L?.a ?? null, this.grab.R?.a ?? null], real, C, follow: o.vrh === 1, lean: l, spin });
   }
-  dispose() { this.group.removeFromParent(); this.group.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== this.mat) o.material.dispose(); }); this.mat.dispose(); void damp; void lerp; }
+  dispose() { this.gone = true; this.arms?.dispose(); this.group.removeFromParent(); this.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
 }
