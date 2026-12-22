@@ -17,6 +17,7 @@ export const ENVS = {
   neon: { pic: 'neon', M: 5.821, tint: [0.3, 0.32, 0.43], sat: 0.5, sun: [0.93, 40], beam: [0.06, 0.06, 0.12], amb: [0.36, 0.3, 0.4], gnd: [0.05, 0.042, 0.05], haze: [0.1, 0.085, 0.12], fog: [40, 1400], exp: 1.3, ground: 'conc', road: 'city', wet: 0.75, wall: 'jersey', stripe: ['#d8202c', '#e9e9ea'], verge: '#37383f', flat: 1, lamp: '#fff0df', lampGap: 34, lampH: 10, night: 1, seed: 21, tar: [0.056, 0.057, 0.064], refl: [4, 3.4, 2.6, 1] },
   canyon: { pic: 'canyon', M: 2.558, sun: [2.68, 15], beam: [10.6, 7.9, 4.5], amb: [0.36, 0.46, 0.78], gnd: [0.27, 0.17, 0.1], haze: [0.42, 0.38, 0.36], fog: [80, 3600], exp: 1.15, ground: 'sand', road: 'desert', wall: 'rail', verge: '#a9744a', amp: 26, seed: 31, air: 'dust', tar: [0.115, 0.108, 0.1], dirt: [0.33, 0.21, 0.125] },
   strip: { pic: 'strip', M: 3.526, tint: [0.5, 0.47, 0.5], sun: [1.92, 2.2], beam: [0.18, 0.03, 0.01], amb: [0.42, 0.58, 0.9], gnd: [0.05, 0.046, 0.045], haze: [0.2, 0.19, 0.21], fog: [90, 3400], exp: 1.35, ground: 'lot', road: 'strip', wall: 'block', verge: '#4a4b4f', flat: 1, lamp: '#fff4e2', lampGap: 44, lampH: 13, night: 1, seed: 9, tar: [0.07, 0.07, 0.074], refl: [5, 4.4, 3.6, 0.8] },
+  meet: { pic: 'harbor', M: 0.402, tint: [0.78, 0.72, 1.02], sun: [2.2, 32], beam: [0.13, 0.15, 0.25], amb: [0.33, 0.3, 0.41], gnd: [0.05, 0.043, 0.05], haze: [0.075, 0.066, 0.1], fog: [60, 1300], exp: 1.32, ground: 'conc', road: 'lot', wet: 0.6, flat: 1, lamp: '#fff0df', lampH: 9.5, night: 1, seed: 17, tar: [0.058, 0.059, 0.066], refl: [5, 4.1, 3.1, 1] },
   snow: { pic: 'snow', M: 7.415, sun: [0.79, 20], beam: [3.6, 2.9, 2.3], amb: [2.1, 2.15, 2.5], gnd: [0.7, 0.71, 0.78], haze: [0.72, 0.72, 0.76], fog: [30, 1500], exp: 0.95, ground: 'snow', road: 'snow', wall: 'bank', verge: '#e4eaf2', amp: 18, seed: 44, air: 'snow', tar: [0.62, 0.64, 0.69], dirt: [0.7, 0.72, 0.78] },
 };
 
@@ -56,7 +57,7 @@ export class World {
     this.sky = new Sky(renderer, sky, { M: e.M, az, tint: e.tint, sat: e.sat, gnd: e.gnd, lamps: e.refl }); this.group.add(this.sky.dome); this.env = this.sky.env.texture; this.fog = new THREE.Fog(0, e.fog[0], e.fog[1]); this.fog.color.setRGB(...film(e.haze, e.exp));
     const sun = this.sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(); sun.color.setRGB(...e.beam); hemi.color.setRGB(...e.amb); hemi.groundColor.setRGB(...e.gnd.map((v) => v * Math.PI)); this.group.add(sun, sun.target, hemi); { const lum = ([r, g, b]) => r * 0.21 + g * 0.72 + b * 0.07, d = lum(e.beam) * Math.max(0, this.sunDir.y), a = lum(e.amb); this.share = this.night ? 0.85 : q.shadows ? Math.min(0.9, a / (a + d) + 0.05) : 0.8; }
     if (this.q.shadows && !this.night) { sun.castShadow = true; const s = sun.shadow, R = 42; s.mapSize.set(this.q.shadowMap ?? 1024, this.q.shadowMap ?? 1024); Object.assign(s.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 260 }); s.bias = -0.0006; s.normalBias = 0.05; this.shR = R; }
-    this.placeLamps(); this.buildRoad(); this.buildGround(); this.buildVerge(); this.buildWalls(); this.buildSigns(); this.startLamps = []; if (!track.def.drag) this.buildStart(); this.buildLamps(); this.solid = new Mesher(); SCENES[track.def.env]?.(this); this.finishSolid(); this.buildAir();
+    const lot = track.def.lot; this.startLamps = []; this.placeLamps(); if (!lot) this.buildRoad(); this.buildGround(); if (!lot) { this.buildVerge(); this.buildWalls(); this.buildSigns(); if (!track.def.drag) this.buildStart(); } this.buildLamps(); this.solid = new Mesher(); SCENES[track.def.env]?.(this); this.finishSolid(); this.buildAir();
     if (this.night) { this.pl = [0, 1].map(() => { const l = new THREE.PointLight(e.lamp, 0, 30, 1.6); this.group.add(l); return l; }); }
     this.group.traverse((o) => { if (o.isMesh || o.isPoints) { o.matrixAutoUpdate = false; o.updateMatrix(); } }); this.sky.dome.matrixAutoUpdate = false;
   }
@@ -69,7 +70,7 @@ export class World {
 
   // ---------- street lights ----------
   placeLamps() {
-    const { track: t, e } = this; this.lamps = []; this.lampIx = null; if (!e.lamp) return; const step = Math.round(e.lampGap / t.step), col = lin(e.lamp); let k = 0;
+    const { track: t, e } = this; this.lamps = []; this.lampIx = null; if (!e.lamp) return; if (t.def.lot) { this.lamps = t.def.lot.lamps.map(([bx, bz, x, z, I, h = e.lampH]) => ({ i: 0, side: 1, x, y: h, z, bx, by: 0, bz, c: lin(e.lamp), I })); this.lampIx = Array.from({ length: t.n }, () => this.lamps); return; } const step = Math.round(e.lampGap / t.step), col = lin(e.lamp); let k = 0;
     for (let i = 4; i < t.n - 3; i += step, k++) { const side = k % 2 ? 1 : -1, edge = side > 0 ? t.WL[i] : t.WR[i], [x, y, z] = this.P(i, side * (edge - 1.4)), b = this.P(i, side * (edge + 0.55)); this.lamps.push({ i, side, x, y: y + e.lampH, z, bx: b[0], by: b[1], bz: b[2], c: col, I: 5.5 }); }
     this.lampIx = Array.from({ length: t.n }, () => []); const R = Math.round(34 / t.step); for (const l of this.lamps) for (let j = -R; j <= R; j++) this.lampIx[t.idx(l.i + j)].push(l);
   }
@@ -103,7 +104,7 @@ export class World {
 
   // ---------- ground ----------
   buildGround() {
-    const { track: t, e } = this, pad = e.flat ? 170 : 150, x0 = Math.min(...t.X) - pad, x1 = Math.max(...t.X) + pad, z0 = Math.min(...t.Z) - pad, z1 = Math.max(...t.Z) + pad; this.bounds = [x0, z0, x1, z1];
+    const { track: t, e } = this, pad = t.def.lot ? 230 : e.flat ? 170 : 150, x0 = Math.min(...t.X) - pad, x1 = Math.max(...t.X) + pad, z0 = Math.min(...t.Z) - pad, z1 = Math.max(...t.Z) + pad; this.bounds = [x0, z0, x1, z1];
     if (e.flat) { this.heightAt = () => -0.07; const cell = this.night ? 7 : 11; return this.grid(x0, z0, x1, z1, cell, (x, z) => -0.07, true); }
     // road height smeared over the map, plus hills that grow with distance from the road
     const S = []; for (let i = 0; i < t.n; i += 12) S.push([t.X[i], t.Z[i], t.Y[i]]); const amp = e.amp, sd = e.seed * 3.7;
@@ -200,7 +201,7 @@ export class World {
 
   buildLamps() {
     if (!this.lamps.length) return; const { e } = this, M = new Mesher(), dk = lin('#3a3c42'), heads = []; this.flares = [];
-    for (const l of this.lamps) { M.box(l.bx, l.by - 0.3, l.bz, 0.16, e.lampH + 0.25, 0.16, 0, dk); const dx = l.x - l.bx, dz = l.z - l.bz, L = Math.hypot(dx, dz), ry = Math.atan2(dx, dz); M.box((l.x + l.bx) / 2, l.y - 0.02, (l.z + l.bz) / 2, 0.12, 0.12, L + 0.8, ry, dk, true); heads.push([l.x, l.y - 0.05, l.z]); this.flares.push([l.x, l.y - 0.1, l.z, l.c, 1.7]); }
+    for (const l of this.lamps) { M.box(l.bx, l.by - 0.3, l.bz, 0.16, l.y - l.by + 0.25, 0.16, 0, dk); const dx = l.x - l.bx, dz = l.z - l.bz, L = Math.hypot(dx, dz), ry = Math.atan2(dx, dz); M.box((l.x + l.bx) / 2, l.y - 0.02, (l.z + l.bz) / 2, 0.12, 0.12, L + 0.8, ry, dk, true); heads.push([l.x, l.y - 0.05, l.z]); this.flares.push([l.x, l.y - 0.1, l.z, l.c, 1.7]); }
     this.add(M.geometry(), this.surface({ p: { vertexColors: true } }), { recv: false });
   }
   // Soft round glows for lamps, signs and beacons.
@@ -209,7 +210,7 @@ export class World {
     const m = this.mat(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { H: { value: 800 } }, vertexShader: 'attribute float size; attribute vec3 color; varying vec3 vC; varying float vF; uniform float H; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vC = color; vF = clamp(1.-(-mv.z-60.)/420.,.25,1.); gl_Position = projectionMatrix*mv; gl_PointSize = clamp(size*H*projectionMatrix[1][1]*.5/max(-mv.z,1.), 2., 190.); }', fragmentShader: 'varying vec3 vC; varying float vF; void main(){ vec2 d = gl_PointCoord-.5; float r = length(d)*2.; float a = pow(max(0.,1.-r),2.4)*.75 + smoothstep(.22,.08,r); gl_FragColor = vec4(vC*a*vF*1.5, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
     const o = new THREE.Points(g, m); o.renderOrder = 5; this.group.add(o); this.flareMat = m;
   }
-  finishSolid() { if (this.solid.i.length) this.add(this.solid.geometry(), this.surface({ p: { vertexColors: true } }), { cast: !this.night }); this.solid = null; this.buildFlares(); }
+  finishSolid() { if (this.solid.i.length) this.add(this.solid.geometry(), this.surface({ p: { vertexColors: true } }), { cast: !this.night }); this.solid = null; this.buildFlares(); this.after?.(); }
 
   // ---------- things in the air ----------
   buildAir() {

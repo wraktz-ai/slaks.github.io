@@ -4,6 +4,7 @@
 // w:    half the road width. verge: [left, right] distance from road edge to barrier.
 // elev: [fraction of the lap, height] knots, joined smoothly around the loop.
 import { clamp, lerp, smooth, TAU, rad, wrapPi } from './util.js';
+import { LAMPS } from './lotplan.js';
 
 export const TRACKS = [
   { id: 'park', name: 'Drift Park', jp: '練習場', place: 'Practice lot, Fukushima', kind: 'Practice', env: 'park', w: 9.5, verge: [7, 7], off: 0.95, laps: 3,
@@ -25,11 +26,13 @@ export const TRACKS = [
 const STEP = 2;
 // The drag strip is one open straight: `open` gives the metres behind and ahead of the start line.
 export const STRIP = { id: 'strip', name: 'Kaminari Dragway', jp: 'ゼロヨン', place: 'Dead-straight quarter mile, Ibaraki', kind: 'Drag strip', env: 'strip', w: 7.6, verge: [0.9, 0.9], off: 0.9, laps: 1, drag: 1, open: [96, 1560] };
+// Where car meets are held: an open parking area. `ring` is the lane round it: centre x and z, half sizes, radius of the corners.
+export const MEET = { id: 'meet', name: 'Kaminari Parking', jp: '雷PA', place: 'Rest area under the bay expressway, Yokohama', kind: 'Car meet', env: 'meet', w: 5, verge: [25, 25], off: 1, laps: 1, ring: [1.5, 0, 15.5, 50.5, 11], lot: { lamps: LAMPS } };
 
 export class Track {
   constructor(def, reverse = false) {
     if (reverse) def = { ...def, reverse: true, seg: [def.seg[0], ...def.seg.slice(1).reverse().map((s) => (s.length > 1 ? [s[0], -s[1]] : s))], elev: def.elev.map(([f, h]) => [f ? 1 - f : 0, h]).sort((a, b) => a[0] - b[0]), verge: [def.verge[1], def.verge[0]] };
-    if (def.open) { this.straight(def); return; }
+    if (def.open) { this.straight(def); return; } if (def.ring) { this.round(def); return; }
     this.def = def; const { segs, len } = close(def.seg), lead = segs[0].len * 0.55; // the line sits just past the middle of the first straight
     segs.push({ len: lead, k: 0 }); segs[0] = { ...segs[0], len: segs[0].len - lead };
     // curvature every metre, eased so bends tighten progressively
@@ -53,6 +56,13 @@ export class Track {
   straight(def) {
     const [back, on] = def.open.map((v) => Math.round(v / STEP)), n = this.n = back + on, z = (q) => (q < on ? q : q - n) * STEP; this.def = def; this.step = STEP; this.len = n * STEP; this.open = [-back, on - 1]; this.gap = 0; this.w = def.w; this.grip = def.grip ?? 1; this.corners = [];
     const mk = (f) => Float32Array.from({ length: n }, (_, q) => f(q)), O = () => 0; Object.assign(this, { X: mk(O), Z: mk(z), Y: mk(O), TX: mk(O), TZ: mk(() => 1), K: mk(O), SL: mk(O), BK: mk(O), HL: mk(() => def.w), WL: mk(() => def.w + def.verge[0]), WR: mk(() => def.w + def.verge[1]) });
+  }
+  // An exact rounded rectangle, driven with its middle on the left. It starts half-way up the right side.
+  round(def) {
+    const [cx, cz, a, b, r] = def.ring, A = 2 * (a - r), B = 2 * (b - r), Q = Math.PI / 2, arc = r * Q, len = 2 * (A + B) + 4 * arc, n = this.n = Math.round(len / STEP), st = this.step = len / n, mk = () => new Float32Array(n); this.def = def; this.len = len; this.gap = 0; this.w = def.w; this.grip = def.grip ?? 1; this.corners = [];
+    Object.assign(this, { X: mk(), Z: mk(), Y: mk(), TX: mk(), TZ: mk(), K: mk(), SL: mk(), BK: mk(), HL: mk().fill(def.w), WL: mk().fill(def.w + def.verge[0]), WR: mk().fill(def.w + def.verge[1]) });
+    const legs = [[0, B / 2], [1, arc], [0, A], [1, arc], [0, B], [1, arc], [0, A], [1, arc], [0, B / 2]]; let x = cx - a, z = cz, h = 0, k = 0, at = 0;
+    for (let q = 0; q < n; q++) { const s = q * st; while (s - at > legs[k][1] + 1e-6) { const [bend, l] = legs[k]; if (bend) { x += r * (Math.cos(h) - Math.cos(h + Q)); z += r * (Math.sin(h + Q) - Math.sin(h)); h += Q; } else { x += Math.sin(h) * l; z += Math.cos(h) * l; } at += l; k++; } const d = s - at, bend = legs[k][0], g = h + (bend ? d / r : 0); this.X[q] = x + (bend ? r * (Math.cos(h) - Math.cos(g)) : Math.sin(h) * d); this.Z[q] = z + (bend ? r * (Math.sin(g) - Math.sin(h)) : Math.cos(h) * d); this.TX[q] = Math.sin(g); this.TZ[q] = Math.cos(g); this.K[q] = bend / r; }
   }
   heights(kn) {
     const n = this.n; if (kn.length < 2) return; const K = [...kn, [1 + kn[0][0], kn[0][1]]], raw = new Float64Array(n);
@@ -124,4 +134,4 @@ function close(seg) {
   }
   return { segs: S, len: S.reduce((a, s) => a + s.len, 0), turn: S.reduce((a, s) => a + s.k * s.len, 0) };
 }
-export const trackById = Object.fromEntries([...TRACKS, STRIP].map((t) => [t.id, t]));
+export const trackById = Object.fromEntries([...TRACKS, STRIP, MEET].map((t) => [t.id, t]));

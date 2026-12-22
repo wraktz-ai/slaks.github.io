@@ -2,32 +2,13 @@
 import { h, icon } from './dom.js';
 import { btn, iconBtn, seg, slider, toggle, colours, PAINTS } from './widgets.js';
 import { store } from './store.js';
-import { DESIGNS, FINISHES, FONTS, SHAPES, SPONSORS, contrast, defaultLivery, decalAt, decalThumb, designThumb, loadImage } from './livery.js';
+import { DESIGNS, FINISHES, FONTS, SHAPES, SPONSORS, contrast, decalAt, decalThumb, designThumb, loadImage } from './livery.js';
+import { MAX, clean, copy, decode, encode } from './share.js';
 import { clamp, money } from './util.js';
 
 const TABS = [['design', 'Design', 'paint'], ['colour', 'Colour', 'target'], ['add', 'Stickers', 'sticker'], ['layers', 'Layers', 'copy']], VIEWS = [['side', 'Left'], ['right', 'Right'], ['front', 'Front'], ['rear', 'Back'], ['top', 'Top'], ['wing', 'Wing']];
-const MAX = 80, PHOTOS = 6, copy = (o) => JSON.parse(JSON.stringify(o)), FINE = 'position' in {} ? 0 : 1;
+const PHOTOS = 6, FINE = 'position' in {} ? 0 : 1;
 
-// ---------- share codes ----------
-const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }, un64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-const pipe = async (u, T) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(T)).arrayBuffer());
-export async function encode(lv) {
-  const o = { ...copy(lv), decals: lv.decals.filter((d) => d.k !== 'img').map((d) => { const e = copy(d); for (const k of ['x', 'y', 's', 'w', 'r', 'o']) if (e[k] != null) e[k] = Math.round(e[k] * 1000) / 1000; return e; }) }, u = new TextEncoder().encode(JSON.stringify(o)); try { return 'FL1.' + b64(await pipe(u, new CompressionStream('deflate-raw'))); } catch { return 'FL0.' + b64(u); }
-}
-export async function decode(code) {
-  const m = /FL([01])\.([\w-]+)/.exec(code.replace(/\s+/g, '')); if (!m || m[2].length > 60000) return null; try { let u = un64(m[2]); if (m[1] === '1') u = await pipe(u, new DecompressionStream('deflate-raw')); if (u.length > 400000) return null; return clean(JSON.parse(new TextDecoder().decode(u))); } catch { return null; }
-}
-// Accepts only what the painter understands, whoever wrote the code.
-const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
-const hex = (c, f) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : f), num = (v, a, b, f) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : f);
-export function clean(o) {
-  if (!o || typeof o !== 'object') return null; const d = defaultLivery(), L = { ...d, design: has(DESIGNS, o.design) ? o.design : 'none', finish: has(FINISHES, o.finish) ? o.finish : 'gloss', colors: d.colors.map((c, i) => hex(o.colors?.[i], c)), wing: hex(o.wing, null), plate: String(o.plate ?? 'FL 86').slice(0, 9), decals: [] };
-  for (const s of Array.isArray(o.decals) ? o.decals.slice(0, MAX) : []) {
-    if (!s || !['shape', 'spon', 'text', 'num', 'img'].includes(s.k)) continue; if ((s.k === 'shape' && !has(SHAPES, s.id)) || (s.k === 'spon' && !has(SPONSORS, s.id))) continue; if (s.k === 'img' && !/^data:image\/(png|jpeg|webp);base64,/.test(s.src ?? '')) continue; const p = ['side', 'top', 'front', 'rear', 'wing'].includes(s.p) ? s.p : 'side';
-    const e = { k: s.k, id: String(s.id ?? s.k).slice(0, 20), p, x: num(s.x, -1.2, 1.2, 0.5), y: num(s.y, -1.2, 1.2, 0.4), s: num(s.s, 0.05, 3, 0.4), r: num(s.r, -9, 9, 0), w: num(s.w, 0.2, 4, 1), o: num(s.o, 0.1, 1, 1) }; if (p === 'side') e.on = [1, 2, 3].includes(s.on) ? s.on : 3; if (s.m) e.m = 1; if (s.fx) e.fx = true; const c = hex(s.c, null); if (c) e.c = c; else if (s.k !== 'spon' && s.k !== 'img') e.c = '#14151a';
-    if (s.k === 'text' || s.k === 'num') { e.t = String(s.t ?? '').slice(0, s.k === 'num' ? 3 : 18); e.f = has(FONTS, s.f) ? s.f : 'race'; if (hex(s.ol, null)) e.ol = hex(s.ol); if (hex(s.bg, null)) e.bg = hex(s.bg); } if (s.k === 'img') e.src = s.src; L.decals.push(e);
-  } return L;
-}
 // Shrinks a picture until it is small enough to keep in the save file.
 async function shrink(file) {
   const url = URL.createObjectURL(file); try { const im = new Image(); im.src = url; await im.decode(); let k = Math.min(1, 512 / Math.max(im.width, im.height)); for (let n = 0; n < 6; n++) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); let out = c.toDataURL('image/webp', 0.85); if (!out.startsWith('data:image/webp')) { const a = x.getImageData(0, 0, c.width, c.height).data; let clear = false; for (let i = 3; i < a.length; i += 40) if (a[i] < 250) { clear = true; break; } out = clear ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.84); } if (out.length < 110000) return out; k *= 0.72; } } catch {} finally { URL.revokeObjectURL(url); } return null;

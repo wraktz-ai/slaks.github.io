@@ -34,8 +34,10 @@ export class DragSession extends Session {
   recover() {}
 
   // ---------- one step of one lane ----------
+  lane(L, me, tap) { this[L.ph](L, me, me && tap, DT); }
+  luck() { return Math.random(); }
   tick() {
-    this.clock += DT; const tap = this.taps > 0; if (tap) this.taps--; for (const L of this.lanes) { const { c } = L; c.px = c.x; c.pz = c.z; c.ppsi = c.psi; L.t += DT; this[L.ph](L, L.e === this.me, L.e === this.me && tap, DT); this.place(c, L.e.q); c.off = false; c.hit = 0; L.e.prog = c.z - L.z0; }
+    this.clock += DT; const tap = this.taps > 0; if (tap) this.taps--; for (const L of this.lanes) { const { c } = L; c.px = c.x; c.pz = c.z; c.ppsi = c.psi; L.t += DT; this.lane(L, L.e === this.me, tap); this.place(c, L.e.q); c.off = false; c.hit = 0; L.e.prog = c.z - L.z0; }
     this.lights(DT); if (this.state === 'run') this.T += DT;
   }
   // Tyres spinning in the water box with the front brakes locked.
@@ -79,7 +81,7 @@ export class DragSession extends Session {
   // ---------- the tree ----------
   lights() {
     const { lanes, lamps } = this, was = lamps.join(), S = this.app.snd; lanes.forEach((L, k) => { const at = k * 7, d = L.z0 - L.c.z; lamps[at] = d < 0.2 && d > -0.35; lamps[at + 1] = d < 0.02 && d > -0.3; });
-    if (!this.tree) { if (lanes.every((L) => L.ph === 'line')) { this.wait ??= 0.9 + Math.random() * 0.9; if ((this.wait -= DT) <= 0) { this.tree = this.clock; this.hint(); } } }
+    if (!this.tree) { if (lanes.every((L) => L.ph === 'line')) { this.wait ??= 0.9 + this.luck() * 0.9; if ((this.wait -= DT) <= 0) { this.tree = this.clock; this.hint(); } } }
     else if (this.green == null || this.clock - this.green < 4) { const t = this.clock - this.tree, full = this.pro ? 0.4 : 1.5; for (let k = 0; k < lanes.length; k++) for (let j = 0; j < 3; j++) lamps[k * 7 + 2 + j] = t < full && (this.pro || (t >= j * 0.5 && t < (j + 1) * 0.5)); const step = this.pro ? 0 : Math.floor(t / 0.5); if (t < full && step !== this.beat) { this.beat = step; S.ui('count'); } if (t >= full && this.green == null) { this.green = this.clock; this.beat = null; if (this.state !== 'done') this.state = 'run'; S.ui('go'); } for (let k = 0; k < lanes.length; k++) lamps[k * 7 + 5] = this.green != null && !lanes[k].foul; } else for (let k = 0; k < lanes.length; k++) lamps[k * 7 + 5] = false;
     if (lamps.join() !== was) this.world.setTree?.(lamps);
   }

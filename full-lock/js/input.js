@@ -11,7 +11,7 @@ export function pads(o, kind) {
   if (kind === 'drag') { L.append(b('up', 'Launch and shift up', 'up', 'SHIFT')); R.append(h('div.drv', h('div.col', out.nos), h('div.row', o.autogas ? null : b('gas', 'Gas', 'pedal', 'GAS')))); }
   else {
     if (o.steer === 'pads') L.append(b('left', 'Steer left', 'left'), b('right', 'Steer right', 'right')); else if (o.steer === 'stick') L.append(h('div.stick', { 'data-c': 'stick', 'aria-label': 'Steering slider' }, h('i', icon('left')), out.knob = h('b'), h('i', icon('right')))); else if (o.steer === 'wheel') L.append(out.wheel = h('div.wheel', { 'data-c': 'wheel', 'aria-label': 'Steering wheel' }, icon('wheel')));
-    if (o.manual) R.append(h('div.shift', b('down', 'Shift down', 'minus'), b('up', 'Shift up', 'plus'))); R.append(h('div.drv', h('div.col', out.nos, b('hand', 'Handbrake', 'hand')), h('div.row', b('brake', 'Brake', 'pedal', 'BRAKE'), o.autogas ? null : b('gas', 'Gas', 'pedal', 'GAS'))));
+    if (o.manual) R.append(h('div.shift', b('down', 'Shift down', 'minus'), b('up', 'Shift up', 'plus'))); R.append(h('div.drv', h('div.col', out.nos, b('hand', 'Handbrake', 'hand')), h('div.row', b('brake', 'Brake', 'pedal', 'BRAKE'), o.autogas && kind !== 'meet' ? null : b('gas', 'Gas', 'pedal', 'GAS'))));
   }
   el.style.setProperty('--see', o.see); return out;
 }
@@ -74,7 +74,7 @@ export class Input {
     if (g) { const x = g.axes[0], B = (i) => g.buttons[i]?.value ?? 0; if (Math.abs(x) > 0.12) { ana = -Math.sign(x) * Math.pow((Math.abs(x) - 0.12) / 0.88, 1.3); this.used('pad'); } if (B(7) > 0.05) { gas = Math.max(gas, B(7)); this.used('pad'); } if (B(6) > 0.05) brake = Math.max(brake, B(6)); if (B(0) > 0.5) hand = 1; if (B(2) > 0.5) nos = 1; for (const [i, m] of [[3, 'camera'], [9, 'pause'], [5, 'up'], [4, 'down'], [8, 'reset'], ...(this.kind === 'drag' ? [[0, 'up']] : [])]) { const v = B(i) > 0.5; if (v && !this.pad[i]) this.on[m]?.(); this.pad[i] = v; } }
     if (ana != null && !dig) { const r = 14 * dt; this.steer += clamp(ana - this.steer, -r, r); } else { const same = dig * this.steer >= 0, r = (dig ? (same ? 3.9 : 8) : 6.5) * dt; this.steer += clamp(dig - this.steer, -r, r); }
     if (this.knob) this.knob.style.transform = `translateX(${(-this.steer * 100).toFixed(1)}%)`;
-    if (o.autogas && !brake) gas = 1; const ramp = (a, b, u, d) => a + clamp(b - a, -d * dt, u * dt); this.gas = ramp(this.gas, gas, 9, 14); this.brake = ramp(this.brake, brake, 7, 14); this.hand = hand; this.nos = nos; this.raw = { gas, brake }; return this;
+    if (o.autogas && this.kind !== 'meet' && !brake) gas = 1; const ramp = (a, b, u, d) => a + clamp(b - a, -d * dt, u * dt); this.gas = ramp(this.gas, gas, 9, 14); this.brake = ramp(this.brake, brake, 7, 14); this.hand = hand; this.nos = nos; this.raw = { gas, brake }; return this;
   }
   clear() { this.keys.clear(); this.ptr.clear(); this.steer = this.gas = this.brake = this.hand = this.nos = this.wheelA = 0; this.look.x = this.look.y = 0; this.paint(); }
 }

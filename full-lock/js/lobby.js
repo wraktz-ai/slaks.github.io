@@ -1,0 +1,26 @@
+// The way into a car meet: who can come, what you are called, and the code for your friends.
+import { h, icon } from './dom.js';
+import { btn, iconBtn, seg, badge } from './widgets.js';
+import { store } from './store.js';
+import { how } from './wire.js';
+import { newCode, tidyCode } from './net.js';
+import { cleanName } from './share.js';
+import { regulars } from './regulars.js';
+import { rating } from './physics.js';
+
+// The regulars are the same for everybody on the same evening, so their cars stand in the same bays on every phone.
+export function meetCfg(app, kind) { const day = Math.floor(Date.now() / 864e5), solo = kind === 'solo', n = solo ? { low: 9, med: 12, high: 14 }[app.q.id] ?? 9 : 9; return { mode: 'meet', track: 'meet', kind, tonight: 0, seen: 0, nods: [], rivals: regulars(n, day, solo ? rating(store.def, store.setup) : 480) }; }
+const link = (code) => `${location.origin}${location.pathname}?meet=${code}`;
+
+export function meet(ui, a = {}) {
+  const { app } = ui, m = (store.d.meet = { kind: 'open', code: '', ...store.d.meet }), way = how(), save = () => store.save(); if (a.code) { m.kind = 'code'; m.code = tidyCode(a.code); } if (!m.code) m.code = newCode(); const body = h('div.q-opt.scroll');
+  const name = h('input.txt', { type: 'text', maxLength: 12, value: store.opt.name, autocomplete: 'off', spellcheck: false, enterKeyHint: 'done', 'aria-label': 'Driver name', onchange: () => { store.opt.name = name.value = cleanName(name.value); save(); }, onkeydown: (e) => { if (e.key === 'Enter') name.blur(); } });
+  const code = h('input.txt.l-code', { type: 'text', maxLength: 10, value: m.code, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, enterKeyHint: 'done', 'aria-label': 'Meet code', oninput: () => { m.code = tidyCode(code.value); const at = code.selectionStart; if (code.value !== m.code) { code.value = m.code; code.setSelectionRange(at, at); } }, onchange: () => { if (m.code.length < 4) { m.code = newCode(); ui.toast('A code needs at least four letters, so here is a new one.'); } code.value = m.code; save(); }, onkeydown: (e) => { if (e.key === 'Enter') code.blur(); } });
+  const put = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { const x = h('textarea', { style: { position: 'fixed', opacity: 0 } }); x.value = t; document.body.append(x); x.select(); const y = document.execCommand?.('copy'); x.remove(); return y; } };
+  const invite = async () => { code.blur(); const t = way === 'link' ? `Full Lock car meet. Code: ${m.code}` : `Full Lock car meet. Code ${m.code}: ${link(m.code)}`; if (navigator.share && app.input.touch && way !== 'link') { try { await navigator.share({ text: t }); return; } catch (e) { if (e.name === 'AbortError') return; } } ui.toast((await put(t)) ? 'Invite copied' : 'Copying is blocked here. Tell them the code.', ''); };
+  const note = { open: { link: 'Anyone who can open this page can roll in. Invite friends with the page’s Share button; they need a Claude account.', direct: 'Up to 8 players share a lot. Phones connect to each other directly, so players can see each other’s IP address.', tabs: 'Between tabs of this browser.' }[way], code: way === 'link' ? 'Friends who can open this page and type the same code end up in your lot.' : 'Send friends the code. Everybody who types it ends up in the same lot. Phones connect directly, so players can see each other’s IP address.', solo: 'Just you and the regulars. Works without a connection.' };
+  const draw = () => { body.replaceChildren(...[m.kind === 'code' ? h('div.fld', h('b', 'Code'), h('div.l-row', code, iconBtn('reset', 'New code', () => { m.code = code.value = newCode(); save(); }), iconBtn('share', 'Send the invite', invite))) : null, m.kind === 'solo' ? null : h('div.fld', h('b', 'Your name', h('span.xl', ' at the meet')), name), h('p.q-tip', note[m.kind])].filter(Boolean)); };
+  const go = () => { name.value = store.opt.name = cleanName(name.value); if (m.kind === 'code' && m.code.length < 4) { code.value = m.code = newCode(); } store.d.seen.meet = 1; save(); app.toMeet(null, meetCfg(app, m.kind)); if (m.kind === 'solo') app.net.leave(); else app.net.open(m.kind, m.code); };
+  const rep = store.d.rep ?? 0, el = h('div', ui.bar('Car Meet', '集会'), h('div.q-m', seg([['open', 'Open meet', 'people'], ['code', 'With friends', 'lock'], ['solo', 'Offline', 'car']], m.kind, (v) => { m.kind = v; save(); draw(); }, 'Who can come')), h('div.q-g', h('div.scroll.q-l', h('figure.l-pic', h('img', { src: 'img/tracks/meet.webp', alt: '', draggable: false }), h('figcaption', h('b', 'Kaminari Parking'), h('small', 'Rest area under the bay expressway, Yokohama'))), h('ul.l-what', [['fist', 'Walk round every car and give respect'], ['wheel', 'Park up, rev it, or light up the skid pad for cash'], ['flag', 'Challenge anyone to a circuit or the quarter mile']].map(([i, t]) => h('li', icon(i), t))), rep ? h('p.q-tip', `Other players have given you respect ${rep === 1 ? 'once' : `${rep} times`}.`) : null), h('div.q-s', body, h('div.q-go', h('button.np.mini', { type: 'button', onclick: () => ui.go('garage') }, h('div.np-t', h('span', store.def.make), h('b', store.def.name)), badge(store.rating())), btn('Drive in', go, { kind: 'red', icon: 'car' })))));
+  draw(); return { el, solid: true, keep: () => ({}) };
+}

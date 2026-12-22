@@ -8,9 +8,10 @@ import { rng, TAU } from './util.js';
 const NEED = {
   park: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'wall_c'], ['asph_n']], day: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'rock_c', 'wall_c'], ['asph_n']], sakura: [['asph_d', 'macro_d', 'forest_c', 'grass_c', 'rock_c'], ['asph_n']],
   harbor: [['asph_d', 'macro_d', 'conc_d', 'wall_c'], ['asph_n', 'conc_n']], neon: [['asph_d', 'macro_d', 'conc_d', 'wall_c', 'rooms_c'], ['asph_n', 'conc_n']], canyon: [['asph_d', 'macro_d', 'sand_c', 'cliff_c'], ['asph_n']], snow: [['asph_d', 'macro_d', 'rock_c'], ['snow_n']], strip: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'wall_c'], ['asph_n']],
+  meet: [['asph_d', 'macro_d', 'conc_d', 'wall_c', 'rooms_c'], ['asph_n', 'conc_n']],
 };
 // Plants for each place: always, and when there is power to spare.
-const GREEN = { park: [['jac', 'luc', 'sit'], ['isl1', 'std']], day: [['jac', 'firA', 'luc', 'sit'], ['isl1', 'firB', 'tuft', 'std']], sakura: [['cherry', 'firA'], ['firB', 'jac', 'luc', 'tuft']], canyon: [['quiver1', 'bur'], ['quiver2', 'roo', 'oth']], snow: [['firAs'], ['firBs']], strip: [['jac', 'luc', 'sit', 'std'], ['isl1']] };
+const GREEN = { park: [['jac', 'luc', 'sit'], ['isl1', 'std']], day: [['jac', 'firA', 'luc', 'sit'], ['isl1', 'firB', 'tuft', 'std']], sakura: [['cherry', 'firA'], ['firB', 'jac', 'luc', 'tuft']], canyon: [['quiver1', 'bur'], ['quiver2', 'roo', 'oth']], snow: [['firAs'], ['firBs']], strip: [['jac', 'luc', 'sit', 'std'], ['isl1']], meet: [['std', 'luc'], ['sit']] };
 export const loadGreen = (env, q) => { const G = GREEN[env]; return G ? loadPlants(q.std ? [...G[0], ...G[1]] : G[0], !q.std) : {}; };
 export async function loadArt(env, q) { const [a, b] = NEED[env], L = q.std ? [...a, ...b] : a, T = await Promise.all(L.map((n) => photo(n, { max: q.std ? 0 : 512, an: /^(asph|macro|conc|snow)/.test(n) ? (q.std ? 8 : 4) : q.std ? 4 : 2 }))); L.forEach((n, i) => { if (n === 'rooms_c') { T[i].generateMipmaps = false; T[i].minFilter = THREE.LinearFilter; } }); return Object.fromEntries(L.map((n, i) => [n, T[i]])); }
 

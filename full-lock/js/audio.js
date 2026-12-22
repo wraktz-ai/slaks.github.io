@@ -60,7 +60,7 @@ class Engine {
 }
 
 // Per track: how many people are watching, how much of the engine comes back off walls and hills, and after how long.
-const PLACE = { park: [0.5, 0.16, 0.14], minami: [1, 0.14, 0.17], sakura: [0.35, 0.16, 0.13], harbor: [0.35, 0.24, 0.15], neon: [0.4, 0.36, 0.085], canyon: [0.2, 0.3, 0.21], snow: [0.3, 0.07, 0.18], strip: [0.9, 0.15, 0.16] };
+const PLACE = { park: [0.5, 0.16, 0.14], minami: [1, 0.14, 0.17], sakura: [0.35, 0.16, 0.13], harbor: [0.35, 0.24, 0.15], neon: [0.4, 0.36, 0.085], canyon: [0.2, 0.3, 0.21], snow: [0.3, 0.07, 0.18], strip: [0.9, 0.15, 0.16], meet: [0.75, 0.3, 0.1] }, ambient = (id) => 'amb_' + (AMB[id]?.[2] ?? id);
 // How many takes there are of each hit.
 const TAKES = { pop: 8, crash: 3, bump: 3, shift: 4, chirp: 3, tap: 2, bov: 2, cheer: 2 };
 
@@ -88,7 +88,7 @@ export class Sound {
     }).catch(() => { delete this.files[name]; return null; });
   }
   // Fetches the engines a race needs, and lets go of the ones nobody drives any more.
-  prep(ids, scene) { if (!this.ctx) return Promise.resolve(); const keep = new Set(ids.map((k) => 'e_' + ENGINES[k].voice)); if (scene) keep.add('amb_' + scene); for (const k of Object.keys(this.ready)) if (k !== 'fx' && !keep.has(k)) { delete this.ready[k]; delete this.files[k]; } return Promise.race([Promise.all([...keep].map((k) => this.load(k))), wait(4)]); }
+  prep(ids, scene) { if (!this.ctx) return Promise.resolve(); const keep = new Set(ids.map((k) => 'e_' + ENGINES[k].voice)); if (scene) keep.add(ambient(scene)); for (const k of Object.keys(this.ready)) if (k !== 'fx' && !keep.has(k)) { delete this.ready[k]; delete this.files[k]; } return Promise.race([Promise.all([...keep].map((k) => this.load(k))), wait(4)]); }
 
   // A loop from the effects file, silent until its gain is raised.
   bed(key, to, f) { const c = this.ctx, F = this.ready.fx, g = c.createGain(), b = { g, f }; g.gain.value = 0; b.s = c.createBufferSource(); if (F) { const [a, d] = FX[key]; b.s.buffer = F.buf; b.s.loop = true; b.s.loopStart = F.off + a; b.s.loopEnd = F.off + a + d; b.s.start(0, F.off + a + Math.random() * d); } else { b.s.buffer = this.buf(new Float32Array(64)); b.s.start(); } b.p = !to && c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (f) { b.s.connect(f); f.connect(g); } else b.s.connect(g); g.connect(b.p); b.p.connect(to ?? this.bus.fx); return b; }
@@ -109,9 +109,15 @@ export class Sound {
   // The sounds of a place that go on by themselves.
   scene(id) {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, [crowd, echo, lag] = PLACE[id] ?? [0, 0, 0.12]; this.crowd = crowd; this.echo.gain.setTargetAtTime(echo, t, 0.2); this.lag.setTargetAtTime(lag, t, 0.2); if (this.place?.id === id) return; this.still(); if (!AMB[id]) return; const P = this.place = { id };
-    this.load('amb_' + id).then((f) => { if (!f || this.place !== P) return; const [a, d] = AMB[id], s = c.createBufferSource(), g = c.createGain(); s.buffer = f.buf; s.loop = true; s.loopStart = f.off + a; s.loopEnd = f.off + a + d; g.gain.value = 0; g.gain.setTargetAtTime(0.24, c.currentTime, 0.6); s.connect(g); g.connect(this.bus.fx); s.start(0, f.off + a + Math.random() * d); Object.assign(P, { s, g }); });
+    this.load(ambient(id)).then((f) => { if (!f || this.place !== P) return; const [a, d] = AMB[id], s = c.createBufferSource(), g = c.createGain(); s.buffer = f.buf; s.loop = true; s.loopStart = f.off + a; s.loopEnd = f.off + a + d; g.gain.value = 0; g.gain.setTargetAtTime(0.24, c.currentTime, 0.6); s.connect(g); g.connect(this.bus.fx); s.start(0, f.off + a + Math.random() * d); Object.assign(P, { s, g }); });
   }
   still() { const p = this.place; this.place = null; if (!p?.s) return; const t = this.ctx.currentTime; p.g.gain.setTargetAtTime(0, t, 0.2); p.s.stop(t + 1.2); }
+  // Two notes at once, a little apart. Big cars honk low. who: any object that stands for the car.
+  horn(who, on, def, gain = 1, pan = 0) {
+    const H = this.horns ??= new Map(), was = H.get(who), c = this.ctx; if (!c) return; const t = c.currentTime; if (!on) { if (was) { H.delete(who); was.g.gain.setTargetAtTime(0, t, 0.018); for (const o of was.o) o.stop(t + 0.2); } return; } if (was) { was.g.gain.setTargetAtTime(0.13 * gain, t, 0.05); return; }
+    const g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), base = clamp(565 - (def.kg ?? 1500) * 0.085, 300, 480); f.type = 'bandpass'; f.frequency.value = base * 3.1; f.Q.value = 0.55; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13 * gain, t + 0.02); f.connect(g); g.connect(p); p.connect(this.bus.fx); if (p.pan) p.pan.value = clamp(pan, -1, 1);
+    H.set(who, { g, o: [base, base * 1.26].flatMap((b) => [['sawtooth', b], ['square', b * 1.003]]).map(([type, b]) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(b * 0.97, t); o.frequency.linearRampToValueAtTime(b, t + 0.05); o.connect(f); o.start(t); return o; }) });
+  }
   // p from 0 to 1. Small cheers are only a swell of the crowd.
   cheer(p = 1) { if (!this.ctx) return; this.joy = Math.max(this.joy ?? 0, p); const t = this.ctx.currentTime; if (p > 0.6 && t > (this.nextCheer ?? 0)) { this.nextCheer = t + 5; this.hit('cheer', 0.3 * p, 0.97 + Math.random() * 0.06); } }
 

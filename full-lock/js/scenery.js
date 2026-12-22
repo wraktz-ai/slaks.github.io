@@ -5,6 +5,7 @@ import { canvas, lin, noise, Mesher, speckle } from './world.js';
 import { grow } from './plants.js';
 import { rockMat, boulders, mesas, crowd, containers, towers, shops, vending } from './props.js';
 import { SPONSORS, drawDecal } from './livery.js';
+import { parkingArea } from './lot.js';
 
 // ---------- shared pieces ----------
 // Advert boards standing behind the barrier, using the made-up sponsors.
@@ -42,6 +43,7 @@ function signSheet(w, defs, cols = 4) {
 const flare = (w, x, y, z, col, size = 1.4) => { (w.flares ??= []).push([x, y, z, lin(col), size]); };
 
 export const SCENES = {
+  meet: parkingArea,
   strip(w) {
     const t = w.track, at = (m) => Math.round(m / t.step), L = LANE; grow(w, w.scatter(300 * w.q.trees, 30, 130), [['jac', 0.6, 0.4, 0.75], ['isl1', 0.4, 1.4, 2.2]]); grow(w, w.scatter(160 * w.q.trees, 20, 60), [['luc', 1, 0.6, 1.3]]);
     for (const s of [1, -1]) { for (const [m, len, rows, roof] of [[20, 42, 10, 1], [66, 44, 10, 1], [116, 46, 7, 0]]) stand(w, at(m), s, len, rows, { roof, full: 0.88 }); adverts(w, along(w, 7.4, 0.62, (i, k) => k === s && i < at(470)), { h: 0.95, len: 7, y: 0.72 }); }

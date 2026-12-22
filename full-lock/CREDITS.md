@@ -230,4 +230,4 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## Code and fonts
 
-The game draws with three.js (MIT License). The licences of the code libraries are in `vendor/`, those of the fonts in `fonts/LICENSES.txt`.
+The game draws with three.js (MIT License). Players on the website meet through Trystero by Dan Motzenbecker, which contains noble-secp256k1 by Paul Miller (both MIT License). The licences of the code libraries are in `vendor/`, those of the fonts in `fonts/LICENSES.txt`.

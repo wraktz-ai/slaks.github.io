@@ -277,20 +277,30 @@ export class Car {
   }
 }
 
-// Pushes two overlapping cars apart (oriented boxes, separating axis test).
-export function collide(A, B) {
-  const dx = B.x - A.x, dz = B.z - A.z; if (dx * dx + dz * dz > 30) return 0;
-  const boxOf = (c) => { const s = Math.sin(c.psi), k = Math.cos(c.psi), off = c.d.WB / 2 + c.d.FO - c.d.L / 2; return { cx: c.x + s * off, cz: c.z + k * off, f: [s, k], l: [k, -s], hl: c.d.L / 2 - 0.06, hw: c.d.W / 2 }; };
-  const a = boxOf(A), b = boxOf(B), rx = b.cx - a.cx, rz = b.cz - a.cz; let best = 1e9, n = null;
+// Boxes seen from above: centre, forward and left directions, half length and half width.
+export const block = (x, z, psi, hl, hw) => { const s = Math.sin(psi), k = Math.cos(psi); return { cx: x, cz: z, f: [s, k], l: [k, -s], hl, hw }; };
+export const boxOf = (c) => { const s = Math.sin(c.psi), k = Math.cos(c.psi), off = c.d.WB / 2 + c.d.FO - c.d.L / 2; return { cx: c.x + s * off, cz: c.z + k * off, f: [s, k], l: [k, -s], hl: c.d.L / 2 - 0.06, hw: c.d.W / 2 }; };
+// Where two boxes overlap (separating axis test): { n: direction from b to a, d: depth, px, pz: contact point }, or null.
+function overlap(a, b) {
+  const rx = b.cx - a.cx, rz = b.cz - a.cz; let best = 1e9, n = null;
   for (const ax of [a.f, a.l, b.f, b.l]) {
     const p = rx * ax[0] + rz * ax[1], R = (q) => q.hl * Math.abs(q.f[0] * ax[0] + q.f[1] * ax[1]) + q.hw * Math.abs(q.l[0] * ax[0] + q.l[1] * ax[1]), o = R(a) + R(b) - Math.abs(p);
-    if (o <= 0) return 0; if (o < best) { best = o; const g = p < 0 ? 1 : -1; n = [ax[0] * g, ax[1] * g]; } // points from B to A
+    if (o <= 0) return null; if (o < best) { best = o; const g = p < 0 ? 1 : -1; n = [ax[0] * g, ax[1] * g]; }
   }
-  // contact point: average of the corners of each car that lie inside the other
+  // contact point: average of the corners of each box that lie inside the other
   let px = 0, pz = 0, k = 0;
   const inside = (q, x, z) => { const ux = x - q.cx, uz = z - q.cz; return Math.abs(ux * q.f[0] + uz * q.f[1]) <= q.hl + 0.05 && Math.abs(ux * q.l[0] + uz * q.l[1]) <= q.hw + 0.05; };
   for (const [p, q] of [[a, b], [b, a]]) for (const i of [1, -1]) for (const j of [1, -1]) { const x = p.cx + p.f[0] * p.hl * i + p.l[0] * p.hw * j, z = p.cz + p.f[1] * p.hl * i + p.l[1] * p.hw * j; if (inside(q, x, z)) { px += x; pz += z; k++; } }
-  if (k) { px /= k; pz /= k; } else { px = (a.cx + b.cx) / 2; pz = (a.cz + b.cz) / 2; }
-  const mt = A.d.kg + B.d.kg, sa = best * B.d.kg / mt, sb = best * A.d.kg / mt; A.x += n[0] * sa; A.z += n[1] * sa; B.x -= n[0] * sb; B.z -= n[1] * sb;
-  return A.impulse(px, pz, n[0], n[1], 0.1, 0.12, B);
+  if (k) { px /= k; pz /= k; } else { px = (a.cx + b.cx) / 2; pz = (a.cz + b.cz) / 2; } return { n, d: best, px, pz };
+}
+// Pushes two overlapping cars apart.
+export function collide(A, B) {
+  const dx = B.x - A.x, dz = B.z - A.z; if (dx * dx + dz * dz > 30) return 0; const o = overlap(boxOf(A), boxOf(B)); if (!o) return 0;
+  const { n, d } = o, mt = A.d.kg + B.d.kg, sa = d * B.d.kg / mt, sb = d * A.d.kg / mt; A.x += n[0] * sa; A.z += n[1] * sa; B.x -= n[0] * sb; B.z -= n[1] * sb;
+  return A.impulse(o.px, o.pz, n[0], n[1], 0.1, 0.12, B);
+}
+// Pushes a car out of something that never moves.
+export function hitBlock(A, b) {
+  const dx = b.cx - A.x, dz = b.cz - A.z, r = b.hl + b.hw + 3.4; if (dx * dx + dz * dz > r * r) return 0; const o = overlap(boxOf(A), b); if (!o) return 0;
+  A.x += o.n[0] * o.d; A.z += o.n[1] * o.d; A.touch = 1; return A.impulse(o.px, o.pz, o.n[0], o.n[1], 0.1, 0.12);
 }

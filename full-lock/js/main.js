@@ -7,10 +7,13 @@ import { Input } from './input.js';
 import { Stage } from './stage.js';
 import { Session, CAMS } from './session.js';
 import { DragSession } from './dragrace.js';
+import { MeetSession } from './meet.js';
+import { DragDuel, RaceDuel } from './duel.js';
+import { Net } from './net.js';
 import { UI } from './ui.js';
 import { paint, wait } from './dom.js';
 import { btn } from './widgets.js';
-import { clamp } from './util.js';
+import { clamp, lerp, money } from './util.js';
 import { Offline } from './offline.js';
 
 const PRESET = {
@@ -26,7 +29,7 @@ class App {
     this.demoted = 0; this.q = PRESET[this.pickQuality()]; let r; try { r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.q.aa, powerPreference: 'high-performance', stencil: false }); } catch { throw new Error('webgl'); }
     this.r = r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.CustomToneMapping; r.info.autoReset = true;
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => location.reload());
-    this.snd = new Sound({ master: this.opt.master, engine: this.opt.engine, fx: this.opt.fx, music: this.opt.music }); this.snd.onSong = (s) => this.ui?.song(s); this.input = new Input(this.opt);
+    this.snd = new Sound({ master: this.opt.master, engine: this.opt.engine, fx: this.opt.fx, music: this.opt.music }); this.snd.onSong = (s) => this.ui?.song(s); this.input = new Input(this.opt); this.net = new Net(this); this.lot = null;
     Object.assign(this.input.on, { camera: () => this.camera(), pause: () => { if (!this.held) this.pause(); else if (this.ui.cur?.name === 'pause') this.resume(); }, reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1) });
   }
   get opt() { return store.opt; }
@@ -42,7 +45,7 @@ class App {
     this.ui = new UI(this); this.stage.busy = (b) => this.ui.busy(b); this.stage.fail = (d) => this.ui.toast(`The ${d.name} would not load. Check your connection and tap it again.`, 'bad'); this.ui.go('home', {}, true); this.stage.frame(0, this.w, this.h); this.r.compile(this.stage.scene, this.stage.cam); await step(1);
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus()) this.pause(true); });
     const wake = () => { this.snd.unlock(); this.tune(); }; for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
-    this.trap(); for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+    const code = new URLSearchParams(location.search).get('meet'); if (code) { try { history.replaceState(history.state, '', location.pathname); } catch {} this.ui.go('meet', { code }); } this.trap(); for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
     document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));
     if (isSecureContext && self === top && navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').then(() => Offline.auto(), () => {});
   }
@@ -52,13 +55,13 @@ class App {
     store.adopt(d); this.input.opt = store.opt; this.input.build(); const { master, engine, fx, music } = store.opt; this.snd.setVol({ master, engine, fx, music }); if (!this.ui) { this.q = PRESET[this.pickQuality()]; return; } this.setQuality(); this.ui.go('home', {}, true); this.ui.toast('Your garage from last time is back.', 'good');
   }
   // Picks the songs that suit the moment. The menu song plays on while a race loads.
-  tune() { if (this.loading) return; const s = this.session; this.snd.music(s ? s.cfg.mode === 'drag' ? 'drag' : ['race', 'time'].includes(s.cfg.mode) ? 'race' : 'drift' : 'menu'); }
+  tune() { if (this.loading) return; const s = this.session; this.snd.music(s ? s.cfg.mode === 'drag' || s.cfg.mode === 'meet' ? s.cfg.mode : ['race', 'time'].includes(s.cfg.mode) ? 'race' : 'drift' : 'menu'); }
   resize() {
     const w = Math.max(1, innerWidth), hh = Math.max(1, innerHeight); this.w = w; this.h = hh; const pr = Math.min(devicePixelRatio || 1, this.q.pr) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, hh, false); this.session?.resize(w / hh); this.ui?.layout(); this.ui?.cur?.resize?.(); this.input.layout(); this.dirty = true;
   }
   loop(now) {
     requestAnimationFrame((t) => this.loop(t)); if (!this.beat(now)) return; const raw = (now - this.last) / 1000; this.last = now; if (this.lost || this.loading || document.hidden) return; const dt = clamp(raw, 0, 0.09), s = this.session;
-    if (s) { if (this.held && !this.dirty) return; if (!this.held) s.frame(dt, this.h * this.r.getPixelRatio()); this.r.toneMappingExposure = s.exposure; this.r.render(s.scene, s.cam); }
+    if (s) { if (this.held && !this.dirty && !s.online) return; if (!this.held || s.online) s.frame(dt, this.h * this.r.getPixelRatio()); this.r.toneMappingExposure = s.exposure; this.r.render(s.scene, s.cam); }
     else { if (this.ui.solid && !this.dirty) return; this.stage.frame(dt, this.w, this.h); this.r.toneMappingExposure = this.stage.exposure; this.r.render(this.stage.scene, this.stage.cam); }
     this.dirty = false; if (raw < 0.25) this.adapt(raw, now);
   }
@@ -77,9 +80,9 @@ class App {
   // ---------- going out on track ----------
   async drive(cfg) {
     if (this.loading) return; this.loading = true; if (this.opt.wide && this.wide && self === top && this.input.touch && !document.fullscreenElement) this.full(true); this.tune(); this.held = false; const step = this.step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
-    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low') this.q = { ...PRESET.low, pr: this.q.pr }; const s = new (cfg.mode === 'drag' ? DragSession : Session)(this, cfg);
-    try { await Promise.race([s.load(step), step.gone]); } catch (e) { if (!step.off) console.error(e); s.dispose(); this.loading = false; this.leave(cfg.event ? 'career' : 'quick', cfg.event ? { id: cfg.event } : {}); if (!step.off) this.ui.toast('That track would not load. Check the connection and try again.', 'bad'); return; } finally { step.end(); }
-    this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.kind = cfg.mode; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.root, this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.layout(); this.input.clear(); this.snd.unlock(); await step(1, 'Go'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
+    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low') this.q = { ...PRESET.low, pr: this.q.pr }; const s = new ((cfg.duel ? { drag: DragDuel, race: RaceDuel } : { drag: DragSession, meet: MeetSession })[cfg.mode] ?? Session)(this, cfg);
+    try { await Promise.race([s.load(step), step.gone]); } catch (e) { if (!step.off) console.error(e); s.dispose(); this.loading = false; this.leave(cfg.event ? 'career' : cfg.lot || cfg.mode === 'meet' ? 'meet' : 'quick', cfg.event ? { id: cfg.event } : {}); if (!step.off) this.ui.toast('That track would not load. Check the connection and try again.', 'bad'); return; } finally { step.end(); }
+    this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.kind = cfg.mode; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.root, ...(s.hud.over ? [s.hud.over] : []), this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.layout(); this.input.clear(); this.snd.unlock(); await step(1, 'Go'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
   }
   // Whether this browser can fill the screen, which hides the address bar on Android. iPhones only do it for games on the Home Screen.
   get wide() { return !!document.fullscreenEnabled && !Offline.installed(); }
@@ -88,7 +91,18 @@ class App {
   trap() { if (self !== top) return; const set = () => { try { if (!history.state?.fl) history.pushState({ fl: 1 }, ''); } catch {} }; addEventListener('popstate', () => { if (this.loading) { this.step?.quit(); set(); return; } if (this.session && !this.held && this.session.state !== 'done') this.pause(); else if (this.ui.cur?.name !== 'home') this.ui.back(); if (this.ui.cur?.name !== 'home') set(); }); this.guard = set; }
   // Tilt drivers never touch the glass, so ask the phone not to dim.
   async awake(on) { if (self !== top) return; try { if (!on) { this.lock?.release(); this.lock = null; } else if (!this.lock) { const l = await navigator.wakeLock?.request('screen'); if (l) { this.lock = l; l.addEventListener('release', () => { if (this.lock === l) this.lock = null; }); if (!this.session) this.awake(false); } } } catch {} }
-  leave(to = 'home', arg) { this.held = false; this.awake(false); const s = this.session; this.session = null; s?.dispose(); this.input.live = false; this.input.clear(); this.hudRoot.replaceChildren(); this.hudRoot.className = ''; this.stage.show(store.def, store.setup); this.dirty = true; this.tune(); this.ui.go(to, arg ?? {}, true); }
+  leave(to = 'home', arg) { this.net.leave(); this.lot = null; this.held = false; this.awake(false); const s = this.session; this.session = null; s?.dispose(); this.input.live = false; this.input.clear(); this.hudRoot.replaceChildren(); this.hudRoot.className = ''; this.stage.show(store.def, store.setup); this.dirty = true; this.tune(); this.ui.go(to, arg ?? {}, true); }
+  // ---------- car meets ----------
+  // In through the gate, or back to the lot after a race.
+  async toMeet(msg, cfg) { if (cfg) this.lot = cfg; if (!this.lot) { this.leave('meet'); return; } this.net.cancel(); await this.drive(this.lot); if (msg && this.session) this.ui.toast(msg, 'good'); }
+  // Asks somebody at the meet for a race. The regulars always say yes.
+  challenge(e, { m, tr, la }) {
+    if (e.net) { this.net.ask(e, { m, tr, la }); return; } const cfg = { mode: m, track: tr, laps: la, lot: true, rivals: [{ name: e.name, id: e.id, setup: e.setup, skill: e.skill, line: e.say?.[2] }] }; if (m === 'drag') Object.assign(cfg, { dist: 402.34, edge: lerp(1.06, 1, e.skill) }); else Object.assign(cfg, { match: true, band: 0.12 }); this.drive(cfg);
+  }
+  // Both players have said yes.
+  duel(D) { if (this.loading || !this.lot) { this.net.cancel(); return; } const { p, o } = D, cfg = { mode: o.m, track: o.tr, laps: o.la, lot: true, duel: D, rivals: [{ name: p.name, id: p.car, setup: p.setup, skill: 0.7, net: true }] }; if (o.m === 'drag') cfg.dist = 402.34; this.drive(cfg); }
+  // The other player left in the middle of it.
+  walkover(won) { if (won) store.earn(1500); this.toMeet(won ? `${money(1500)} for turning up` : null); }
   retry() { this.held = false; this.awake(true); this.session.reset(); this.input.live = true; this.hudRoot.className = 'on'; this.ui.driving(); }
   pause(auto) { const s = this.session; if (!s || this.held || this.loading || s.state === 'done' || s.state === 'hold') return; this.held = true; this.input.clear(); s.hush(); this.ui.go('pause', { auto }, true); }
   resume() { this.held = false; this.awake(true); this.last = performance.now(); this.ui.driving(); }

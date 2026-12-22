@@ -102,7 +102,7 @@ export class LampGlow {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(s, 1));
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { H: { value: 800 }, lv: { value: new THREE.Vector2(1, 1) } }, vertexShader: LAMP.v, fragmentShader: LAMP.f }); this.mesh = new THREE.Points(g, this.m); this.mesh.renderOrder = 6; this.mesh.frustumCulled = false; view.body.add(this.mesh);
   }
-  set(H, on, brake) { this.m.uniforms.H.value = H; this.m.uniforms.lv.value.set(on ? 1 : 0, brake ? 1.35 : on ? 0.42 : 0); }
+  set(H, on, brake) { this.m.uniforms.H.value = H; this.m.uniforms.lv.value.set(+on, brake ? 1.35 : on ? 0.42 : 0); }
 }
 
 // Underglow: a coloured pool of light on the road.
