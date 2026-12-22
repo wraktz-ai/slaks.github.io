@@ -9,9 +9,10 @@ const NEED = {
   park: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'wall_c'], ['asph_n']], day: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'rock_c', 'wall_c'], ['asph_n']], sakura: [['asph_d', 'macro_d', 'forest_c', 'grass_c', 'rock_c'], ['asph_n']],
   harbor: [['asph_d', 'macro_d', 'conc_d', 'wall_c'], ['asph_n', 'conc_n']], neon: [['asph_d', 'macro_d', 'conc_d', 'wall_c', 'rooms_c'], ['asph_n', 'conc_n']], canyon: [['asph_d', 'macro_d', 'sand_c', 'cliff_c'], ['asph_n']], snow: [['asph_d', 'macro_d', 'rock_c'], ['snow_n']], strip: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'wall_c'], ['asph_n']],
   meet: [['asph_d', 'macro_d', 'conc_d', 'wall_c', 'rooms_c'], ['asph_n', 'conc_n']],
+  roam: [['asph_d', 'macro_d', 'conc_d', 'grass_c', 'forest_c', 'rock_c', 'wall_c', 'rooms_c'], ['asph_n', 'conc_n']],
 };
 // Plants for each place: always, and when there is power to spare.
-const GREEN = { park: [['jac', 'luc', 'sit'], ['isl1', 'std']], day: [['jac', 'firA', 'luc', 'sit'], ['isl1', 'firB', 'tuft', 'std']], sakura: [['cherry', 'firA'], ['firB', 'jac', 'luc', 'tuft']], canyon: [['quiver1', 'bur'], ['quiver2', 'roo', 'oth']], snow: [['firAs'], ['firBs']], strip: [['jac', 'luc', 'sit', 'std'], ['isl1']], meet: [['std', 'luc'], ['sit']] };
+const GREEN = { park: [['jac', 'luc', 'sit'], ['isl1', 'std']], day: [['jac', 'firA', 'luc', 'sit'], ['isl1', 'firB', 'tuft', 'std']], sakura: [['cherry', 'firA'], ['firB', 'jac', 'luc', 'tuft']], canyon: [['quiver1', 'bur'], ['quiver2', 'roo', 'oth']], snow: [['firAs'], ['firBs']], strip: [['jac', 'luc', 'sit', 'std'], ['isl1']], meet: [['std', 'luc'], ['sit']], roam: [['jac', 'firA', 'luc'], ['isl1', 'firB']] };
 export const loadGreen = (env, q) => { const G = GREEN[env]; return G ? loadPlants(q.std ? [...G[0], ...G[1]] : G[0], !q.std) : {}; };
 export async function loadArt(env, q) { const [a, b] = NEED[env], L = q.std ? [...a, ...b] : a, T = await Promise.all(L.map((n) => photo(n, { max: q.std ? 0 : 512, an: /^(asph|macro|conc|snow)/.test(n) ? (q.std ? 8 : 4) : q.std ? 4 : 2 }))); L.forEach((n, i) => { if (n === 'rooms_c') { T[i].generateMipmaps = false; T[i].minFilter = THREE.LinearFilter; } }); return Object.fromEntries(L.map((n, i) => [n, T[i]])); }
 
@@ -19,6 +20,9 @@ export async function loadArt(env, q) { const [a, b] = NEED[env], L = q.std ? [.
 const ROADS = {
   touge: { wear: 0.16, cracks: 16, snakes: 7, patch: 2, edge: 1, mid: [1, 0.13, 'solid'] }, circuit: { wear: 0.24, cracks: 3, snakes: 1, joint: 1, edge: 1 }, lot: { wear: 0.1, cracks: 14, snakes: 6, patch: 1, edge: 1 }, dock: { wear: 0.18, cracks: 10, snakes: 4, slabs: 1, patch: 2, edge: 2 },
   city: { wear: 0.16, cracks: 5, snakes: 2, joint: 1, patch: 1, edge: 1, mid: [0, 0.16, 'lanes'] }, desert: { wear: 0.2, cracks: 20, snakes: 11, patch: 1, edge: 1, mid: [1, 0.15, 'dash'] }, snow: { wear: 0, ice: 1 },
+  // open world: 'split' adds broken lines that many metres either side of the middle
+  ave: { wear: 0.12, cracks: 5, snakes: 2, joint: 1, patch: 1, edge: 1, mid: [1, 0.13, 'double'], split: 3.6 }, street: { wear: 0.12, cracks: 8, snakes: 4, patch: 2, edge: 1, mid: [0, 0.13, 'dash'] }, exp: { wear: 0.16, cracks: 2, snakes: 1, joint: 1, edge: 1, mid: [1, 0.16, 'double'], split: 4.4 }, ramp: { wear: 0.14, cracks: 3, snakes: 1, edge: 1 },
+  cross: { wear: 0, cracks: 7, snakes: 4, patch: 1 }, air: { wear: 0, slabs: 1, cracks: 16, snakes: 9, patch: 3, edge: 1, mid: [0, 0.5, 'dash'] },
   strip: { wear: 0, groove: [0.263, 0.737], cracks: 0, edge: 1, mid: [1, 0.12, 'solid'] },
 };
 export function roadPaint(style, w, W = 512, H = 1024) {
@@ -38,7 +42,8 @@ export function roadPaint(style, w, W = 512, H = 1024) {
   if (R.ice) { for (const x of [0.24, 0.4, 0.6, 0.76]) { const q = g.createLinearGradient((x - 0.055) * W, 0, (x + 0.055) * W, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(0.5, 'rgba(0,0,0,.42)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H); } for (let i = 0; i < 90; i++) { const x = r() * W, y = r() * H, a = 6 + r() * 26, b = 4 + r() * 20, k = (r() - 0.35) * 0.16; wrap(() => { g.fillStyle = tone(k); g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); g.fill(); }); } }
   g.globalCompositeOperation = 'lighter'; const line = (x, wd, yel, y0 = 0, y1 = H) => { g.fillStyle = yel ? 'rgb(235,0,235)' : 'rgb(235,0,0)'; g.fillRect(x - wd * px / 2, y0, wd * px, y1 - y0); };
   if (R.edge) { line(0.34 * px, 0.14, R.edge > 1); line(W - 0.34 * px, 0.14, R.edge > 1); }
-  if (R.mid) { const [y, wd, kind] = R.mid; if (kind === 'solid') line(W / 2, wd, y); else if (kind === 'dash') for (let k = 0; k < 2; k++) line(W / 2, wd, y, k * 12 * py, (k * 12 + 5) * py); else for (const x of [1 / 3, 2 / 3]) for (let k = 0; k < 2; k++) line(x * W, wd, y, k * 12 * py, (k * 12 + 6) * py); }
+  if (R.mid) { const [y, wd, kind] = R.mid; if (kind === 'solid') line(W / 2, wd, y); else if (kind === 'dash') for (let k = 0; k < 2; k++) line(W / 2, wd, y, k * 12 * py, (k * 12 + 5) * py); else if (kind === 'double') for (const o of [-0.15, 0.15]) line(W / 2 + o * px, wd, y); else for (const x of [1 / 3, 2 / 3]) for (let k = 0; k < 2; k++) line(x * W, wd, y, k * 12 * py, (k * 12 + 6) * py); }
+  if (R.split) for (const o of [-R.split, R.split]) for (let k = 0; k < 2; k++) line(W / 2 + o * px, 0.13, 0, k * 12 * py, (k * 12 + 5) * py);
   g.globalCompositeOperation = 'multiply'; for (let i = 0; i < 900; i++) { const v = 40 + r() * 170 | 0; g.fillStyle = `rgb(${v},255,${v})`; g.fillRect(r() * W, r() * H, 1 + r() * 4, 1 + r() * 7); }
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
@@ -47,7 +52,8 @@ const lampV = (n) => (n ? 'attribute vec3 lamp; varying vec3 vLamp;\n' : ''), la
 const v3 = (a) => ({ value: new THREE.Vector3(...a) }), f1 = (v) => v.toFixed(4);
 
 // base: brightness of the tar, dirt: what the wind blows on to the edges, wet: 0 dry to 1 soaked
-export function roadMaterial(w, map) {
+// open: a square of tar without edges, for junctions
+export function roadMaterial(w, map, open = 0) {
   const { e, q, art, night } = w, wet = e.wet ?? 0, bump = art.asph_n ?? art.snow_n, ice = e.road === 'snow', p = { map, vertexColors: true }, m = q.std ? new THREE.MeshStandardMaterial({ ...p, roughness: 1, metalness: 0 }) : new THREE.MeshLambertMaterial(p), glow = night && wet && q.std, U = { tD: { value: art.asph_d }, tM: { value: art.macro_d }, tN: { value: bump ?? null }, lP: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, lC: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) }, base: v3(e.tar ?? [0.088, 0.088, 0.092]), dirt: v3(e.dirt ?? [0.14, 0.12, 0.09]) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = 'varying vec2 vWp;\n' + lampV(night) + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position.xz;' + lampB(night));
@@ -55,17 +61,18 @@ export function roadMaterial(w, map) {
       vec3 cv = texture2D(map, vMapUv).rgb; float gr = texture2D(tD, vWp*${ice ? '.21' : '.3125'}).r*2., mc = texture2D(tM, vWp*.0437).r*2., far = texture2D(tM, vWp*.0113 + .37).r*2.; rGrain = gr;
       float tone = cv.g*2.; ${ice ? `vec3 tar = mix(vec3(.2, .22, .25), base, clamp(tone*tone*(.72 + .28*mc) + (gr - 1.)*.12, 0., 1.)); rPaint = 0.;` : `vec3 tar = base*mix(1., gr, .85)*mix(1., mc, .8)*mix(1., far, .5)*tone; rPaint = clamp(cv.r*1.1*smoothstep(.05, .75, gr*.5 + .28), 0., 1.);`}
       vec3 alb = mix(tar, mix(vec3(.62, .62, .59), vec3(.62, .37, .05), clamp(cv.b/max(cv.r, .02), 0., 1.))*(.82 + .18*gr), rPaint);
-      float ed = min(vMapUv.x, 1. - vMapUv.x) + (mc - 1.)*.035 + (gr - 1.)*.012; alb = mix(alb, dirt*(.6 + .4*gr), (1. - smoothstep(.0, .06, ed))*${ice ? '.0' : '.72'});
+      float ed = min(vMapUv.x, 1. - vMapUv.x) + (mc - 1.)*.035 + (gr - 1.)*.012; alb = mix(alb, dirt*(.6 + .4*gr), (1. - smoothstep(.0, .06, ed))*${ice || open ? '.0' : '.72'});
       rPool = ${wet ? `smoothstep(${f1(1.12 - wet * 0.32)}, ${f1(0.92 - wet * 0.32)}, far*.6 + mc*.4)` : '0.'}; alb *= mix(1., mix(.62, .42, rPool), ${f1(wet)}); diffuseColor.rgb *= alb;`);
     if (night) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', lampE);
     if (q.std) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${ice ? 'mix(.34, .82, clamp(cv.g*2., 0., 1.))' : wet ? `mix(mix(.88, .42, ${f1(wet)}), .09, rPool)` : 'mix(.9 - .16*(rGrain - 1.) - .22*(1. - clamp(cv.g*2., 0., 1.)), .6, rPaint)'}; roughnessFactor = clamp(roughnessFactor, .06, 1.);`)
       .replace('#include <normal_fragment_maps>', bump ? `vec2 bp = texture2D(tN, vWp*${ice ? '.21' : '.3125'}).xy*2. - 1.; normal = normalize(normal + (viewMatrix*vec4(bp.x, 0., bp.y, 0.)).xyz*${ice ? '.9' : '.8'}*(1. - rPool*.96)*(1. - rPaint*.5));` : '');
   };
+  if (glow && w.streaks) { U.lP = w.streaks.lP; U.lC = w.streaks.lC; }
   if (glow) { const old = m.onBeforeCompile; m.onBeforeCompile = (s) => { old(s); s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec4 lP[10]; uniform vec3 lC[10];\nvoid main() {').replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
       { vec3 vw = (vec4(vViewPosition, 0.)*viewMatrix).xyz, wp = cameraPosition - vw, V = normalize(vw), n = inverseTransformDirection(normal, viewMatrix); float a = mix(.22, .03, rPool), a2 = a*a; vec3 s = vec3(0.);
       for (int i = 0; i < 10; i++) { vec3 l = lP[i].xyz - wp; float d2 = dot(l, l); l *= inversesqrt(d2); vec3 h = normalize(l + V); float nh = max(dot(n, h), 0.), q = nh*nh*(a2 - 1.) + 1., F = .025 + .975*pow(1. - max(dot(V, h), 0.), 5.); s += lC[i]*lP[i].w*min(a2/(3.14159*q*q), 60.)*F*max(dot(n, l), 0.)/(d2*max(4.*max(dot(n, V), .03), .1)); }
       reflectedLight.directSpecular += min(s, vec3(3.)); }`); }; w.streaks = U; }
-  m.customProgramCacheKey = () => ['road', wet, night, ice, !!bump, q.std, glow].join(); return m;
+  m.customProgramCacheKey = () => ['road', wet, night, ice, !!bump, q.std, glow, open].join(); return m;
 }
 
 // Ground blends three pictures; the shares of the second and third come with every point (uv), large stains hide the repeats.

@@ -23,27 +23,40 @@ const PRESET = {
 };
 const FONTS = ["italic 900 40px 'Barlow Condensed'", "700 40px 'Barlow Condensed'", "600 16px 'Barlow Semi Condensed'", "40px 'Racing Sans One'", "40px 'Permanent Marker'", "40px 'Black Ops One'", "40px 'Dela Gothic One'", "40px 'Anton'", "40px 'Monoton'", "40px 'Press Start 2P'"];
 
+// Whether a headset was used in this tab before: then the picture is made on the graphics chip the headset hangs on.
+const xrBefore = () => { try { return !!sessionStorage.getItem('fl-xr'); } catch { return false; } };
+
 class App {
   constructor() {
     this.store = store; this.canvas = document.getElementById('gl'); this.hudRoot = document.getElementById('hud'); this.session = null; this.world = null; this.scale = 1; this.ft = 1 / 60; this.held = false; this.dirty = true;
-    this.demoted = 0; this.q = PRESET[this.pickQuality()]; let r; try { r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.q.aa, powerPreference: 'high-performance', stencil: false }); } catch { throw new Error('webgl'); }
+    this.demoted = 0; this.q = PRESET[this.pickQuality()]; let r; const P = globalThis.WebGL2RenderingContext?.prototype, ask = P?.getContextAttributes;
+    // three.js reads once how the context was made. That note is kept, so a headset can have smooth edges even where the flat picture goes without.
+    try { if (ask) P.getContextAttributes = function () { return (app.glA = ask.call(this)); }; const app = this; if (xrBefore()) this.canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: this.q.aa, premultipliedAlpha: true, powerPreference: 'high-performance', xrCompatible: true }); r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.q.aa, powerPreference: 'high-performance', stencil: false }); } catch { throw new Error('webgl'); } finally { if (ask) P.getContextAttributes = ask; }
     this.r = r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.CustomToneMapping; r.info.autoReset = true;
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => location.reload());
     this.snd = new Sound({ master: this.opt.master, engine: this.opt.engine, fx: this.opt.fx, music: this.opt.music }); this.snd.onSong = (s) => this.ui?.song(s); this.input = new Input(this.opt); this.net = new Net(this); this.lot = null;
     Object.assign(this.input.on, { camera: () => this.camera(), pause: () => { if (!this.held) this.pause(); else if (this.ui.cur?.name === 'pause') this.resume(); }, reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1) });
   }
   get opt() { return store.opt; }
+  // Whether a headset can be used here, and the part of the game that runs in it, fetched when its page is opened.
+  async headset() { try { return !!(await navigator.xr?.isSessionSupported?.('immersive-vr')); } catch { return false; } }
+  async readyVR() { const m = await import('./vr.js'); return (this.vr ??= new m.VR(this)); }
   pickQuality() {
     const o = store.opt.quality; if (PRESET[o]) return o; const mem = navigator.deviceMemory ?? 4, cpu = navigator.hardwareConcurrency ?? 4, small = matchMedia('(pointer: coarse)').matches; if (store.d.seen.slow) return 'low'; if (mem <= 2 || cpu <= 2) return 'low'; return small ? 'med' : 'high';
   }
-  setQuality() { this.q = PRESET[this.pickQuality()]; this.scale = 1; this.cap = 1; this.world?.w.dispose(); this.world = null; const st = this.stage; if (st.view) { st.view.dispose(); st.view = null; } st.show(store.def, store.setup); this.resize(); }
+  setQuality() { if (this.vr?.on) { this.detail(true); return; } this.q = PRESET[this.pickQuality()]; this.scale = 1; this.cap = 1; this.world?.w.dispose(); this.world = null; const st = this.stage; if (st.view) { st.view.dispose(); st.view = null; } st.show(store.def, store.setup); this.resize(); }
+  // A headset draws everything twice and much faster, so it has levels of its own. The car you sit in keeps its full body.
+  detail(on) {
+    const pick = PRESET[this.pickQuality()], o = this.opt.quality, small = this.vr?.kind === 'phone' || matchMedia('(pointer: coarse)').matches || /Android|Quest|Pico|Mobile/i.test(navigator.userAgent), base = !on ? pick : PRESET[o] ? pick : small ? PRESET.low : pick, q = on ? { ...base, id: 'vr-' + base.id, small: false, tex: Math.max(0.75, base.tex), stageTex: Math.max(0.75, base.stageTex) } : base; if (this.q.id === q.id) return;
+    this.q = q; const st = this.stage; if (st.view) { st.view.dispose(); st.view = null; } st.show(store.def, store.setup);
+  }
   async start() {
     const bar = document.getElementById('bar'), msg = document.getElementById('boot-msg'), step = async (p, t) => { bar.style.transform = `scaleX(${p})`; if (t) msg.textContent = t; await paint(); };
     await step(0.15, 'Unpacking the paint'); await Promise.race([Promise.allSettled(FONTS.map((f) => document.fonts.load(f, 'FULL LOCK 86'))).then(() => document.fonts.load("40px 'FL Kanji'", '全開峠')), new Promise((r) => setTimeout(r, 6000))]);
     if (Cloud.here) { await step(0.35, 'Looking for your garage'); const c = new Cloud(store), found = c.open().then((d) => (d ? this.adopt(d) : null), () => {}).then(() => c.start()); await Promise.race([found, wait(6000)]); addEventListener('pagehide', () => c.push()); document.addEventListener('visibilitychange', () => document.hidden && c.push()); }
     await step(0.45, 'Rolling the car in'); this.stage = new Stage(this); await step(0.6); await Promise.all([this.stage.load(), this.stage.show(store.def, store.setup)]); if (!this.stage.view) throw new Error('no car'); this.resize(); await step(0.9, 'Lights on');
     this.ui = new UI(this); this.stage.busy = (b) => this.ui.busy(b); this.stage.fail = (d) => this.ui.toast(`The ${d.name} would not load. Check your connection and tap it again.`, 'bad'); this.ui.go('home', {}, true); this.stage.frame(0, this.w, this.h); this.r.compile(this.stage.scene, this.stage.cam); await step(1);
-    addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus()) this.pause(true); });
+    addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { if (this.vr?.on && this.vr.kind === 'xr') return; this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus() && !this.vr?.on) this.pause(true); });
     const wake = () => { this.snd.unlock(); this.tune(); }; for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     const code = new URLSearchParams(location.search).get('meet'); if (code) { try { history.replaceState(history.state, '', location.pathname); } catch {} this.ui.go('meet', { code }); } this.trap(); for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
     document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));
@@ -57,10 +70,10 @@ class App {
   // Picks the songs that suit the moment. The menu song plays on while a race loads.
   tune() { if (this.loading) return; const s = this.session; this.snd.music(s ? s.cfg.mode === 'drag' || s.cfg.mode === 'meet' ? s.cfg.mode : ['race', 'time'].includes(s.cfg.mode) ? 'race' : 'drift' : 'menu'); }
   resize() {
-    const w = Math.max(1, innerWidth), hh = Math.max(1, innerHeight); this.w = w; this.h = hh; const pr = Math.min(devicePixelRatio || 1, this.q.pr) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, hh, false); this.wiped = true; this.session?.resize(w / hh); this.ui?.layout(); this.ui?.cur?.resize?.(); this.input.layout(); this.dirty = true;
+    const w = Math.max(1, innerWidth), hh = Math.max(1, innerHeight); this.w = w; this.h = hh; if (this.vr?.on) { this.vr.board.dirty = true; if (this.vr.kind === 'xr') { this.ui?.layout(); this.ui?.cur?.resize?.(); return; } } const pr = Math.min(devicePixelRatio || 1, this.q.pr) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, hh, false); this.wiped = true; this.session?.resize(w / hh); this.ui?.layout(); this.ui?.cur?.resize?.(); this.input.layout(); this.dirty = true;
   }
   loop(now) {
-    requestAnimationFrame((t) => this.loop(t)); if (!this.beat(now) && !this.wiped) return; const raw = (now - this.last) / 1000; this.last = now; if (this.lost || this.loading || document.hidden) return; const dt = clamp(raw, 0, 0.09), s = this.session;
+    requestAnimationFrame((t) => this.loop(t)); if (this.vr?.on) { this.last = now; return; } if (!this.beat(now) && !this.wiped) return; const raw = (now - this.last) / 1000; this.last = now; if (this.lost || this.loading || document.hidden) return; const dt = clamp(raw, 0, 0.09), s = this.session;
     if (!this.dirty && (s ? this.held && !s.online : this.ui.solid)) return; if (raw < 0.25) this.adapt(raw, now);
     if (s) { if (!this.held || s.online) s.frame(dt, this.h * this.r.getPixelRatio()); this.r.toneMappingExposure = s.exposure; this.r.render(s.scene, s.cam); }
     else { this.stage.frame(dt, this.w, this.h); this.r.toneMappingExposure = this.stage.exposure; this.r.render(this.stage.scene, this.stage.cam); }
@@ -80,8 +93,8 @@ class App {
 
   // ---------- going out on track ----------
   async drive(cfg) {
-    if (this.loading) return; this.loading = true; if (this.opt.wide && this.wide && self === top && this.input.touch && !document.fullscreenElement) this.full(true); this.tune(); this.held = false; const step = this.step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
-    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low') this.q = { ...PRESET.low, pr: this.q.pr }; const s = new ((cfg.duel ? { drag: DragDuel, race: RaceDuel } : { drag: DragSession, meet: MeetSession })[cfg.mode] ?? Session)(this, cfg);
+    if (this.loading) return; this.loading = true; if (this.opt.wide && this.wide && self === top && this.input.touch && !document.fullscreenElement && !this.vr?.on) this.full(true); this.tune(); this.held = false; const step = this.step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
+    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low' && !this.vr?.on) this.q = { ...PRESET.low, pr: this.q.pr }; const s = new ((cfg.duel ? { drag: DragDuel, race: RaceDuel } : { drag: DragSession, meet: MeetSession })[cfg.mode] ?? Session)(this, cfg);
     try { await Promise.race([s.load(step), step.gone]); } catch (e) { if (!step.off) console.error(e); s.dispose(); this.loading = false; this.leave(cfg.event ? 'career' : cfg.lot || cfg.mode === 'meet' ? 'meet' : 'quick', cfg.event ? { id: cfg.event } : {}); if (!step.off) this.ui.toast('That track would not load. Check the connection and try again.', 'bad'); return; } finally { step.end(); }
     this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.kind = cfg.mode; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.root, ...(s.hud.over ? [s.hud.over] : []), this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.layout(); this.input.clear(); this.snd.unlock(); await step(1, 'Go'); if (s.tuned) this.ui.toast(`Best ${s.tuned} tune fitted`, 'good'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
   }
@@ -107,7 +120,7 @@ class App {
   retry() { this.held = false; this.awake(true); this.session.reset(); this.input.live = true; this.hudRoot.className = 'on'; this.ui.driving(); }
   pause(auto) { const s = this.session; if (!s || this.held || this.loading || s.state === 'done' || s.state === 'hold') return; this.held = true; this.input.clear(); s.hush(); this.ui.go('pause', { auto }, true); }
   resume() { this.held = false; this.awake(true); this.last = performance.now(); this.ui.driving(); }
-  camera() { const s = this.session; if (!s || this.held) return; this.opt.cam = (this.opt.cam + 1) % CAMS.length; store.save(); s.hud.say(CAMS[this.opt.cam] + ' camera', 1.2); this.snd.ui('tap'); }
+  camera() { const s = this.session; if (!s || this.held) return; if (this.vr?.on) { this.vr.cycle(); return; } this.opt.cam = (this.opt.cam + 1) % CAMS.length; store.save(); s.hud.say(CAMS[this.opt.cam] + ' camera', 1.2); this.snd.ui('tap'); }
   shift(d) { const s = this.session; if (s?.tap) { if (d > 0 && !this.held && !this.loading) s.tap(); return; } if (s && this.opt.manual && s.state === 'run') s.me.car.shift?.(d); }
   onFinish(r) { this.input.live = false; this.hudRoot.className = 'over'; this.ui.go('results', { r }, true); }
   onPass(p) { this.hudRoot.className = 'over'; this.ui.go('pass', p, true); }

@@ -34,7 +34,7 @@ export function stand(w, i, side, len = 46, rows = 9, { roof = 1, full = 0.8 } =
   const n = Math.round((len / 2 + 6) / t.step); w.fence(i - n, i + n, side); return true;
 }
 // Sheet of glowing signs. defs: [text, background, ink, vertical?]
-function signSheet(w, defs, cols = 4) {
+export function signSheet(w, defs, cols = 4) {
   const rows = Math.ceil(defs.length / cols), cw = 256, ch = 256, c = canvas(cols * cw, rows * ch, (g) => defs.forEach(([txt, bg, ink, vert], k) => { const x = (k % cols) * cw, y = Math.floor(k / cols) * ch; g.save(); g.beginPath(); g.rect(x, y, cw, ch); g.clip(); g.fillStyle = bg; g.fillRect(x, y, cw, ch); g.strokeStyle = ink; g.lineWidth = 7; g.strokeRect(x + 9, y + 9, cw - 18, ch - 18); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; const jp = /[^\x00-\x7f]/.test(txt), font = (s) => (jp ? `400 ${s}px 'FL Kanji','Hiragino Sans','Noto Sans JP',sans-serif` : `italic 900 ${s}px 'Barlow Condensed',sans-serif`);
     if (vert) { const n = txt.length, s = (ch - 40) / n * 0.96; g.font = font(s); [...txt].forEach((q, i) => { g.save(); g.translate(x + cw / 2, y + 22 + (i + 0.5) * (ch - 44) / n); g.scale(196 / s, 1); g.fillText(q, 0, 0); g.restore(); }); } else { let s = 170; g.font = font(s); const wd = g.measureText(txt).width; s = Math.min(170, s * 214 / wd); g.save(); g.translate(x + cw / 2, y + ch / 2 + 6); g.scale(1, Math.min(2.2, 160 / s)); g.font = font(s); g.fillText(txt, 0, 0); g.restore(); } g.restore(); }));
   return { tex: w.tex(c, false, 4), uv: (k) => { const x = k % cols, y = Math.floor(k / cols); return [x / cols, 1 - (y + 1) / rows, (x + 1) / cols, 1 - y / rows]; }, n: defs.length, defs };

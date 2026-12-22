@@ -6,7 +6,7 @@ import { RIMS, WINGS, KITS } from './carparts.js';
 import { FINISHES } from './livery.js';
 
 const KEY = 'fulllock.v1';
-export const OPT = { steer: 'pads', side: 0, assist: 1, autogas: false, manual: false, autotune: false, goal: 'drift', unit: 'kmh', cam: 0, master: 0.9, engine: 0.8, fx: 0.8, music: 0.5, quality: 'auto', shake: true, buzz: true, size: 1, see: 0.5, lay: {}, fps: 60, wide: true, sandbox: false, tilt: 1, name: 'DRIVER' };
+export const OPT = { steer: 'pads', side: 0, assist: 1, autogas: false, manual: false, autotune: false, goal: 'drift', unit: 'kmh', cam: 0, master: 0.9, engine: 0.8, fx: 0.8, music: 0.5, quality: 'auto', shake: true, buzz: true, size: 1, see: 0.5, lay: {}, fps: 60, wide: true, sandbox: false, tilt: 1, name: 'DRIVER', vrv: 0, vrq: 1, vrc: 1 };
 export const newSetup = (def) => ({ ...stockSetup(def), tune: defaultTune(), own: { items: [], parts: {}, swaps: [] } });
 const fresh = () => ({ v: 1, cash: 5000, cars: { ae86: newSetup(CAR.ae86) }, cur: 'ae86', stars: {}, lost: {}, best: {}, saved: [], opt: { ...OPT }, seen: {}, runs: 0, earned: 0 });
 
