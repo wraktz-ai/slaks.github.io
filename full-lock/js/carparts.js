@@ -12,6 +12,8 @@ export const RIMS = {
   'm:ae86': { name: 'Eight Spoke', price: 900 }, 'm:s15': { name: 'Broad Five', price: 700 }, 'm:r34': { name: 'Forged Six', price: 1400 }, 'm:rx7': { name: 'Deep Mesh', price: 1900 }, 'm:supra': { name: 'Deep Dish Six', price: 1800 },
   'm:m3': { name: 'Split Mesh', price: 1700 }, 'm:c8': { name: 'Twin Five', price: 1600 }, 'm:gt3': { name: 'Ten Spoke', price: 2400 }, 'm:mustang': { name: 'Petal', price: 1500 }, 'm:hellcat': { name: 'Forked Seven', price: 1600 },
   'm:f40': { name: 'Three-Piece Mesh', price: 2600 }, 'm:huracan': { name: 'Forged Y', price: 3200 }, 'm:p720': { name: 'Split Blade', price: 3400 }, 'm:svj': { name: 'Phone Dial', price: 4200 }, 'm:chiron': { name: 'Wire Star', price: 5200 },
+  'm:sl300': { name: 'Classic Cap', price: 1200 }, 'm:g63': { name: 'Broad Star', price: 2400 }, 'm:mcs': { name: 'Forked Five', price: 2600 }, 'm:s600': { name: 'Double Blade', price: 2800 }, 'm:urus': { name: 'Open Five', price: 3400 }, 'm:sarthe': { name: 'Fan Blade', price: 3600 },
+  'm:db11': { name: 'Razor Ten', price: 3800 }, 'm:ghost': { name: 'Grand Seven', price: 4400 }, 'm:wraith': { name: 'Monolith', price: 4800 }, 'm:sian': { name: 'Snowflake', price: 5800 }, 'm:phantom': { name: 'Coach Disc', price: 6400 }, 'm:huayra': { name: 'Turbine', price: 6800 },
 };
 
 // Tyre cross-section from the inner bead over the tread to the outer bead: [radius share, width share, texture row].

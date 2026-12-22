@@ -57,20 +57,21 @@ class App {
   // Picks the songs that suit the moment. The menu song plays on while a race loads.
   tune() { if (this.loading) return; const s = this.session; this.snd.music(s ? s.cfg.mode === 'drag' || s.cfg.mode === 'meet' ? s.cfg.mode : ['race', 'time'].includes(s.cfg.mode) ? 'race' : 'drift' : 'menu'); }
   resize() {
-    const w = Math.max(1, innerWidth), hh = Math.max(1, innerHeight); this.w = w; this.h = hh; const pr = Math.min(devicePixelRatio || 1, this.q.pr) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, hh, false); this.session?.resize(w / hh); this.ui?.layout(); this.ui?.cur?.resize?.(); this.input.layout(); this.dirty = true;
+    const w = Math.max(1, innerWidth), hh = Math.max(1, innerHeight); this.w = w; this.h = hh; const pr = Math.min(devicePixelRatio || 1, this.q.pr) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, hh, false); this.wiped = true; this.session?.resize(w / hh); this.ui?.layout(); this.ui?.cur?.resize?.(); this.input.layout(); this.dirty = true;
   }
   loop(now) {
-    requestAnimationFrame((t) => this.loop(t)); if (!this.beat(now)) return; const raw = (now - this.last) / 1000; this.last = now; if (this.lost || this.loading || document.hidden) return; const dt = clamp(raw, 0, 0.09), s = this.session;
-    if (s) { if (this.held && !this.dirty && !s.online) return; if (!this.held || s.online) s.frame(dt, this.h * this.r.getPixelRatio()); this.r.toneMappingExposure = s.exposure; this.r.render(s.scene, s.cam); }
-    else { if (this.ui.solid && !this.dirty) return; this.stage.frame(dt, this.w, this.h); this.r.toneMappingExposure = this.stage.exposure; this.r.render(this.stage.scene, this.stage.cam); }
-    this.dirty = false; if (raw < 0.25) this.adapt(raw, now);
+    requestAnimationFrame((t) => this.loop(t)); if (!this.beat(now) && !this.wiped) return; const raw = (now - this.last) / 1000; this.last = now; if (this.lost || this.loading || document.hidden) return; const dt = clamp(raw, 0, 0.09), s = this.session;
+    if (!this.dirty && (s ? this.held && !s.online : this.ui.solid)) return; if (raw < 0.25) this.adapt(raw, now);
+    if (s) { if (!this.held || s.online) s.frame(dt, this.h * this.r.getPixelRatio()); this.r.toneMappingExposure = s.exposure; this.r.render(s.scene, s.cam); }
+    else { this.stage.frame(dt, this.w, this.h); this.r.toneMappingExposure = this.stage.exposure; this.r.render(this.stage.scene, this.stage.cam); }
+    this.dirty = this.wiped = false;
   }
   // Leaves out screen refreshes to keep to the frame rate in Settings: 60 on a 120 Hz phone, or 30 to spare the battery.
   beat(now) {
     const gap = now - (this.tick ?? now); this.tick = now; if (gap > 2 && gap < 60) { const g = this.gaps ??= []; g.push(gap); if (g.length > 90) { this.hz = 1000 / g.sort((a, b) => a - b)[18]; this.gaps = []; } }
     const want = this.opt.fps, every = want ? Math.max(1, Math.floor((this.hz ?? 60) / want + 0.25)) : 1; this.goal = every / (this.hz ?? 60); this.nth = ((this.nth ?? 0) + 1) % every; return this.nth === 0;
   }
-  // Trades resolution for frame rate, slowly, so the picture never pumps.
+  // Trades resolution for frame rate, slowly, so the picture never pumps. A new size empties the picture, so this comes before the drawing.
   adapt(dt, now) {
     const goal = Math.max(this.goal, 1 / 60); this.ft += (dt - this.ft) * 0.04; if (now - (this.at ?? 0) < 1600) return; if (this.ft > goal * 1.28 && this.scale > 0.55) { this.scale = Math.max(0.55, this.scale * 0.87); this.cap = Math.min(this.cap ?? 1, this.scale * 1.08); this.at = now; this.resize(); }
     else if (this.ft < goal * 1.07 && this.scale < (this.cap ?? 1) - 0.01 && now - (this.at ?? 0) > 9000) { this.scale = Math.min(this.cap ?? 1, this.scale * 1.08); this.at = now; this.resize(); }

@@ -100,7 +100,7 @@ export class LampGlow {
     const p = [], c = [], s = [], find = (name, col, size) => { const h = name === 'head', D = view.def, X = D.W * 0.36, Y = D.H * 0.44, a = view.d.lamps[name] ?? [X, Y, h ? view.pr.nose(X, Y) : view.pr.tail(X, Y)]; for (const k of [1, -1]) { p.push(k * a[0], a[1], a[2] + (h ? 0.12 : -0.1)); c.push(...col); s.push(size); } };
     find('head', new THREE.Color(lamp).toArray(), 1.5); find('tail', [1, 0.05, 0.03], 0.8);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(s, 1));
-    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { H: { value: 800 }, lv: { value: new THREE.Vector2(1, 1) } }, vertexShader: LAMP.v, fragmentShader: LAMP.f }); this.mesh = new THREE.Points(g, this.m); this.mesh.renderOrder = 6; this.mesh.frustumCulled = false; view.body.add(this.mesh);
+    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { H: { value: 800 }, lv: { value: new THREE.Vector2(1, 1) } }, vertexShader: LAMP.v, fragmentShader: LAMP.f }); this.mesh = new THREE.Points(g, this.m); this.mesh.renderOrder = 6; this.mesh.frustumCulled = false; this.mesh.userData.free = () => { g.dispose(); this.m.dispose(); }; view.body.add(this.mesh);
   }
   set(H, on, brake) { this.m.uniforms.H.value = H; this.m.uniforms.lv.value.set(+on, brake ? 1.35 : on ? 0.42 : 0); }
 }
@@ -108,7 +108,7 @@ export class LampGlow {
 // Underglow: a coloured pool of light on the road.
 export function underglow(def, color) {
   const g = new THREE.PlaneGeometry(def.W * 2.3, def.L * 1.5); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: texture(canvas(64, 128, (c) => { const im = c.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const u = Math.abs(x / 31.5 - 1), v = Math.abs(y / 63.5 - 1), q = Math.pow(Math.pow(u, 2.6) + Math.pow(v, 3.4), 0.36), a = clamp(1 - q, 0, 1) * clamp(Math.max((u - 0.3) / 0.14, (v - 0.56) / 0.12), 0, 1); const k = (y * 64 + x) * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = 255 * Math.min(1, a * a * 2.9); im.data[k + 3] = 255; } c.putImageData(im, 0, 0); })), color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
-  m.material.color.multiplyScalar(1.5); m.position.set(0, 0.02, def.WB / 2 + def.FO - def.L / 2); m.renderOrder = 5; return m;
+  m.material.color.multiplyScalar(1.5); m.position.set(0, 0.02, def.WB / 2 + def.FO - def.L / 2); m.renderOrder = 5; m.userData.free = () => { m.material.map.dispose(); m.material.dispose(); }; return m;
 }
 
 // Everything a moving car throws off. One Trail per car; the pools are shared.

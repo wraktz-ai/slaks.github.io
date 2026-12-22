@@ -169,5 +169,5 @@ export class MeetSession extends Session {
   }
   sounds(dt) { const all = this.others; this.others = this.moving.filter((o) => !o.away); super.sounds(dt); this.others = all; }
   hush() { this.horn(false); super.hush(); this.app.net?.idle?.(); }
-  dispose() { this.app.net?.exit?.(this); this.hud?.shut(); const c = this.me?.car; if (c && this.state === 'run') this.cfg.at = [c.x, c.z, c.psi]; this.horn(false); for (const o of this.moving) this.toot(o, false); for (const b of BAYS) b.by = null; for (const o of this.others) { this.hush1(o); if (o.rich) { o.lite?.dispose(); } } super.dispose(); }
+  dispose() { this.app.net?.exit?.(this); this.hud?.shut(); const c = this.me?.car; if (c && this.state === 'run') this.cfg.at = [c.x, c.z, c.psi]; this.horn(false); for (const o of this.moving) this.toot(o, false); for (const b of BAYS) b.by = null; if (this.me) this.hush1(this.me); for (const o of this.others) { this.hush1(o); if (o.rich) { o.lite?.dispose(); } } super.dispose(); }
 }
