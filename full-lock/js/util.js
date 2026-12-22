@@ -55,3 +55,6 @@ export const rgb2hex = (r, g, b) => '#' + [r, g, b].map((v) => clamp(Math.round(
 export const mix = (a, b, t) => { const p = hex2rgb(a), q = hex2rgb(b); return rgb2hex(lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(p[2], q[2], t)); };
 export const alpha = (h, a) => { const [r, g, b] = hex2rgb(h); return `rgba(${r},${g},${b},${a})`; };
 export const luma = (h) => { const [r, g, b] = hex2rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+// Phone connections drop now and then, so every download gets three tries.
+export const tries = async (get, n = 3) => { for (let k = 1; ; k++) { try { return await get(); } catch (e) { if (k >= n) throw e; await new Promise((r) => setTimeout(r, 450 * k * k)); } } };
+export const bytes = (url) => tries(() => fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }));

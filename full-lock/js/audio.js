@@ -1,6 +1,6 @@
 // Engines, tyres, crashes, crowds and songs are recordings: js/sounds.js says where each one sits, CREDITS.md who made it.
 // The engine drawn from maths at the top only fills in when a recording cannot be loaded.
-import { clamp, lerp, smooth, rng, TAU } from './util.js';
+import { bytes, clamp, lerp, smooth, rng, TAU } from './util.js';
 import { ENG, FX, AMB, SONGS, RADIO } from './sounds.js';
 
 const SR = 32000, wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
@@ -82,7 +82,7 @@ export class Sound {
   // Every file has a click at 0.15 s. Where it lands shows how much silence this browser's decoder adds in front.
   load(name) {
     if (!this.ctx) return Promise.resolve(null);
-    return this.files[name] ??= fetch(new URL(`../audio/${name.toLowerCase()}.mp3`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }).then((d) => new Promise((ok, no) => { this.ctx.decodeAudioData(d, ok, no)?.catch?.(no); })).then((buf) => {
+    return this.files[name] ??= bytes(new URL(`../audio/${name.toLowerCase()}.mp3`, import.meta.url)).then((d) => new Promise((ok, no) => { this.ctx.decodeAudioData(d, ok, no)?.catch?.(no); })).then((buf) => {
       const x = buf.getChannelData(0), n = Math.min(x.length, Math.round(buf.sampleRate * 0.24)); let k = 0, m = 0; for (let i = 0; i < n; i++) if (Math.abs(x[i]) > m) { m = Math.abs(x[i]); k = i; } return this.ready[name] = { buf, off: k / buf.sampleRate - 0.15 };
     }).catch(() => { delete this.files[name]; return null; });
   }

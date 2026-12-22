@@ -9,6 +9,7 @@ import { Session, CAMS } from './session.js';
 import { DragSession } from './dragrace.js';
 import { UI } from './ui.js';
 import { paint, wait } from './dom.js';
+import { btn } from './widgets.js';
 import { clamp } from './util.js';
 import { Offline } from './offline.js';
 
@@ -37,7 +38,7 @@ class App {
     const bar = document.getElementById('bar'), msg = document.getElementById('boot-msg'), step = async (p, t) => { bar.style.transform = `scaleX(${p})`; if (t) msg.textContent = t; await paint(); };
     await step(0.15, 'Unpacking the paint'); await Promise.race([Promise.allSettled(FONTS.map((f) => document.fonts.load(f, 'FULL LOCK 86'))).then(() => document.fonts.load("40px 'FL Kanji'", '全開峠')), new Promise((r) => setTimeout(r, 6000))]);
     if (Cloud.here) { await step(0.35, 'Looking for your garage'); const c = new Cloud(store), found = c.open().then((d) => (d ? this.adopt(d) : null), () => {}).then(() => c.start()); await Promise.race([found, wait(6000)]); addEventListener('pagehide', () => c.push()); document.addEventListener('visibilitychange', () => document.hidden && c.push()); }
-    await step(0.45, 'Rolling the car in'); this.stage = new Stage(this); await step(0.6); await Promise.all([this.stage.load(), this.stage.show(store.def, store.setup)]); this.resize(); await step(0.9, 'Lights on');
+    await step(0.45, 'Rolling the car in'); this.stage = new Stage(this); await step(0.6); await Promise.all([this.stage.load(), this.stage.show(store.def, store.setup)]); if (!this.stage.view) throw new Error('no car'); this.resize(); await step(0.9, 'Lights on');
     this.ui = new UI(this); this.stage.busy = (b) => this.ui.busy(b); this.stage.fail = (d) => this.ui.toast(`The ${d.name} would not load. Check your connection and tap it again.`, 'bad'); this.ui.go('home', {}, true); this.stage.frame(0, this.w, this.h); this.r.compile(this.stage.scene, this.stage.cam); await step(1);
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus()) this.pause(true); });
     const wake = () => { this.snd.unlock(); this.tune(); }; for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
@@ -75,16 +76,16 @@ class App {
 
   // ---------- going out on track ----------
   async drive(cfg) {
-    if (this.loading) return; this.loading = true; if (this.opt.wide && this.wide && self === top && this.input.touch && !document.fullscreenElement) this.full(true); this.tune(); this.held = false; const step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
+    if (this.loading) return; this.loading = true; if (this.opt.wide && this.wide && self === top && this.input.touch && !document.fullscreenElement) this.full(true); this.tune(); this.held = false; const step = this.step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
     if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low') this.q = { ...PRESET.low, pr: this.q.pr }; const s = new (cfg.mode === 'drag' ? DragSession : Session)(this, cfg);
-    try { await s.load(step); } catch (e) { console.error(e); s.dispose(); this.loading = false; this.tune(); this.ui.go('home', {}, true); this.ui.toast('That track would not load. Try again.'); return; }
+    try { await Promise.race([s.load(step), step.gone]); } catch (e) { if (!step.off) console.error(e); s.dispose(); this.loading = false; this.leave(cfg.event ? 'career' : 'quick', cfg.event ? { id: cfg.event } : {}); if (!step.off) this.ui.toast('That track would not load. Check the connection and try again.', 'bad'); return; } finally { step.end(); }
     this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.kind = cfg.mode; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.root, this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.layout(); this.input.clear(); this.snd.unlock(); await step(1, 'Go'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
   }
   // Whether this browser can fill the screen, which hides the address bar on Android. iPhones only do it for games on the Home Screen.
   get wide() { return !!document.fullscreenEnabled && !Offline.installed(); }
   full(on) { try { if (on) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); else document.exitFullscreen?.()?.catch?.(() => {}); } catch {} }
   // The back button or swipe goes back one page of the game, or pauses the drive, instead of leaving.
-  trap() { if (self !== top) return; const set = () => { try { if (!history.state?.fl) history.pushState({ fl: 1 }, ''); } catch {} }; addEventListener('popstate', () => { if (this.loading) { set(); return; } if (this.session && !this.held && this.session.state !== 'done') this.pause(); else if (this.ui.cur?.name !== 'home') this.ui.back(); if (this.ui.cur?.name !== 'home') set(); }); this.guard = set; }
+  trap() { if (self !== top) return; const set = () => { try { if (!history.state?.fl) history.pushState({ fl: 1 }, ''); } catch {} }; addEventListener('popstate', () => { if (this.loading) { this.step?.quit(); set(); return; } if (this.session && !this.held && this.session.state !== 'done') this.pause(); else if (this.ui.cur?.name !== 'home') this.ui.back(); if (this.ui.cur?.name !== 'home') set(); }); this.guard = set; }
   // Tilt drivers never touch the glass, so ask the phone not to dim.
   async awake(on) { if (self !== top) return; try { if (!on) { this.lock?.release(); this.lock = null; } else if (!this.lock) { const l = await navigator.wakeLock?.request('screen'); if (l) { this.lock = l; l.addEventListener('release', () => { if (this.lock === l) this.lock = null; }); if (!this.session) this.awake(false); } } } catch {} }
   leave(to = 'home', arg) { this.held = false; this.awake(false); const s = this.session; this.session = null; s?.dispose(); this.input.live = false; this.input.clear(); this.hudRoot.replaceChildren(); this.hudRoot.className = ''; this.stage.show(store.def, store.setup); this.dirty = true; this.tune(); this.ui.go(to, arg ?? {}, true); }
@@ -98,6 +99,6 @@ class App {
 }
 
 const boot = async () => {
-  try { const app = new App(); globalThis.FL = app; await app.start(); } catch (e) { console.error(e); document.getElementById('boot-msg').textContent = e.message === 'webgl' ? 'This browser cannot draw 3D. Try Chrome or Safari with hardware acceleration on.' : 'Something broke while loading. Refresh to try again.'; document.getElementById('boot').classList.add('bad'); }
+  try { const app = new App(); globalThis.FL = app; await app.start(); } catch (e) { console.error(e); document.getElementById('boot-msg').textContent = e.message === 'webgl' ? 'This browser cannot draw 3D. Try Chrome or Safari with hardware acceleration on.' : navigator.onLine === false ? 'No connection. The game needs one the first time.' : 'Something would not load.'; const b = document.getElementById('boot'); b.classList.add('bad'); if (e.message !== 'webgl') b.append(btn('Try again', () => location.reload(), { kind: 'line', icon: 'reset' })); }
 };
 boot();

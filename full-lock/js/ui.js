@@ -41,7 +41,7 @@ export class UI {
   money() { if (this.cashEl) { set(this.cashEl, store.opt.sandbox ? 'Sandbox' : money(store.cash)); this.cashEl.classList.remove('bump'); void this.cashEl.offsetWidth; this.cashEl.classList.add('bump'); } }
   toast(t, k = '') { const e = h('div.toast' + (k ? '.' + k : ''), t); this.live.append(e); while (this.live.children.length > 2) this.live.firstChild.remove(); setTimeout(() => e.classList.add('out'), 2400); setTimeout(() => e.remove(), 2800); }
   // A car is still on its way into the garage.
-  busy(b) { this.wait ??= h('div.wait', { 'aria-hidden': 'true' }, h('i'), 'Rolling it in'); if (b) document.body.append(this.wait); else this.wait.remove(); }
+  busy(b) { this.wait ??= h('div.wait', { 'aria-hidden': 'true' }, h('i'), 'Rolling it in'); if (b) { this.wait.style.top = `${(this.app.stage.inN?.t ?? 50) + 12}px`; document.body.append(this.wait); } else this.wait.remove(); }
   // Asks a question in the page and resolves to the chosen value, or null.
   ask({ title, text, body, yes = 'OK', no = 'Cancel', kind = 'red' }) {
     return new Promise((res) => { const end = (v) => { d.close(); d.remove(); res(v); }, d = h('dialog.dlg', h('h2', title), text ? h('p', text) : null, body, h('div.dlg-b', no ? btn(no, () => end(null), { kind: 'line', snd: 'back' }) : null, btn(yes, () => end(true), { kind }))); d.addEventListener('cancel', (e) => { e.preventDefault(); end(null); }); d.addEventListener('click', (e) => { if (e.target === d) end(null); else if (e.target.closest('button')) this.app.snd.ui('tap'); }); document.body.append(d); d.showModal(); });
@@ -53,9 +53,11 @@ export class UI {
   // ---------- on the road ----------
   pauseButtons() { const a = this.app, b = (n, l, f) => { const e = iconBtn(n, l, f); e.addEventListener('pointerdown', (x) => x.stopPropagation()); return e; }; return h('div.h-tr', a.session?.cfg.mode === 'drag' ? null : b('reset', 'Put the car back on the road', () => a.input.on.reset()), b('cam', 'Change camera', () => a.camera()), b('pause', 'Pause', () => a.pause())); }
   loader(cfg) {
-    const t = trackById[cfg.track], e = cfg.event ? EVENT[cfg.event] : null, bar = h('i'), msg = h('p.ld-m'), k = KINDS[cfg.mode], line = cfg.rivals?.find((r) => r.line)?.line; this.cur = { solid: true, el: h('div'), name: 'load' }; this.root.className = 'solid';
-    this.root.replaceChildren(h('div.ld', h('div.ld-map', trackMap(cfg.track, cfg.rev)), h('div.ld-t', h('p.ld-k', e ? `${e.series.name}: ${e.name}` : k.name), h('h1', t.name, h('i', { lang: 'ja' }, t.jp)), h('p.ld-p', `${t.place}${cfg.rev ? ', reversed' : ''}`), h('p.ld-tip', line ? `“${line}”` : ((T) => T[Math.floor(Math.random() * T.length)])(cfg.mode === 'drag' ? DRAGTIPS : TIPS), line ? h('small', cfg.rivals.find((r) => r.line).name) : null)), h('div.ld-b', h('div.ld-bar', bar), msg)));
-    return async (p, m) => { bar.style.transform = `scaleX(${p})`; if (m) set(msg, m); await paint(); };
+    const t = trackById[cfg.track], e = cfg.event ? EVENT[cfg.event] : null, bar = h('i'), msg = h('p.ld-m'), k = KINDS[cfg.mode], line = cfg.rivals?.find((r) => r.line)?.line, foot = h('div.ld-b', h('div.ld-bar', bar), msg); let late = 0, quit; this.cur = { solid: true, el: h('div'), name: 'load' }; this.root.className = 'solid';
+    this.root.replaceChildren(h('div.ld', h('div.ld-map', trackMap(cfg.track, cfg.rev)), h('div.ld-t', h('p.ld-k', e ? `${e.series.name}: ${e.name}` : k.name), h('h1', t.name, h('i', { lang: 'ja' }, t.jp)), h('p.ld-p', `${t.place}${cfg.rev ? ', reversed' : ''}`), h('p.ld-tip', line ? `“${line}”` : ((T) => T[Math.floor(Math.random() * T.length)])(cfg.mode === 'drag' ? DRAGTIPS : TIPS), line ? h('small', cfg.rivals.find((r) => r.line).name) : null)), foot));
+    // On a poor connection the page says so and offers a way out; the back button always works.
+    const step = async (p, m) => { if (step.off) throw new Error('stopped'); clearTimeout(late); late = setTimeout(() => { set(msg, 'Slow connection. Still trying.'); if (foot.children.length < 3) foot.append(btn('Go back', quit, { kind: 'line', icon: 'back' })); }, 10000); bar.style.transform = `scaleX(${p})`; if (m) set(msg, m); await paint(); };
+    step.gone = new Promise((_, no) => { step.quit = quit = () => { step.off = true; no(new Error('stopped')); }; }); step.gone.catch(() => {}); step.end = () => clearTimeout(late); return step;
   }
 
   // ---------- gestures on the 3D view ----------

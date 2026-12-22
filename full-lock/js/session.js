@@ -25,7 +25,7 @@ export class Session {
 
   async load(step) {
     const { app, cfg } = this, ids = [cfg.car ?? app.store.d.cur, ...(cfg.rivals ?? []).map((r) => r.id)], ups = [(cfg.setup ?? app.store.setup).swap, ...(cfg.rivals ?? []).map((r) => r.setup.swap)], tuned = app.snd.prep([...new Set(ids.map((id, i) => ups[i] ?? CAR[id].spec.engine))], cfg.track), key = cfg.track + (cfg.rev ? 'r' : '') + app.q.id; await step(0.08, 'Rolling out the road');
-    if (app.world?.key !== key) { app.world?.w.dispose(); app.world = null; const t = new Track(trackById[cfg.track], !!cfg.rev); await step(0.2, 'Raising the scenery'); app.world = { key, t, w: await World.make(t, app.r, app.q.world) }; }
+    if (app.world?.key !== key) { app.world?.w.dispose(); app.world = null; const t = new Track(trackById[cfg.track], !!cfg.rev); await step(0.2, 'Raising the scenery'); const w = await World.make(t, app.r, app.q.world); if (this.gone) { w.dispose(); throw new Error('stopped'); } app.world = { key, t, w }; }
     this.track = app.world.t; this.world = app.world.w; const w = this.world, sc = this.scene = new THREE.Scene(); w.t = 0; sc.add(w.group); sc.fog = w.fog; sc.environment = w.env; sc.environmentIntensity = w.envI; this.exposure = w.exposure;
     await step(0.55, 'Warming the tyres'); this.fx = new Effects(sc, w, app.q.fx); this.lines();
     this.me = await this.addCar({ id: cfg.car ?? app.store.d.cur, setup: cfg.setup ?? app.store.setup, name: app.opt.name, me: true })
@@ -191,5 +191,5 @@ export class Session {
     S.drive(c, dt, { snow: this.fx.snow, rub: c.rub, rv, bell: this.eng.inside && me.def.id === 'ae86' });
   }
   hush() { this.app.snd.quiet(); this.eng = null; this.rv?.clear(); }
-  dispose() { this.gone = true; this.hush(); this.app.snd.quiet(true); this.fx.dispose(); for (const e of [this.me, ...this.others]) { if (!e) continue; e.tagS?.material.map.dispose(); e.tagS?.material.dispose(); e.view.dispose(); } this.ghost?.view.dispose(); this.marks?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.world?.group.removeFromParent(); this.scene?.clear(); void TAU; void rad; }
+  dispose() { this.gone = true; this.hush(); this.app.snd.quiet(true); this.fx?.dispose(); for (const e of [this.me, ...this.others]) { if (!e) continue; e.tagS?.material.map.dispose(); e.tagS?.material.dispose(); e.view.dispose(); } this.ghost?.view.dispose(); this.marks?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.world?.group.removeFromParent(); this.scene?.clear(); void TAU; void rad; }
 }

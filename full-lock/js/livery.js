@@ -320,7 +320,7 @@ export function decalAt(lv, hit, def, slack = 0.03) {
   return -1;
 }
 // Side view of a car wearing a design, for the picker: the design is drawn flat, then shaded with a baked picture of the car.
-const sides = new Map(), pic = (src) => { let p = sides.get(src); if (!p) { p = new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); sides.set(src, p); } return p; };
+const sides = new Map(), pic = (src) => { let p = sides.get(src); if (!p) { p = new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => { sides.delete(src); res(null); }; i.src = src; }); sides.set(src, p); } return p; };
 // With `foot` it also wears its stickers and stands that many pixels above the lower edge.
 export function designThumb(key, lv, def, w = 132, h = 46, foot = 0) {
   const c = document.createElement('canvas'), k = 2, D = foot ? lv.decals.filter((d) => d.p === 'side' && d.on & 1) : []; c.width = w * k; c.height = h * k;

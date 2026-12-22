@@ -17,7 +17,7 @@ export class Stage {
   }
   // Fetches the workshop. Without it the car simply stands in the dark.
   async load() {
-    const { app, scene: sc } = this; try { const w = await workshop(app.r, app.q); sc.environment = w.env; sc.background = null; sc.add(w.group); } catch (e) { console.warn('workshop', e); sc.add(new THREE.AmbientLight('#fff', 2)); } app.dirty = true;
+    const { app, scene: sc } = this; try { const w = await workshop(app.r, app.q); sc.environment = w.env; sc.background = null; sc.add(w.group); } catch (e) { console.warn('workshop', e); sc.background = new THREE.Color('#a9a59b'); sc.add(new THREE.AmbientLight('#fff', 2)); } app.dirty = true;
   }
 
   // Swaps the car on the floor. The one already there stays until the new one has been fetched.

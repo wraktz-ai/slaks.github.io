@@ -1,5 +1,6 @@
 // How light becomes a picture: film response, haze, ambient light, and loading of photographed surfaces.
 import * as THREE from '../vendor/three.module.min.js';
+import { tries } from './util.js';
 
 const C = THREE.ShaderChunk, swap = (k, a, b) => { if (!C[k].includes(a)) throw new Error('look: ' + k); C[k] = C[k].replace(a, b); };
 
@@ -28,7 +29,7 @@ C.fog_fragment = /* glsl */`
 #endif`;
 
 // ---------- pictures ----------
-export const picture = (url) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const p = i.decode?.(); if (p) p.then(() => ok(i), () => ok(i)); else ok(i); }; i.onerror = () => no(new Error('missing ' + url)); i.src = url; });
+export const picture = (url) => tries(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const p = i.decode?.(); if (p) p.then(() => ok(i), () => ok(i)); else ok(i); }; i.onerror = () => no(new Error('missing ' + url)); i.src = url; }));
 const shrink = (i, max) => { if (!max || i.width <= max) return i; const c = document.createElement('canvas'), k = max / i.width; c.width = max; c.height = Math.round(i.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); return c; };
 // A repeating surface. Colour pictures are in sRGB; grey detail and bump pictures are plain numbers.
 export async function photo(name, { max = 0, an = 4, color = /_c$/.test(name) } = {}) { const t = new THREE.Texture(shrink(await picture(`tex/${name}.webp`), max)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = an; t.needsUpdate = true; return t; }
