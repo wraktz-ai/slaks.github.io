@@ -6,11 +6,12 @@ import { store, CARS, CAR } from './store.js';
 import { SERIES, EVENTS, EVENT, MAIN, MILES, KINDS, after, isOpen, nextEvent, payout, eventCfg, starsFor, rivals, rivalSetup, driftGoals, driftLaps } from './career.js';
 import { TRACKS, trackById } from './tracks.js';
 import { stats, rating, klass, ENGINES } from './physics.js';
-import { CAMS, MEDALS } from './session.js';
+import { CAMS, medal } from './session.js';
 import { Input } from './input.js';
 import { Cloud } from './cloud.js';
 import { Offline } from './offline.js';
 import { stockSetup } from './carview.js';
+import { designThumb } from './livery.js';
 import { clamp, fmt, lapTime, money, ordinal } from './util.js';
 
 const total = () => EVENTS.reduce((a, e) => a + (store.d.stars[e.id] ?? 0), 0);
@@ -32,8 +33,8 @@ export function home(ui) {
 const goalText = (e) => {
   if (e.kind === 'drag') { const b = e.who ?? e.series.boss; return e.boss ? [[3, store.owned(b.car) ? `Beat ${b.name}` : `Beat ${b.name} and take the ${CAR[b.car].name}`]] : [[3, 'Win by 4 car lengths'], [2, 'Win by 2 car lengths'], [1, `Beat ${b.name}`]]; }
   if (e.kind === 'race') { if (e.boss) { const b = e.series.boss; return [[3, store.owned(b.car) ? `Beat ${b.name}` : `Beat ${b.name} and take the ${CAR[b.car].name}`]]; } return [[3, 'Win'], [2, 'Finish 2nd'], [1, 'Finish 3rd']]; }
-  if (e.kind === 'drift') return driftGoals(e.track, driftLaps(e.track)).map((g, i) => [i + 1, `${fmt(g)} points`]).reverse();
-  if (e.kind === 'tandem') return [[3, 'Win by 12 or more'], [2, 'Win on the judges’ cards']]; return [[3, 'Match the reference lap'], [2, `Within ${Math.round((MEDALS[1] - 1) * 100)}%`], [1, `Within ${Math.round((MEDALS[0] - 1) * 100)}%`]];
+  const lost = store.d.lost[e.id] ?? 0; if (e.kind === 'drift') return eventCfg(e, lost).goals.map((g, i) => [i + 1, `${fmt(g)} points`]).reverse();
+  if (e.kind === 'tandem') return [[3, 'Win by 12 or more'], [2, 'Win on the judges’ cards']]; return [[3, 'Match the reference lap'], [2, `Within ${Math.round((medal(1) - 1) * 100)}%`], [1, `Within ${Math.round((medal(0, Math.min(5, lost)) - 1) * 100)}%`]];
 };
 const metaText = (e) => { if (e.kind === 'drag') { const b = e.who ?? e.series.boss; return [`${b.name}, ${CAR[b.car].name}`, MILES[Math.round(e.d)], e.pro ? 'Pro tree' : null].filter(Boolean).join(' · '); } const L = e.kind === 'drift' ? driftLaps(e.track) : e.laps, t = trackById[e.track].name + (e.rev ? ', reversed' : ''); return [KINDS[e.kind].name, L ? `${L} lap${L > 1 ? 's' : ''}` : null, e.kind === 'race' && !e.boss ? `${e.n + 1} cars` : null, e.track !== e.series.track || e.rev ? t : null].filter(Boolean).join(' · '); };
 export function career(ui, a) {
@@ -46,7 +47,7 @@ export function career(ui, a) {
   draw(); const el = h('div', ui.bar('Career', '峠', { right: h('span.allst', icon('star', 'on'), `${total()}/${EVENTS.length * 3}`) }), h('div.car-g', nav, h('section.spread.scroll', h('header', h('div', h('h2', S.name, h('i', { lang: 'ja' }, S.jp)), h('p', S.blurb)), h('div.sp-map', trackMap(S.track))), S.side ? null : h('blockquote', carPic(S.boss.car), h('p', `“${S.boss.line}”`, h('cite', `${S.boss.name}, ${CAR[S.boss.car].make} ${CAR[S.boss.car].name}`))), list)));
   return { el, solid: true, keep: () => ({ si, id: open }), shown: () => { nav.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); } };
 }
-function start(ui, e) { const c = eventCfg(e); tilt(ui); if (e.kind === 'drift' && !store.d.seen.tut) { c.tips = lessons(ui.app.input.touch, store.opt); c.taught = () => { store.d.seen.tut = 1; store.save(); }; } ui.app.drive(c); }
+function start(ui, e) { const c = eventCfg(e, store.d.lost[e.id]); tilt(ui); if (e.kind === 'drift' && !store.d.seen.tut) { c.tips = lessons(ui.app.input.touch, store.opt); c.taught = () => { store.d.seen.tut = 1; store.save(); }; } ui.app.drive(c); }
 // iOS forgets the permission between visits, so ask again on the tap that starts a drive.
 const tilt = async (ui) => { if (store.opt.steer !== 'tilt' || (await Input.askTilt())) return; store.opt.steer = 'pads'; store.save(); ui.app.input.build(); ui.toast('No tilt sensor here, so the arrows are back.', 'bad'); };
 
@@ -86,13 +87,15 @@ export function bars(def, setup, was) {
 }
 export function garage(ui, a) {
   const { app } = ui, mine = () => CARS.filter((c) => store.owned(c.id)); let tab = a.tab ?? 'mine', sel = a.sel ?? store.d.cur, timer = 0; const list = h('div.cl.scroll', { role: 'radiogroup', 'aria-label': 'Cars' }), info = h('div.info'), foot = h('div.foot');
+  // Your own cars show their own paint.
+  const pics = new Map(), own = (c) => { let p = pics.get(c.id); if (!p) { const lv = store.d.cars[c.id].livery; p = designThumb(lv.design, lv, c, 106, 42, 5); p.className = 'pic'; pics.set(c.id, p); } return p; };
   const setup = (id) => store.d.cars[id] ?? stockSetup(CAR[id]), show = () => { clearTimeout(timer); timer = setTimeout(() => { if (ui.cur?.el === el) app.stage.show(CAR[sel], setup(sel)); }, 30); };
   const pick = (id) => { sel = id; if (store.owned(id) && tab === 'mine') store.pick(id); show(); draw(); };
   const draw = () => {
-    const L = tab === 'mine' ? mine() : [...CARS].sort((x, y) => x.price - y.price), d = CAR[sel], s = setup(sel), own = store.owned(sel), r = rating(d, s), top = list.scrollTop;
-    list.replaceChildren(...L.map((c) => { const o = store.owned(c.id), rr = rating(c, setup(c.id)); return h('button.cr' + (c.id === sel ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(c.id === sel), onclick: () => pick(c.id) }, carPic(c.id), h('span.cr-n', h('small', c.make), h('b', c.name)), badge(rr), h('span.cr-p', tab === 'mine' ? (c.id === store.d.cur ? 'Driving' : '') : o ? 'Owned' : money(c.price))); })); list.scrollTop = top;
+    const L = tab === 'mine' ? mine() : [...CARS].sort((x, y) => x.price - y.price), d = CAR[sel], s = setup(sel), have = store.owned(sel), top = list.scrollTop;
+    list.replaceChildren(...L.map((c) => { const o = store.owned(c.id), rr = rating(c, setup(c.id)); return h('button.cr' + (c.id === sel ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(c.id === sel), onclick: () => pick(c.id) }, tab === 'mine' ? own(c) : carPic(c.id), h('span.cr-n', h('small', c.make), h('b', c.name)), badge(rr), h('span.cr-p', tab === 'mine' ? (c.id === store.d.cur ? 'Driving' : '') : o ? 'Owned' : money(c.price))); })); list.scrollTop = top;
     info.replaceChildren(h('div.info-h', heading(d), h('p.spec', h('b', `${d.year}, ${ENGINES[s.swap ?? d.spec.engine].name}, ${d.spec.drive}`), d.note)), bars(d, s));
-    foot.replaceChildren(...(own ? [tab === 'mine' ? btn('Sell', () => sell(sel), { kind: 'line', off: mine().length < 2 }) : null, btn('Paint', () => { store.pick(sel); ui.go('paint'); }, { icon: 'paint' }), btn('Tune', () => { store.pick(sel); ui.go('tune'); }, { kind: 'red', icon: 'wrench' })] : [btn('Test drive', () => { tilt(ui); app.drive({ mode: 'free', track: 'park', car: sel, setup: stockSetup(d), test: sel }); }, { icon: 'wheel' }), btn(store.opt.sandbox ? 'Add to garage' : `Buy ${money(d.price)}`, () => buy(sel), { kind: 'red', snd: 'none', icon: 'cash' })]).filter(Boolean)); void r;
+    foot.replaceChildren(...(have ? [tab === 'mine' ? btn('Sell', () => sell(sel), { kind: 'line', off: mine().length < 2 }) : null, btn('Paint', () => { store.pick(sel); ui.go('paint'); }, { icon: 'paint' }), btn('Tune', () => { store.pick(sel); ui.go('tune'); }, { kind: 'red', icon: 'wrench' })] : [btn('Test drive', () => { tilt(ui); app.drive({ mode: 'free', track: 'park', car: sel, setup: stockSetup(d), test: sel }); }, { icon: 'wheel' }), btn(store.opt.sandbox ? 'Add to garage' : `Buy ${money(d.price)}`, () => buy(sel), { kind: 'red', snd: 'none', icon: 'cash' })]).filter(Boolean));
   };
   const sell = async (id) => { const v = store.sellPrice(id); if (!(await ui.ask({ title: `Sell the ${CAR[id].name}?`, text: `You get ${money(v)}. Its parts and paint go with it.`, yes: `Sell for ${money(v)}` }))) return; store.sell(id); app.snd.ui('buy'); ui.money(); sel = store.d.cur; show(); draw(); ui.toast(`Sold for ${money(v)}`); };
   const buy = async (id) => { const d = CAR[id]; if (!store.can(d.price)) { ui.broke(d.price); return; } if (!store.opt.sandbox && !(await ui.ask({ title: `Buy the ${d.name}?`, text: `${money(d.price)} out of ${money(store.cash)}.`, yes: 'Buy it' }))) return; store.buyCar(id); app.snd.ui('buy'); ui.money(); tab = 'mine'; tabs.pick('mine'); ui.toast(`The ${d.name} is yours`, 'good'); draw(); app.stage.focus('home'); };
@@ -144,10 +147,11 @@ export function pass(ui, p) {
 // ---------- results ----------
 const quickPay = (n, r, laps) => Math.round([250, 900, 1500, 2300][n] * (1 + r / 320) * clamp(laps / 2, 0.6, 2) / 50) * 50;
 export function results(ui, { r }) {
-  const { app } = ui, c = r.cfg, e = c.event ? EVENT[c.event] : null, n = starsFor(r); let pay = 0, had = 0, prize = null, news = [];
+  const { app } = ui, c = r.cfg, e = c.event ? EVENT[c.event] : null, n = r.n ??= starsFor(r); let pay = 0, had = 0, prize = null, news = [];
   if (!r.paid) { // the first showing banks the reward
     r.paid = true; if (e) { had = store.d.stars[e.id] ?? 0; pay = payout(e, n, Math.min(had, 3)); if (n > had) store.d.stars[e.id] = n; if (n && !had && (e.boss)) { const b = c.rivals.find((x) => x.boss); if (store.owned(b.id)) { const v = Math.round(CAR[b.id].price * 0.35 / 500) * 500 || 5000; pay += v; news.push(`You already own a ${CAR[b.id].name}, so ${b.name} paid ${money(v)} instead.`); } else prize = b; } } else if (c.mode !== 'free') pay = quickPay(n, store.rating(), c.mode === 'drag' ? 1 : c.laps ?? 2);
     if (c.mode === 'drag' && r.me.et) { const key = `drag:${Math.round(r.dist)}`; if (store.record(key, r.me.et, true)) news.push(`Your quickest ${MILES[Math.round(r.dist)]} yet.`); if (r.perfect > r.shifts) { const v = 250 * r.perfect; pay += v; news.push(`Every shift perfect. ${money(v)} extra.`); } }
+    if (e) { const L = store.d.lost; if (n) delete L[e.id]; else if (!r.me?.foul) { L[e.id] = Math.min(5, (L[e.id] ?? 0) + 1); news.push(e.kind === 'drift' || e.kind === 'time' ? 'One star is a little easier next time.' : `${c.rivals.length > 1 ? 'The others' : c.rivals[0].name} will ease off a little next time.`); } r.goals = c.goals; Object.assign(c, eventCfg(e, L[e.id])); }
     if (pay) store.earn(pay); const key = `${c.mode}:${c.track}${c.rev ? 'r' : ''}`; if (r.best && (c.mode === 'time' || c.mode === 'race') && store.record(key, r.best, true)) news.push('New best lap on this track.'); if (r.score && c.mode === 'drift' && store.record(key, r.score, false)) news.push('Your highest score on this track.'); Object.assign(r, { pay, had, prize, news }); store.save();
   } else ({ pay, had, prize, news } = r);
   const [title, jp] = c.mode === 'drag' ? (r.me.foul ? ['Red light', '反則'] : !r.ot ? [n ? ['', 'Bronze', 'Silver', 'Gold'][n] : 'Time slip', '記録'] : r.win ? ['Winner', '勝利'] : ['Beaten', '敗北']) : c.mode === 'race' ? [r.place === 1 ? 'Winner' : ordinal(r.place), r.place === 1 ? '優勝' : '結果'] : c.mode === 'tandem' ? (r.win ? ['Battle won', '勝利'] : ['Battle lost', '敗北']) : c.mode === 'time' ? [n ? ['', 'Bronze', 'Silver', 'Gold'][n] : 'No medal', '計時'] : [n === 3 ? 'Full lock' : n ? 'Nice run' : 'Run over', '結果'], nx = e && after(e), can = nx && isOpen(nx, store.d.stars, store.opt.sandbox); let body;
@@ -155,7 +159,7 @@ export function results(ui, { r }) {
   else if (c.mode === 'race') body = h('ol.tbl', r.table.map((x, i) => h('li' + (x.me ? '.me' : ''), h('b', i + 1), h('span', x.name, h('small', CAR[x.id].name)), h('i', i ? '+' + (x.t - r.table[0].t).toFixed(2) : lapTime(x.t)))));
   else if (c.mode === 'tandem') body = h('table.jd', h('thead', h('tr', h('th', ''), r.me.map((_, i) => h('th', i % 2 ? 'Chase' : 'Lead')), h('th', 'Total'))), h('tbody', [[store.opt.name, r.me, r.sumMe], [c.rivals[0].name, r.ot, r.sumOt]].map(([t, a, s], k) => h('tr' + (k ? '' : '.me'), h('th', t), a.map((v) => h('td', v.toFixed(1))), h('td', h('b', s.toFixed(1)))))));
   else if (c.mode === 'time') body = h('div.kv', h('p.big', lapTime(r.best)), h('dl', ...['Gold', 'Silver', 'Bronze'].flatMap((t, i) => [h('dt', t), h('dd', lapTime(c.times[2 - i]))]), ...r.laps.flatMap((t, i) => [h('dt', `Lap ${i + 1}`), h('dd', lapTime(t))])));
-  else body = h('div.kv', h('p.big', fmt(r.score)), h('dl', ...(n < 3 ? [h('dt', 'Next star'), h('dd', fmt(c.goals[n]))] : []), h('dt', 'Best chain'), h('dd', fmt(r.chain)), h('dt', 'Biggest angle'), h('dd', Math.round(r.top) + '°'), h('dt', 'Longest slide'), h('dd', r.long.toFixed(1) + ' s'), h('dt', 'Clipping points'), h('dd', String(r.clips))));
+  else body = h('div.kv', h('p.big', fmt(r.score)), h('dl', ...(n < 3 ? [h('dt', 'Next star'), h('dd', fmt((r.goals ?? c.goals)[n]))] : []), h('dt', 'Best chain'), h('dd', fmt(r.chain)), h('dt', 'Biggest angle'), h('dd', Math.round(r.top) + '°'), h('dt', 'Longest slide'), h('dd', r.long.toFixed(1) + ' s'), h('dt', 'Clipping points'), h('dd', String(r.clips))));
   const again = btn('Again', () => { if (c.mode === 'race' && !e) { /* same grid */ } app.retry(); }, { icon: 'reset' }), out = btn(e ? 'Career' : 'Menu', () => app.leave(e ? 'career' : 'quick', e ? { id: can ? nx.id : e.id } : {}), { kind: 'line' });
   const el = h('div', h('aside.sheet.rs', h('header.bar', h('h1', title, h('i', { lang: 'ja' }, jp))), h('div.scroll', c.mode === 'free' ? null : h('div.rs-s', stars(n, 3, 'big'), h('span.cash.won', '+' + money(pay))), body, news.map((t) => h('p.rs-n', t))), h('div.foot', prize ? btn(`Take ${prize.name}’s keys`, () => app.leave('prize', { b: prize, id: can ? nx.id : e.id }), { kind: 'red', icon: 'car' }) : [out, again, can && n ? btn('Next', () => app.leave('career', { id: nx.id }), { kind: 'red', icon: 'right' }) : null])));
   app.snd.ui(n || r.win ? 'win' : 'lose'); return { el, back: () => { if (!prize) app.leave(e ? 'career' : 'quick', e ? { id: e.id } : {}); return false; } };

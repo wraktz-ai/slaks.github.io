@@ -321,11 +321,13 @@ export function decalAt(lv, hit, def, slack = 0.03) {
 }
 // Side view of a car wearing a design, for the picker: the design is drawn flat, then shaded with a baked picture of the car.
 const sides = new Map(), pic = (src) => { let p = sides.get(src); if (!p) { p = new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); sides.set(src, p); } return p; };
-export function designThumb(key, lv, def, w = 132, h = 46) {
-  const c = document.createElement('canvas'), k = 2; c.width = w * k; c.height = h * k;
-  Promise.all([pic(`img/side/${def.id}.webp`), pic(`img/side/${def.id}-m.webp`)]).then(([lit, mask]) => {
-    if (!lit || !mask) return; const { L, H } = def, x = c.getContext('2d'), t = document.createElement('canvas'), W2 = c.width, H2 = Math.round(W2 * lit.height / lit.width), y0 = c.height - H2; t.width = W2; t.height = H2; const g = t.getContext('2d'), z = W2 / 5.2, x0 = (5.2 - L) / 2, no = () => {}, put = (fn) => { g.save(); fn(g); g.restore(); };
+// With `foot` it also wears its stickers and stands that many pixels above the lower edge.
+export function designThumb(key, lv, def, w = 132, h = 46, foot = 0) {
+  const c = document.createElement('canvas'), k = 2, D = foot ? lv.decals.filter((d) => d.p === 'side' && d.on & 1) : []; c.width = w * k; c.height = h * k;
+  Promise.all([pic(`img/side/${def.id}.webp`), pic(`img/side/${def.id}-m.webp`), ...D.map((d) => d.src && loadImage(d.src).done)]).then(([lit, mask]) => {
+    if (!lit || !mask) return; const { L, H } = def, x = c.getContext('2d'), t = document.createElement('canvas'), W2 = c.width, H2 = Math.round(W2 * lit.height / lit.width), y0 = c.height - H2 - foot * k; t.width = W2; t.height = H2; const g = t.getContext('2d'), z = W2 / 5.2, x0 = (5.2 - L) / 2, no = () => {}, put = (fn) => { g.save(); fn(g); g.restore(); };
     g.setTransform(z, 0, 0, -z, x0 * z, H2 - 0.04 * z); g.fillStyle = lv.colors[0]; g.fillRect(-1, -1, L + 2, H + 2); (DESIGNS[key] ?? DESIGNS.none).d({ side: put, left: put, right: no, top: no, front: no, rear: no, wing: no }, L, def.W / 2 + 0.12, H, lv.colors);
+    for (const d of D) put((q) => { q.translate(d.x * L, d.y * H); q.scale(1, -1); q.rotate(d.r ?? 0); q.scale(d.s * (d.w ?? 1) * (d.fx ? -1 : 1), d.s); drawDecal(q, d); });
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0, W2, H2); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, W2, H2); g.globalCompositeOperation = 'multiply'; g.drawImage(lit, 0, 0, W2, H2); g.globalCompositeOperation = 'destination-in'; g.drawImage(lit, 0, 0, W2, H2); x.drawImage(t, 0, y0);
   }); return c;
 }

@@ -8,7 +8,7 @@ import { FINISHES } from './livery.js';
 const KEY = 'fulllock.v1';
 export const OPT = { steer: 'pads', side: 0, assist: 1, autogas: false, manual: false, unit: 'kmh', cam: 0, master: 0.9, engine: 0.8, fx: 0.8, music: 0.5, quality: 'auto', shake: true, buzz: true, size: 1, see: 0.5, lay: {}, fps: 60, wide: true, sandbox: false, tilt: 1, name: 'DRIVER' };
 export const newSetup = (def) => ({ ...stockSetup(def), tune: defaultTune(), own: { items: [], parts: {}, swaps: [] } });
-const fresh = () => ({ v: 1, cash: 5000, cars: { ae86: newSetup(CAR.ae86) }, cur: 'ae86', stars: {}, best: {}, saved: [], opt: { ...OPT }, seen: {}, runs: 0, earned: 0 });
+const fresh = () => ({ v: 1, cash: 5000, cars: { ae86: newSetup(CAR.ae86) }, cur: 'ae86', stars: {}, lost: {}, best: {}, saved: [], opt: { ...OPT }, seen: {}, runs: 0, earned: 0 });
 
 // The first version drew its own wheels and wings. Those saves move to the nearest real wheel, and get the car's own wing back.
 const OLD = { te: 'm:r34', star: 'm:hellcat', split: 'm:supra', mesh: 'm:m3', wata: 'm:ae86', dish: 'm:rx7', multi: 'm:gt3', wye: 'm:huracan', turbine: 'm:svj', fan: 'm:f40' }, OLDWING = { supra: 'street', r34: 'street', mustang: 'duck', hellcat: 'duck', c8: 'duck', gt3: 'swan', svj: 'gt' };
@@ -18,7 +18,7 @@ const modern = (def, m, b, now) => {
 };
 // Fills gaps left by older saves so new fields always exist.
 const heal = (d) => {
-  const f = fresh(), o = { ...f, ...d, opt: { ...OPT, ...d.opt } }; o.cars = {}; if (!o.opt.lay || typeof o.opt.lay !== 'object') o.opt.lay = {};
+  const f = fresh(), o = { ...f, ...d, opt: { ...OPT, ...d.opt } }; o.cars = {}; if (!o.opt.lay || typeof o.opt.lay !== 'object') o.opt.lay = {}; if (!o.lost || typeof o.lost !== 'object') o.lost = {};
   for (const [id, s] of Object.entries(d.cars ?? {})) { if (!CAR[id]) continue; const b = newSetup(CAR[id]), m = { ...b, ...s }; for (const k of ['kit', 'rim', 'stance', 'tune', 'livery']) m[k] = { ...b[k], ...s[k] }; m.own = { items: s.own?.items ?? [], parts: s.own?.parts ?? { ...s.parts }, swaps: s.own?.swaps ?? [] }; m.livery.colors = b.livery.colors.map((c, i) => s.livery?.colors?.[i] ?? c); m.livery.decals = Array.isArray(m.livery.decals) ? m.livery.decals : []; modern(CAR[id], m, b, !!RIMS[s.rim?.style] || !s.rim); o.cars[id] = m; }
   if (!Object.keys(o.cars).length) o.cars = f.cars; if (!o.cars[o.cur]) o.cur = Object.keys(o.cars)[0]; if (!isFinite(o.cash)) o.cash = 5000; return o;
 };

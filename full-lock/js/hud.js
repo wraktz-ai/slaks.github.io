@@ -20,7 +20,7 @@ export class Hud extends Calls {
     this.el = h('div.hud.m-' + m);
     this.tl = h('div.h-tl', pos ? h('div.h-pos', this.pos = h('b'), this.ofs = h('i')) : null, h('div.h-info', this.lap = h('span.h-lap'), this.time = h('span.h-time'), this.best = h('span.h-best')), this.map());
     this.sc = scored ? h('div.h-score', this.total = h('b', '0'), h('div.h-run', this.run = h('span'), this.mult = h('em'))) : m === 'tandem' ? this.duel() : m === 'time' ? h('div.h-score.t', this.big = h('b', '0:00.00'), this.delta = h('span.h-delta')) : null;
-    if (scored && cfg.goals) this.sc.append(this.goal = h('div.h-goal', h('u'), cfg.goals.map((g, i) => h('i', { style: { left: `${g / cfg.goals[2] * 100}%` } }, icon('star')))));
+    if (scored && cfg.goals) this.sc.append(this.goal = h('div.h-goal', h('u'), cfg.goals.map(() => h('i', icon('star')))));
     this.dash = h('div.h-dash', h('div.h-ang', this.arc = this.gauge(), this.ang = h('b')), h('div.h-rev', this.rev = h('i')), h('div.h-spd', this.gear = h('em', 'N'), this.spd = h('b', '0'), h('span', s.app.opt.unit === 'mph' ? 'mph' : 'km/h')), this.nosb = h('div.h-nos', this.nos = h('i')));
     const calls = this.calls(); this.el.append(this.tl, h('div.h-tc', this.sc), this.dash, ...calls); this.nosb.hidden = !s.me.car.d.nitro; this.k = 0;
   }
@@ -42,7 +42,7 @@ export class Hud extends Calls {
     if (this.pos && this.k % 6 === 0) { set(this.pos, String(s.me.place)); set(this.ofs, ordinal(s.me.place).slice(String(s.me.place).length) + ' / ' + (s.others.length + 1)); }
     if (s.laps) set(this.lap, `LAP ${clamp(s.me.lap + 1, 1, s.laps)}/${s.laps}`); else if (s.cfg.mode === 'free') set(this.lap, 'FREE RUN');
     if (this.big) { set(this.big, lapTime(s.me.lap >= 0 ? s.lapT : 0)); set(this.best, s.bestLap ? 'BEST ' + lapTime(s.bestLap) : s.cfg.times ? 'GOLD ' + lapTime(s.cfg.times[2]) : ''); } else if (s.cfg.mode !== 'free') set(this.time, lapTime(s.T));
-    const D = s.score; if (this.total && D) { set(this.total, fmt(D.total)); const p = D.pending; this.sc.classList.toggle('live', p > 40); if (p > 40) { set(this.run, '+' + fmt(D.run)); set(this.mult, '×' + D.mult); } if (this.goal) this.goal.firstChild.style.transform = `scaleX(${clamp(D.total / s.cfg.goals[2], 0, 1).toFixed(3)})`; }
+    const D = s.score; if (this.total && D) { set(this.total, fmt(D.total)); const p = D.pending; this.sc.classList.toggle('live', p > 40); if (p > 40) { set(this.run, '+' + fmt(D.run)); set(this.mult, '×' + D.mult); } if (this.goal) { const G = s.cfg.goals; if (this.G !== G) { this.G = G; G.forEach((g, i) => { this.goal.children[i + 1].style.left = `${g / G[2] * 100}%`; }); } this.goal.firstChild.style.transform = `scaleX(${clamp(D.total / G[2], 0, 1).toFixed(3)})`; } }
     if (this.bar) { set(this.dme, s.judge.me.score.toFixed(1)); set(this.dot, s.judge.ot.score.toFixed(1)); set(this.role, s.role === 'lead' ? 'LEAD' : 'CHASE'); this.bar.style.transform = `scaleX(${clamp(s.passK, 0, 1).toFixed(3)})`; const near = s.gap; set(this.near, near < 60 ? near.toFixed(0) + ' m' : ''); this.near.className = near < 9 ? 'hot' : ''; }
     this.fade(dt);
   }

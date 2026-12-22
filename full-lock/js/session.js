@@ -16,6 +16,7 @@ import { clamp, damp, lerp, smooth, wrapPi, rad, TAU } from './util.js';
 export const PASS = { park: 1.9, minami: 0.98, sakura: 0.6, harbor: 0.94, neon: 0.64, canyon: 0.42, snow: 0.92 };
 export const CAMS = ['Chase', 'Far', 'Hood', 'Drone'];
 export const MEDALS = [1.26, 1.13, 1.03]; // bronze, silver and gold as shares of the reference lap
+export const medal = (k, ease = 0) => MEDALS[k] + (k ? 0 : 0.025 * ease);
 const isDrift = (m) => m !== 'race' && m !== 'time' && m !== 'drag';
 
 export class Session {
@@ -30,7 +31,7 @@ export class Session {
     this.me = await this.addCar({ id: cfg.car ?? app.store.d.cur, setup: cfg.setup ?? app.store.setup, name: app.opt.name, me: true })
     let k = 0; for (const r of cfg.rivals ?? []) { this.others.push(await this.addCar(r)); await step(0.6 + 0.25 * ++k / cfg.rivals.length, 'Rivals are rolling in'); }
     if (w.night) { const L = this.beam = new THREE.SpotLight('#fff2d8', w.track.def.drag ? 26 : 46, 90, 0.5, 1, 0.72); sc.add(L, L.target); }
-    this.cam = new THREE.PerspectiveCamera(60, 1, 0.25, 2400); this.camP = new THREE.Vector3(); this.camL = new THREE.Vector3(); this.camA = 0; this.kick = 0; this.orb = 0; this.orbY = 0; if (cfg.mode === 'time') { await step(0.88, 'Timing the reference lap'); const t = refLap(this.me.def, this.me.setup, this.track); cfg.times = MEDALS.map((k) => Math.round(t * k * 100) / 100); this.loadGhost(); }
+    this.cam = new THREE.PerspectiveCamera(60, 1, 0.25, 2400); this.camP = new THREE.Vector3(); this.camL = new THREE.Vector3(); this.camA = 0; this.kick = 0; this.orb = 0; this.orbY = 0; if (cfg.mode === 'time') { await step(0.88, 'Timing the reference lap'); cfg.ref = refLap(this.me.def, this.me.setup, this.track); this.loadGhost(); }
     this.score = cfg.mode === 'drift' || cfg.mode === 'free' ? new DriftScore(this.track) : null; if (cfg.mode === 'drift' || cfg.mode === 'free') this.markers(); this.hud = this.dials(); this.reset(); await step(0.93, 'Checking mirrors'); app.snd.ui('start'); this.view(0, 1); this.world.update(0, this.cam, this.me.view.group.position, 800); app.r.compile(sc, this.cam); await tuned; await paint(); app.snd.scene(cfg.track);
   }
   lines() { this.line = lineFor(this.track); this.dline = driftLine(this.track); }
@@ -50,7 +51,7 @@ export class Session {
 
   // ---------- starting ----------
   reset() {
-    const { cfg, track: T, me } = this, n = this.others.length; this.T = 0; this.lapT = 0; this.bestLap = null; this.lapsDone = []; this.cd = 3.6; this.lit = -1; this.state = 'count'; this.acc = 0; this.over = 0; this.fx.clear(); this.app.input.clear(); this.stuck = 0; this.wrong = 0; this.orb = this.orbY = 0; this.auto = null; this.rec = []; this.recT = 0; this.passK = 0; this.gap = 99; this.told = false; this.result = null; this.next = null; this.passed = false; this.cy = null; if (this.score) { this.score = new DriftScore(T); for (const f of this.flags ?? []) f.m.color.set('#ffd400'); }
+    const { cfg, track: T, me } = this, n = this.others.length; this.T = 0; this.lapT = 0; this.bestLap = null; this.lapsDone = []; this.cd = 3.6; this.lit = -1; this.state = 'count'; this.acc = 0; this.over = 0; this.fx.clear(); this.app.input.clear(); this.stuck = 0; this.wrong = 0; this.orb = this.orbY = 0; this.auto = null; this.rec = []; this.recT = 0; this.passK = 0; this.gap = 99; for (const o of this.others) o.skill = Math.max(0.1, (o.skill0 ??= o.skill) - (cfg.mode === 'tandem' ? 0.06 * (cfg.ease ?? 0) : 0)); if (cfg.ref) cfg.times = MEDALS.map((_, k) => Math.round(cfg.ref * medal(k, cfg.ease) * 100) / 100); this.told = false; this.result = null; this.next = null; this.passed = false; this.cy = null; if (this.score) { this.score = new DriftScore(T); for (const f of this.flags ?? []) f.m.color.set('#ffd400'); }
     const grid = (k) => ({ i: -Math.round((12 + k * 8) / T.step), lat: k % 2 ? 2.3 : -2.3 }), put = (e, i, lat, v = 0) => { const q = T.fill({}, T.idx(i)), p = T.offset(q, clamp(lat, -q.hw + 1.4, q.hw - 1.4)), ci = Math.atan2(q.tx, q.tz); e.car.reset(p.x, p.z, ci, v); e.q = {}; e.lap = i < 0 ? -1 : 0; e.maxLap = 0; e.done = 0; e.prog = 0; e.ls = T.idx(i) * T.step; e.trail.w = [{}, {}, {}, {}]; T.locate(p.x, p.z, e.q, true); };
     if (cfg.mode === 'race') { const slot = n; this.others.forEach((o, k) => { put(o, grid(k).i, grid(k).lat); o.ai = new Racer(o.car, T, { skill: o.skill, name: o.name }); o.ai.go = false; }); const g = grid(slot); put(me, g.i, g.lat); this.others.forEach((o, k) => { o.place = k + 1; }); me.place = n + 1; }
     else if (cfg.mode === 'tandem') { this.round = 0; this.marksT = { me: [], ot: [] }; this.startPass(); }
@@ -87,7 +88,7 @@ export class Session {
   }
   // Keeps the field together. Rivals drive at the pace of the event, ease off when they get away and push on when left behind.
   pack() {
-    const { cfg, me, others } = this, P = cfg.pace ?? 1, n = Math.max(1, others.length - 1); others.forEach((o, i) => { const g = o.prog - me.prog, p = P * (others.length > 1 ? 1.025 - lerp(0.13, 0.055, clamp((P - 0.8) / 0.2, 0, 1)) * i / n : 1); o.ai.boost = g > 0 ? p * (1 - clamp(g / 75, 0, 1) * (cfg.band ?? 0.16)) : Math.min(1.045, p * (1 + clamp(-g / 60, 0, 1) * 0.12)); });
+    const { cfg, me, others } = this, ez = cfg.ease ?? 0, P = (cfg.pace ?? 1) - 0.025 * ez, n = Math.max(1, others.length - 1); others.forEach((o, i) => { const g = o.prog - me.prog, p = P * (others.length > 1 ? 1.025 - lerp(0.13, 0.055, clamp((P - 0.8) / 0.2, 0, 1)) * i / n : 1); o.ai.boost = g > 0 ? p * (1 - clamp(g / 75, 0, 1) * ((cfg.band ?? 0.16) + 0.02 * ez)) : Math.min(1.045, p * (1 + clamp(-g / 60, 0, 1) * 0.12)); });
   }
   // Counts laps by watching the start line go by.
   track1(e) {
