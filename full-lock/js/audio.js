@@ -93,6 +93,6 @@ export class Sound {
   // ---------- music ----------
   async music(id) {
     this.want = id; if (!this.ctx) return; if (this.now?.id === id) return; const c = this.ctx, t = c.currentTime; if (this.now) { const o = this.now; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, 0.35); o.s?.stop(t + 1.6); this.now = null; } if (!id || this.vol.music <= 0) return;
-    const b = this.songs[id] ??= fetch(new URL(`../audio/${id}.mp3`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : null)).then((d) => d && c.decodeAudioData(d)).catch(() => null), buf = await b; if (this.want !== id || !buf || this.now?.id === id) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = true; s.loopStart = 0.2; s.loopEnd = 0.2 + SONGS[id]; g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(1, c.currentTime + 0.6); s.connect(g); g.connect(this.bus.music); s.start(0, 0.2); this.now = { id, s, g };
+    const b = this.songs[id] ??= fetch(new URL(`../audio/${id}.mp3`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : null)).then((d) => d && c.decodeAudioData(d)).catch(() => null), buf = await b; if (!buf) delete this.songs[id]; if (this.want !== id || !buf || this.now?.id === id) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = true; s.loopStart = 0.2; s.loopEnd = 0.2 + SONGS[id]; g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(1, c.currentTime + 0.6); s.connect(g); g.connect(this.bus.music); s.start(0, 0.2); this.now = { id, s, g };
   }
 }

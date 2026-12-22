@@ -1,12 +1,13 @@
 // Starts everything and swaps between the garage and the road.
 import * as THREE from '../vendor/three.module.min.js';
 import { store } from './store.js';
+import { Cloud } from './cloud.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { Stage } from './stage.js';
 import { Session, CAMS } from './session.js';
 import { UI } from './ui.js';
-import { paint } from './dom.js';
+import { paint, wait } from './dom.js';
 import { clamp } from './util.js';
 
 const PRESET = {
@@ -33,11 +34,18 @@ class App {
   async start() {
     const bar = document.getElementById('bar'), msg = document.getElementById('boot-msg'), step = async (p, t) => { bar.style.transform = `scaleX(${p})`; if (t) msg.textContent = t; await paint(); };
     await step(0.15, 'Unpacking the paint'); await Promise.race([Promise.allSettled(FONTS.map((f) => document.fonts.load(f, 'FULL LOCK 86'))).then(() => document.fonts.load("40px 'FL Kanji'", '全開峠')), new Promise((r) => setTimeout(r, 6000))]);
+    if (Cloud.here) { await step(0.35, 'Looking for your garage'); const c = new Cloud(store), found = c.open().then((d) => (d ? this.adopt(d) : null), () => {}).then(() => c.start()); await Promise.race([found, wait(6000)]); addEventListener('pagehide', () => c.push()); document.addEventListener('visibilitychange', () => document.hidden && c.push()); }
     await step(0.45, 'Rolling the car in'); this.stage = new Stage(this); await step(0.7); this.stage.show(store.def, store.setup); this.resize(); await step(0.9, 'Lights on');
     this.ui = new UI(this); this.ui.go('home', {}, true); this.stage.frame(0, this.w, this.h); this.r.compile(this.stage.scene, this.stage.cam); await step(1);
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus()) this.pause(true); });
     const wake = () => { this.snd.unlock(); this.tune(); }; for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));
+    if (isSecureContext && self === top && navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  // A newer save turned up. While the game is starting it simply loads; later it waits for the title screen.
+  async adopt(d) {
+    if (this.ui) while (this.session || this.loading || this.ui.cur?.name !== 'home') await wait(400);
+    store.adopt(d); this.input.opt = store.opt; this.input.build(); const { master, engine, fx, music } = store.opt; this.snd.setVol({ master, engine, fx, music }); if (!this.ui) { this.q = PRESET[this.pickQuality()]; return; } this.setQuality(); this.ui.go('home', {}, true); this.ui.toast('Your garage from last time is back.', 'good');
   }
   // Plays whichever track suits the moment.
   tune() { const s = this.session; this.snd.music(this.loading ? null : s ? (s.cfg.mode === 'race' || s.cfg.mode === 'time' ? 'race' : 'drift') : 'menu'); }
@@ -62,12 +70,14 @@ class App {
     if (this.loading) return; this.loading = true; this.tune(); this.held = false; const step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
     if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low') this.q = { ...PRESET.low, pr: this.q.pr }; const s = new Session(this, cfg);
     try { await s.load(step); } catch (e) { console.error(e); s.dispose(); this.loading = false; this.ui.go('home', {}, true); this.ui.toast('That track would not load. Try again.'); return; }
-    this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.el, this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.clear(); this.snd.unlock(); await step(1, 'Go'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save();
+    this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.el, this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.clear(); this.snd.unlock(); await step(1, 'Go'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
   }
-  leave(to = 'home', arg) { this.held = false; const s = this.session; this.session = null; s?.dispose(); this.input.live = false; this.input.clear(); this.hudRoot.replaceChildren(); this.hudRoot.className = ''; this.stage.show(store.def, store.setup); this.dirty = true; this.tune(); this.ui.go(to, arg ?? {}, true); }
-  retry() { this.held = false; this.session.reset(); this.input.live = true; this.hudRoot.className = 'on'; this.ui.driving(); }
+  // Tilt drivers never touch the glass, so ask the phone not to dim.
+  async awake(on) { try { if (!on) { this.lock?.release(); this.lock = null; } else if (!this.lock) { const l = await navigator.wakeLock?.request('screen'); if (l) { this.lock = l; l.addEventListener('release', () => { if (this.lock === l) this.lock = null; }); if (!this.session) this.awake(false); } } } catch {} }
+  leave(to = 'home', arg) { this.held = false; this.awake(false); const s = this.session; this.session = null; s?.dispose(); this.input.live = false; this.input.clear(); this.hudRoot.replaceChildren(); this.hudRoot.className = ''; this.stage.show(store.def, store.setup); this.dirty = true; this.tune(); this.ui.go(to, arg ?? {}, true); }
+  retry() { this.held = false; this.awake(true); this.session.reset(); this.input.live = true; this.hudRoot.className = 'on'; this.ui.driving(); }
   pause(auto) { const s = this.session; if (!s || this.held || this.loading || s.state === 'done' || s.state === 'hold') return; this.held = true; this.input.clear(); s.hush(); this.ui.go('pause', { auto }, true); }
-  resume() { this.held = false; this.last = performance.now(); this.ui.driving(); }
+  resume() { this.held = false; this.awake(true); this.last = performance.now(); this.ui.driving(); }
   camera() { const s = this.session; if (!s || this.held) return; this.opt.cam = (this.opt.cam + 1) % CAMS.length; store.save(); s.hud.say(CAMS[this.opt.cam] + ' camera', 1.2); this.snd.ui('tap'); }
   shift(d) { const s = this.session; if (s && this.opt.manual && s.state === 'run') s.me.car.shift?.(d); }
   onFinish(r) { this.input.live = false; this.hudRoot.className = 'over'; this.ui.go('results', { r }, true); }

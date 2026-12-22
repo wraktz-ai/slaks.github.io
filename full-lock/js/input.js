@@ -4,23 +4,25 @@ import { h, icon } from './dom.js';
 
 export class Input {
   constructor(opt) {
-    this.opt = opt; this.steer = 0; this.gas = this.brake = this.hand = this.nos = 0; this.keys = new Set(); this.ptr = new Map(); this.on = {}; this.el = h('div.ctl'); this.tiltV = 0; this.tilt0 = null; this.look = { x: 0, y: 0, held: false }; this.pad = {}; this.touch = matchMedia('(pointer: coarse)').matches; this.stick = null; this.wheelA = 0; this.live = false; this.build();
+    this.opt = opt; this.steer = 0; this.gas = this.brake = this.hand = this.nos = 0; this.keys = new Set(); this.ptr = new Map(); this.on = {}; this.el = h('div.ctl'); this.tiltV = 0; this.look = { x: 0, y: 0, held: false }; this.pad = {}; this.touch = matchMedia('(pointer: coarse)').matches; this.stick = null; this.wheelA = 0; this.live = false; this.build();
     const L = (t, e, f, o) => t.addEventListener(e, f, o); this.kd = (e) => { if (!this.live || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.code; if (/^(Arrow|Space)/.test(k)) e.preventDefault(); if (e.repeat) return; this.keys.add(k); const m = { KeyC: 'camera', KeyR: 'reset', Escape: 'pause', KeyP: 'pause', KeyE: 'up', KeyQ: 'down' }[k]; if (m) this.on[m]?.(); if (k === 'Escape') e.stopImmediatePropagation(); this.used('keys'); }; this.ku = (e) => this.keys.delete(e.code); L(window, 'keydown', this.kd); L(window, 'keyup', this.ku); L(window, 'blur', () => { this.keys.clear(); this.ptr.clear(); this.paint(); });
     L(this.el, 'pointerdown', (e) => this.down(e)); L(this.el, 'pointermove', (e) => this.move(e)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) L(this.el, t, (e) => this.up(e)); L(this.el, 'contextmenu', (e) => e.preventDefault()); L(this.el, 'touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
-    this.ori = (e) => { const a = screen.orientation?.angle ?? window.orientation ?? 0; let v = a === 90 ? e.beta : a === -90 || a === 270 ? -e.beta : a === 180 ? -e.gamma : e.gamma; if (v == null) return; if (this.tilt0 == null) this.tilt0 = 0; this.tiltV = v; };
+    // How far the right edge of the screen dips below level. It holds for a phone flat on a table, upright or overhead.
+    this.ori = (e) => { const a = screen.orientation?.angle ?? window.orientation ?? 0; if (e.beta == null || e.gamma == null) return; const r = Math.PI / 180, y = Math.sin(e.beta * r), x = Math.cos(e.beta * r) * Math.sin(e.gamma * r); this.tiltV = Math.asin(clamp(a === 90 ? y : a === -90 || a === 270 ? -y : a === 180 ? -x : x, -1, 1)) / r; };
     L(window, 'deviceorientation', (e) => this.opt.steer === 'tilt' && this.ori(e));
   }
   used(k) { const t = k === 'touch'; if (this.touch === t) return; this.touch = t; this.el.classList.toggle('off', !t); }
   // iOS asks for permission before it shares tilt, and only from a tap.
-  static async askTilt() { try { const D = window.DeviceOrientationEvent; if (!D) return false; if (D.requestPermission) return (await D.requestPermission()) === 'granted'; return true; } catch { return false; } }
+  // Other browsers may have the event but no sensor, so wait for a real reading.
+  static async askTilt() { try { const D = window.DeviceOrientationEvent; if (!D) return false; if (D.requestPermission && (await D.requestPermission()) !== 'granted') return false; return await new Promise((ok) => { const f = (e) => { if (e.beta == null) return; end(true); }, end = (v) => { clearTimeout(t); removeEventListener('deviceorientation', f); ok(v); }, t = setTimeout(end, 900, false); addEventListener('deviceorientation', f); }); } catch { return false; } }
 
   build() {
     const o = this.opt, b = (c, label, ic) => h('div.k.k-' + c, { 'data-c': c, role: 'button', 'aria-label': label }, icon(ic), c === 'gas' ? h('span', 'GAS') : c === 'brake' ? h('span', 'BRAKE') : null), L = h('div.side.s-l'), R = h('div.side.s-r');
     if (o.steer === 'pads') L.append(b('left', 'Steer left', 'left'), b('right', 'Steer right', 'right')); else if (o.steer === 'stick') L.append(h('div.stick', { 'data-c': 'stick', 'aria-label': 'Steering slider' }, h('i', icon('left')), this.knob = h('b'), h('i', icon('right')))); else if (o.steer === 'wheel') L.append(this.wheel = h('div.wheel', { 'data-c': 'wheel', 'aria-label': 'Steering wheel' }, icon('wheel')));
     const drv = h('div.drv', h('div.col', this.nosEl = b('nos', 'Nitro', 'nitro'), b('hand', 'Handbrake', 'hand')), h('div.row', b('brake', 'Brake', 'pedal'), o.autogas ? null : b('gas', 'Gas', 'pedal'))); R.append(drv); if (o.manual) R.prepend(h('div.shift', b('down', 'Shift down', 'minus'), b('up', 'Shift up', 'plus')));
-    this.el.replaceChildren(L, R); this.el.classList.toggle('off', !this.touch); this.el.classList.toggle('flip', !!o.side); this.nosEl.hidden = true;
+    this.el.replaceChildren(L, R); this.el.classList.toggle('off', !this.touch); this.el.classList.toggle('flip', !!o.side); this.nosEl.hidden = !this.nosOn;
   }
-  showNos(on) { this.nosEl.hidden = !on; }
+  showNos(on) { this.nosOn = on; this.nosEl.hidden = !on; }
   hit(x, y, group) { for (const k of this.el.querySelectorAll('[data-c]')) { if (k.hidden || !group.includes(k.dataset.c)) continue; const r = k.getBoundingClientRect(), p = 14; if (x > r.left - p && x < r.right + p && y > r.top - p && y < r.bottom + p) return k.dataset.c; } return null; }
   down(e) {
     this.used(e.pointerType === 'mouse' ? 'touch' : 'touch'); const c = e.target.closest?.('[data-c]')?.dataset.c; try { this.el.setPointerCapture(e.pointerId); } catch {}

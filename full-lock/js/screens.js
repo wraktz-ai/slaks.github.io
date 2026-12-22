@@ -7,6 +7,7 @@ import { TRACKS, trackById } from './tracks.js';
 import { stats, rating, klass, ENGINES } from './physics.js';
 import { CAMS, MEDALS } from './session.js';
 import { Input } from './input.js';
+import { Cloud } from './cloud.js';
 import { stockSetup } from './carview.js';
 import { clamp, fmt, lapTime, money, ordinal } from './util.js';
 
@@ -18,7 +19,7 @@ export const heading = (def) => h('div.np-t', h('span', def.make), h('b', def.na
 export function home(ui) {
   const { app } = ui, d = store.def, e = nextEvent(store.d.stars), all = total(), done = EVENTS.every((x) => store.d.stars[x.id] > 0), slab = (c, t, jp, sub, f) => h('button.slab.' + c, { type: 'button', onclick: f }, h('span.slab-t', t, h('i', { lang: 'ja' }, jp)), sub ? h('small', sub) : null);
   const fs = document.fullscreenEnabled && !matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches ? iconBtn('full', 'Full screen', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }) : null;
-  const el = h('div', h('header.mast', h('h1', 'FULL LOCK'), h('i', { lang: 'ja' }, 'フルロック')), h('div.corner', h('span.cash', store.opt.sandbox ? 'Sandbox' : money(store.cash)), fs, iconBtn('gear', 'Settings', () => ui.go('settings'))),
+  const el = h('div', h('header.mast', h('h1', 'FULL LOCK'), h('i', { lang: 'ja' }, 'フルロック')), h('div.corner', h('span.cash', store.opt.sandbox ? 'Sandbox' : money(store.cash)), Cloud.here ? h('claude-share', { hidden: true }, iconBtn('share', 'Share', () => {})) : null, fs, iconBtn('gear', 'Settings', () => ui.go('settings'))),
     h('nav.cover', slab('a', 'Career', '峠', done ? `All ${EVENTS.length} events won. ${all} of ${EVENTS.length * 3} stars.` : `Next up: ${e.name}, ${e.series.name}`, () => ui.go('career')), slab('b', 'Quick Race', '勝負', 'Any track, any mode', () => ui.go('quick')), h('div.trio', slab('c', 'Garage', '車庫', null, () => ui.go('garage')), slab('c', 'Tune', '改造', null, () => ui.go('tune')), slab('c', 'Paint', '塗装', null, () => ui.go('paint')))),
     h('button.np', { type: 'button', 'aria-label': `Your car: ${d.make} ${d.name}. Open garage.`, onclick: () => ui.go('garage') }, heading(d), badge(store.rating())));
   return { el, shot: 'home', inset: (land, W, H) => (land ? { l: Math.min(430, W * 0.43), r: 0, t: 30, b: 30 } : { t: H * 0.2, b: H * 0.36 }), back: () => false, drag: app };
@@ -41,8 +42,9 @@ export function career(ui, a) {
   draw(); const el = h('div', ui.bar('Career', '峠', { right: h('span.allst', icon('star', 'on'), `${total()}/${EVENTS.length * 3}`) }), h('div.car-g', nav, h('section.spread.scroll', h('header', h('div', h('h2', S.name, h('i', { lang: 'ja' }, S.jp)), h('p', S.blurb)), h('div.sp-map', trackMap(S.track))), h('blockquote', carPic(S.boss.car), h('p', `“${S.boss.line}”`, h('cite', `${S.boss.name}, ${CAR[S.boss.car].make} ${CAR[S.boss.car].name}`))), list)));
   return { el, solid: true, keep: () => ({ si, id: open }), shown: () => { nav.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); } };
 }
-function start(ui, e) { const c = eventCfg(e); tilt(); if (e.kind === 'drift' && !store.d.seen.tut) { c.tips = lessons(ui.app.input.touch, store.opt); c.taught = () => { store.d.seen.tut = 1; store.save(); }; } ui.app.drive(c); }
-const tilt = () => { if (store.opt.steer === 'tilt') Input.askTilt(); };
+function start(ui, e) { const c = eventCfg(e); tilt(ui); if (e.kind === 'drift' && !store.d.seen.tut) { c.tips = lessons(ui.app.input.touch, store.opt); c.taught = () => { store.d.seen.tut = 1; store.save(); }; } ui.app.drive(c); }
+// iOS forgets the permission between visits, so ask again on the tap that starts a drive.
+const tilt = async (ui) => { if (store.opt.steer !== 'tilt' || (await Input.askTilt())) return; store.opt.steer = 'pads'; store.save(); ui.app.input.build(); ui.toast('No tilt sensor here, so the arrows are back.', 'bad'); };
 
 // The first drift run explains itself one step at a time.
 const lessons = (touch, o) => {
@@ -62,7 +64,7 @@ export function quick(ui) {
   const opts = () => { const m = q.mode, laps = q.laps || dl(); body.replaceChildren(...[
     h('div.q-row', seg([[false, 'Forward'], [true, 'Reverse']], q.rev, (v) => { q.rev = v; save(); map(); }, 'Direction')), m === 'race' || m === 'drift' || m === 'time' ? h('div.q-n', step('laps', laps, 1, 9, (v) => { q.laps = v; save(); }), m === 'race' ? step('rivals', q.n, 1, 5, (v) => { q.n = v; save(); }) : null) : null, m === 'race' || m === 'tandem' ? h('div.q-row', seg(Object.entries(LEVELS).map(([k, l]) => [k, l.name]), q.lv, (v) => { q.lv = v; save(); }, 'Difficulty')) : null,
     h('p.q-tip', { race: 'First over the line. Grip driving, no drift points.', drift: 'Hold slides, link corners and brush the poles for points.', tandem: 'Lead one pass, chase the next. Judges score both.', time: 'Beat the reference lap set for your car. Your best run comes back as a ghost.', free: 'No clock, no rivals. Drive until you have had enough.' }[m])].filter(Boolean)); };
-  const el = h('div', ui.bar('Quick Race', '勝負'), h('div.q-m', seg(Object.entries(KINDS).map(([k, v]) => [k, v.name, v.icon]), q.mode, (v) => { q.mode = v; q.laps = 0; save(); map(); opts(); }, 'Mode')), h('div.q-g', h('div.scroll.q-l', grid), h('div.q-s', body, h('div.q-go', h('button.np.mini', { type: 'button', onclick: () => ui.go('garage') }, heading(store.def), badge(store.rating())), btn('Start', () => { tilt(); ui.app.drive(quickCfg(q)); }, { kind: 'red', icon: 'flag' })))));
+  const el = h('div', ui.bar('Quick Race', '勝負'), h('div.q-m', seg(Object.entries(KINDS).map(([k, v]) => [k, v.name, v.icon]), q.mode, (v) => { q.mode = v; q.laps = 0; save(); map(); opts(); }, 'Mode')), h('div.q-g', h('div.scroll.q-l', grid), h('div.q-s', body, h('div.q-go', h('button.np.mini', { type: 'button', onclick: () => ui.go('garage') }, heading(store.def), badge(store.rating())), btn('Start', () => { tilt(ui); ui.app.drive(quickCfg(q)); }, { kind: 'red', icon: 'flag' })))));
   map(); opts(); return { el, solid: true, shown: () => grid.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }) };
 }
 function quickCfg(q) {
@@ -83,7 +85,7 @@ export function garage(ui, a) {
     const L = tab === 'mine' ? mine() : [...CARS].sort((x, y) => x.price - y.price), d = CAR[sel], s = setup(sel), own = store.owned(sel), r = rating(d, s), top = list.scrollTop;
     list.replaceChildren(...L.map((c) => { const o = store.owned(c.id), rr = rating(c, setup(c.id)); return h('button.cr' + (c.id === sel ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(c.id === sel), onclick: () => pick(c.id) }, carPic(c.id), h('span.cr-n', h('small', c.make), h('b', c.name)), badge(rr), h('span.cr-p', tab === 'mine' ? (c.id === store.d.cur ? 'Driving' : '') : o ? 'Owned' : money(c.price))); })); list.scrollTop = top;
     info.replaceChildren(h('div.info-h', heading(d), h('p.spec', h('b', `${d.year}, ${ENGINES[s.swap ?? d.spec.engine].name}, ${d.spec.drive}`), d.note)), bars(d, s));
-    foot.replaceChildren(...(own ? [tab === 'mine' ? btn('Sell', () => sell(sel), { kind: 'line', off: mine().length < 2 }) : null, btn('Paint', () => { store.pick(sel); ui.go('paint'); }, { icon: 'paint' }), btn('Tune', () => { store.pick(sel); ui.go('tune'); }, { kind: 'red', icon: 'wrench' })] : [btn('Test drive', () => { tilt(); app.drive({ mode: 'free', track: 'park', car: sel, setup: stockSetup(d), test: sel }); }, { icon: 'wheel' }), btn(store.opt.sandbox ? 'Add to garage' : `Buy ${money(d.price)}`, () => buy(sel), { kind: 'red', snd: 'none', icon: 'cash' })]).filter(Boolean)); void r;
+    foot.replaceChildren(...(own ? [tab === 'mine' ? btn('Sell', () => sell(sel), { kind: 'line', off: mine().length < 2 }) : null, btn('Paint', () => { store.pick(sel); ui.go('paint'); }, { icon: 'paint' }), btn('Tune', () => { store.pick(sel); ui.go('tune'); }, { kind: 'red', icon: 'wrench' })] : [btn('Test drive', () => { tilt(ui); app.drive({ mode: 'free', track: 'park', car: sel, setup: stockSetup(d), test: sel }); }, { icon: 'wheel' }), btn(store.opt.sandbox ? 'Add to garage' : `Buy ${money(d.price)}`, () => buy(sel), { kind: 'red', snd: 'none', icon: 'cash' })]).filter(Boolean)); void r;
   };
   const sell = async (id) => { const v = store.sellPrice(id); if (!(await ui.ask({ title: `Sell the ${CAR[id].name}?`, text: `You get ${money(v)}. Its parts and paint go with it.`, yes: `Sell for ${money(v)}` }))) return; store.sell(id); app.snd.ui('buy'); ui.money(); sel = store.d.cur; show(); draw(); ui.toast(`Sold for ${money(v)}`); };
   const buy = async (id) => { const d = CAR[id]; if (!store.can(d.price)) { ui.broke(d.price); return; } if (!store.opt.sandbox && !(await ui.ask({ title: `Buy the ${d.name}?`, text: `${money(d.price)} out of ${money(store.cash)}.`, yes: 'Buy it' }))) return; store.buyCar(id); app.snd.ui('buy'); ui.money(); tab = 'mine'; tabs.pick('mine'); ui.toast(`The ${d.name} is yours`, 'good'); draw(); app.stage.focus('home'); };
@@ -101,7 +103,7 @@ export function settings(ui) {
     sec('Game', lab('Driver name', name), toggle('Sandbox', o.sandbox, (v) => { save('sandbox')(v); ui.money(); }, 'Everything is free and every event is open. Your cash stays as it is.'), h('div.fld', h('b', 'Save file'), h('div.two', btn('Start over', async () => { if (await ui.ask({ title: 'Start over?', text: 'This erases your cars, cash, liveries and records on this device. It cannot be undone.', yes: 'Erase everything' })) { store.reset(); app.stage.show(store.def, store.setup); ui.go('home', {}, true); ui.toast('Fresh start'); } }, { kind: 'line', icon: 'trash' }))), h('p.fine', 'Keyboard: arrows or WASD to drive, Space for the handbrake, Shift for nitro, C for camera, R to reset, Esc to pause. Gamepads work too.'), h('p.fine', 'Car names belong to their makers. Full Lock is a fan-made game and is not connected to them.')))));
   return { el, solid: true };
 }
-const steerSeg = (ui, then) => seg([['pads', 'Arrows'], ['stick', 'Slider'], ['wheel', 'Wheel'], ['tilt', 'Tilt']], store.opt.steer, async (v) => { if (v === 'tilt' && !(await Input.askTilt())) { ui.toast('This device does not share its tilt sensor here.', 'bad'); } store.opt.steer = v; store.save(); then?.(v); if (ui.app.session) ui.app.input.build(); }, 'Steering');
+const steerSeg = (ui, then) => { let n = 0; const el = seg([['pads', 'Arrows'], ['stick', 'Slider'], ['wheel', 'Wheel'], ...(self === top ? [['tilt', 'Tilt']] : [])], store.opt.steer, async (v) => { const k = ++n, ok = v !== 'tilt' || (await Input.askTilt()); if (k !== n) return; if (!ok) { el.pick(store.opt.steer); ui.toast('This device does not share its tilt sensor here.', 'bad'); return; } store.opt.steer = v; store.save(); then?.(v); if (ui.app.session) ui.app.input.build(); }, 'Steering'); return el; };
 
 // ---------- pause ----------
 export function pause(ui) {

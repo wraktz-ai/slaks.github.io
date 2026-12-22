@@ -18,9 +18,14 @@ const heal = (d) => {
 };
 
 class Store {
-  constructor() { let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch {} this.d = d ? heal(d) : fresh(); this.first = !d; this.t = 0; }
+  constructor() { let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch {} this.d = d ? heal(d) : fresh(); this.first = !d; this.t = 0; this.at0 = this.d.at ?? 0; this.last = this.text(); }
+  // Everything but the time stamp, to tell whether something really changed.
+  text() { return JSON.stringify({ ...this.d, at: 0 }); }
   save() { clearTimeout(this.t); this.t = setTimeout(() => this.flush(), 250); }
-  flush() { clearTimeout(this.t); try { localStorage.setItem(KEY, JSON.stringify(this.d)); this.full = false; } catch (e) { this.full = e?.name === 'QuotaExceededError'; } }
+  flush() { clearTimeout(this.t); const s = this.text(); if (s === this.last && !this.full) return; this.last = s; this.d.at = Date.now(); this.write(); this.sync?.(); }
+  write() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); this.full = false; } catch (e) { this.full = e?.name === 'QuotaExceededError'; } }
+  // Takes over a newer save from somewhere else.
+  adopt(d) { this.d = heal(d); this.last = this.text(); this.first = false; this.write(); }
   reset() { const opt = this.d.opt; this.d = fresh(); this.d.opt = opt; this.flush(); }
   get opt() { return this.d.opt; } get cash() { return this.d.cash; } get def() { return CAR[this.d.cur]; } get setup() { return this.d.cars[this.d.cur]; }
   owned(id) { return !!this.d.cars[id]; }
