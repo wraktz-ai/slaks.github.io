@@ -7,11 +7,10 @@ import { beat, h } from './dom.js';
 import { Board, Pane } from './vrboard.js';
 import { Hands, LOCK } from './vrhands.js';
 import { Cockpit } from './cockpit.js';
+import { VIEWS } from './session.js';
 import { store } from './store.js';
 import { clamp, damp, lerp, smooth, wrapPi } from './util.js';
 
-export const VIEWS = ['Driver', 'Bonnet', 'Chase'];
-export const headset = async () => { try { return !!(await navigator.xr?.isSessionSupported?.('immersive-vr')); } catch { return false; } };
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RAD = Math.PI / 180, ROOT = document.documentElement;
 // Heading of a head turned by q: 0 looks along -z, more turns left.
 const yawOf = (q) => { const x = -2 * (q.x * q.z + q.w * q.y), z = -(1 - 2 * (q.x * q.x + q.y * q.y)); return Math.abs(x) + Math.abs(z) < 1e-4 ? 0 : Math.atan2(-x, -z); };
@@ -51,7 +50,7 @@ export class VR {
   stop() { if (this.kind === 'xr') this.ses?.end().catch(() => {}); else this.leave(); }
   // Back to the flat screen, whoever ended it.
   leave() {
-    if (!this.on) return; const a = this.app, r = a.r, L = [...beat.q.values()]; this.on = false; beat.q = null; if (this.kind === 'xr') r.setAnimationLoop(null); r.xr.enabled = false; this.ses = null; ROOT.classList.remove('vr'); this.cover?.remove(); this.board.listen(false); this.board.keys?.close(false); this.board.show(false); this.hands.quiet(); this.outOf(); this.mini?.show(false); for (const o of [this.rig, this.board.group, this.hands.group]) o.removeFromParent(); a.input.xr = null; a.stage.aim = null; a.stage.settle(); a.detail(false); for (const f of L) requestAnimationFrame(f); a.last = performance.now(); a.snd.suspend(document.hidden); a.resize(); const s = a.session; if (s) { s.cy = null; s.sheet = 0; s.fov = null; s.camA = s.me.car.psi; s.resize(a.w / a.h); if (!a.held && !s.told && s.state !== 'hold') a.pause(true); s.camera(0, a.h); } else if (!a.loading) a.ui.refresh(); a.dirty = true;
+    if (!this.on) return; const a = this.app, r = a.r, L = [...beat.q.values()]; this.on = false; beat.q = null; if (this.kind === 'xr') r.setAnimationLoop(null); r.xr.enabled = false; this.ses = null; ROOT.classList.remove('vr'); this.cover?.remove(); this.board.listen(false); this.board.keys?.close(false); this.board.show(false); this.hands.quiet(); this.outOf(); this.mini?.show(false); for (const o of [this.rig, this.board.group, this.hands.group]) o.removeFromParent(); a.input.xr = null; a.stage.aim = null; a.stage.settle(); a.detail(false); for (const f of L) requestAnimationFrame(f); a.last = performance.now(); a.snd.suspend(document.hidden); a.resize(); const s = a.session; if (s) { s.cy = null; s.sheet = 0; s.fov = null; s.camA = s.me.car.psi; s.resize(a.w / a.h); if (!a.held && !s.told && s.state !== 'hold') a.pause(true); s.camera(0, a.h); if (a.ui.cur?.name === 'pause') a.ui.refresh(); } else if (!a.loading) a.ui.refresh(); a.dirty = true;
   }
 
   // ---------- where the player is ----------
@@ -138,6 +137,6 @@ export class VR {
     P.big.hang(o, y, 0, 4.5, 2.75, this.bigT > 0 ? lerp(1.5, 1, smooth(0, 0.14, t)) : 1, this.bigT > 0 ? smooth(0, 0.1, t) * smooth(0, 0.22, this.bigT) : 0);
   }
   // Shows a pane on the little screen in the car.
-  pinTo(p, T) { const m = p.mesh, k = Math.min(T.w / p.w, T.h / p.h); m.visible = true; m.position.copy(T.p); m.quaternion.copy(T.q); m.scale.set(p.w * k, p.h * k, 1); p.mat.uniforms.op.value = 1; }
+  pinTo(p, T) { const m = p.mesh, k = Math.min(T.w / p.w, T.h / p.h); m.visible = true; m.position.set(0, 0, 0.004).applyQuaternion(T.q).add(T.p); m.quaternion.copy(T.q); m.scale.set(p.w * k, p.h * k, 1); p.mat.uniforms.op.value = 1; }
   dispose() { this.stop(); }
 }

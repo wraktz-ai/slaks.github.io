@@ -38,6 +38,9 @@ class App {
     Object.assign(this.input.on, { camera: () => this.camera(), pause: () => { if (!this.held) this.pause(); else if (this.ui.cur?.name === 'pause') this.resume(); }, reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1) });
   }
   get opt() { return store.opt; }
+  // Whether a headset can be used here, and the part of the game that runs in it, fetched when its page is opened.
+  async headset() { try { return !!(await navigator.xr?.isSessionSupported?.('immersive-vr')); } catch { return false; } }
+  async readyVR() { const m = await import('./vr.js'); return (this.vr ??= new m.VR(this)); }
   pickQuality() {
     const o = store.opt.quality; if (PRESET[o]) return o; const mem = navigator.deviceMemory ?? 4, cpu = navigator.hardwareConcurrency ?? 4, small = matchMedia('(pointer: coarse)').matches; if (store.d.seen.slow) return 'low'; if (mem <= 2 || cpu <= 2) return 'low'; return small ? 'med' : 'high';
   }

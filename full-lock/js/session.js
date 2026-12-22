@@ -15,7 +15,8 @@ import { clamp, damp, lerp, smooth, wrapPi, rad, TAU } from './util.js';
 
 // How much of a lap each tandem pass lasts.
 export const PASS = { park: 1.9, minami: 0.98, sakura: 0.6, harbor: 0.94, neon: 0.64, canyon: 0.42, snow: 0.92 };
-export const CAMS = ['Chase', 'Far', 'Hood', 'Drone'];
+export const CAMS = ['Chase', 'Far', 'Hood', 'Drone']; // on the screen
+export const VIEWS = ['Driver', 'Bonnet', 'Chase']; // in a headset
 export const MEDALS = [1.26, 1.13, 1.03]; // bronze, silver and gold as shares of the reference lap
 export const medal = (k, ease = 0) => MEDALS[k] + (k ? 0 : 0.025 * ease);
 const isDrift = (m) => m !== 'race' && m !== 'time' && m !== 'drag';
