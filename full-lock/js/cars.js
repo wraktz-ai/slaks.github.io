@@ -297,7 +297,7 @@ export const CARS = [
   handles: [[2.36, .75]], plate: { y: .58 }, exhaust: [[.085, .35, .055]], deck: 4.3, seat: 2.5,
 },
 {
-  id: 'c8', note: 'The first production Corvette with its engine behind the seats.', make: 'Chevrolet', name: 'Corvette C8 Stingray', year: 2021, color: '#0f7fd1', rim: 'turbine', rimColor: '#4a4d54', wing: 'duck',
+  id: 'c8', noseCut: .87, note: 'The first production Corvette with its engine behind the seats.', make: 'Chevrolet', name: 'Corvette C8 Stingray', year: 2021, color: '#0f7fd1', rim: 'turbine', rimColor: '#4a4d54', wing: 'duck',
   spec: { hp: 495, nm: 637, kg: 1650, drive: 'RWD', engine: 'LT2', top: 312, bal: .4 }, price: 88000, tier: 3,
   L: 4.63, W: 1.934, H: 1.234, WB: 2.722, FO: 1.0, tyre: { r: 0.338, rim: 0.25, wF: 0.245, wR: 0.305 }, flare: [.03, .04],
   body: {
@@ -316,7 +316,7 @@ export const CARS = [
     win: [[[1.62, .895], [2.05, 1.145], [2.4, 1.175], [2.62, 1.12], [2.7, .95], [2.6, .905]]],
   },
   marks: [
-    ['front', [[.45, .505], [.47, .585], [.7, .72], [.95, .79], [.93, .7], [.78, .57]], '#101216', 'chrome', { r: .015 }], ['side', [[.18, .57], [.24, .66], [.55, .79], [.72, .81], [.5, .72], [.34, .6]], '#101216', 'chrome', { r: .012 }],
+    ['front', [[.45, .505], [.47, .585], [.7, .72], [.95, .79], [.93, .7], [.78, .57]], '#101216', 'chrome', { r: .015 }],
     ['front', [[.52, .545], [.53, .575], [.68, .665], [.7, .64]], LED, 'head', { off: .008 }], ['front', [[.72, .665], [.72, .69], [.86, .74], [.86, .72]], LED, 'head', { off: .008 }],
     ['front', [[0, .36], [.36, .36], [.42, .21], [0, .2]], BLK, 'trim', { r: .02 }], ['front', [[.46, .44], [.9, .52], [.88, .3], [.54, .22]], BLK, 'trim', { r: .025 }], ['front', [[.54, .4], [.86, .46], [.86, .44], [.54, .38]], SIL, 'chrome', { off: .008 }],
     ['side', [[2.72, .9], [2.88, .93], [3.22, .66], [3.12, .36], [2.94, .3], [2.98, .58]], BLK, 'trim', { r: .03 }],
@@ -328,7 +328,7 @@ export const CARS = [
   handles: [], plate: { y: .67 }, exhaust: [[.62, .42, .046], [.74, .42, .046]], deck: 4.46, seat: 2.24, bulk: 2.72,
 },
 {
-  id: 'huracan', note: 'A V10 with no turbos, driving all four wheels.', make: 'Lamborghini', name: 'Huracán EVO', year: 2020, color: '#8fd400', rim: 'wye', rimColor: '#4a4d54', caliper: '#f0b400',
+  id: 'huracan', noseCut: .92, note: 'A V10 with no turbos, driving all four wheels.', make: 'Lamborghini', name: 'Huracán EVO', year: 2020, color: '#8fd400', rim: 'wye', rimColor: '#4a4d54', caliper: '#f0b400',
   spec: { hp: 631, nm: 600, kg: 1422, drive: 'AWD', engine: 'V10', top: 325, bal: .43 }, price: 185000, tier: 4,
   L: 4.52, W: 1.933, H: 1.165, WB: 2.62, FO: 0.985, tyre: { r: 0.342, rim: 0.258, wF: 0.245, wR: 0.305 }, flare: [.02, .03], arch: [.392, .402],
   body: {
@@ -364,7 +364,7 @@ export const CARS = [
   handles: [], plate: { y: .59 }, exhaust: [[.3, .55, .062, .02, '#6d6f75']], deck: 4.36, seat: 2.14, bulk: 2.6, mirror: { w: .1, h: .05, x: 1.0, y: .93, s: 1.72 },
 },
 {
-  id: 'svj', note: 'A V12, scissor doors and wings that move on their own.', make: 'Lamborghini', name: 'Aventador SVJ', year: 2019, color: '#ff7a00', rim: 'wye', rimColor: '#43464c', caliper: '#111214', wing: 'gt',
+  id: 'svj', noseCut: .92, note: 'A V12, scissor doors and wings that move on their own.', make: 'Lamborghini', name: 'Aventador SVJ', year: 2019, color: '#ff7a00', rim: 'wye', rimColor: '#43464c', caliper: '#111214', wing: 'gt',
   spec: { hp: 759, nm: 720, kg: 1525, drive: 'AWD', engine: 'V12', top: 350, bal: .43 }, price: 340000, tier: 5,
   L: 4.943, W: 2.098, H: 1.136, WB: 2.7, FO: 1.13, tyre: { r: 0.35, rim: 0.262, wF: 0.255, wR: 0.355 }, flare: [.02, .035], arch: [.4, .415],
   body: {
@@ -384,8 +384,8 @@ export const CARS = [
     win: [[[1.7, .85], [2.16, 1.05], [2.54, 1.08], [2.72, 1.03], [2.78, .905], [2.68, .87]], [[2.84, .915], [2.79, 1.01], [3.1, .945]]],
   },
   marks: [
-    ['front', [[.4, .455], [.43, .53], [.72, .65], [1.0, .745], [.98, .67], [.78, .545]], '#0e1013', 'chrome', { r: .01 }], ['side', [[.22, .52], [.3, .6], [.62, .71], [.86, .755], [.66, .65], [.4, .54]], '#0e1013', 'chrome', { r: .01 }],
-    ['front', [[.47, .505], [.48, .53], [.64, .598], [.78, .655], [.78, .63], [.67, .58], [.7, .54], [.672, .53], [.64, .568]], LED, 'head', { off: .008 }], ['front', [[.82, .645], [.82, .67], [.94, .715], [.94, .69], [.88, .665], [.9, .63], [.875, .625], [.86, .655]], LED, 'head', { off: .008 }],
+    ['front', [[.4, .455], [.43, .53], [.72, .65], [1.0, .745], [.98, .67], [.78, .545]], '#0e1013', 'chrome', { r: .01, hi: .85 }], ['side', [[.22, .52], [.3, .6], [.62, .71], [.86, .755], [.66, .65], [.4, .54]], '#0e1013', 'chrome', { r: .01 }],
+    ['front', [[.47, .505], [.48, .53], [.64, .598], [.78, .655], [.78, .63], [.67, .58], [.7, .54], [.672, .53], [.64, .568]], LED, 'head', { off: .008 }], ['front', [[.82, .645], [.82, .67], [.94, .715], [.94, .69], [.88, .665], [.9, .63], [.875, .625], [.86, .655]], LED, 'head', { off: .008, hi: .85 }],
     ['front', [[.12, .37], [.4, .415], [.98, .45], [.94, .28], [.76, .16], [.2, .15]], BLK, 'trim', { r: .01 }], ['front', [[0, .2], [.2, .2], [.18, .14], [0, .14]], BLK, 'trim', { r: .01 }],
     ['front', [[.44, .42], [.52, .424], [.62, .3], [.58, .16], [.5, .16], [.54, .3]], '#1d1f23', 'trim', { off: .009 }], ['front', [[.7, .435], [.75, .438], [.84, .32], [.8, .2], [.76, .18], [.79, .32]], '#1d1f23', 'trim', { off: .009 }],
     ['side', [[2.82, .36], [2.94, .7], [3.08, .8], [3.42, .84], [3.52, .66], [3.42, .34], [3.06, .27]], BLK, 'trim', { r: .015 }], ['side', [[3.06, .28], [3.1, .5], [3.2, .8], [3.26, .8], [3.17, .5], [3.13, .28]], '#1e2024', 'trim', { off: .012 }],
@@ -435,7 +435,7 @@ export const CARS = [
   bigWing: { y: 1.1, s: 4.12, chord: .34 },
 },
 {
-  id: 'p720', note: 'A carbon tub, doors cut into the roof and a twin-turbo V8.', make: 'McLaren', name: '720S', year: 2019, color: '#ff5a00', rim: 'multi', rimColor: '#4d5057', caliper: '#ff5a00',
+  id: 'p720', noseCut: .92, note: 'A carbon tub, doors cut into the roof and a twin-turbo V8.', make: 'McLaren', name: '720S', year: 2019, color: '#ff5a00', rim: 'multi', rimColor: '#4d5057', caliper: '#ff5a00',
   spec: { hp: 710, nm: 770, kg: 1419, drive: 'RWD', engine: 'M840', top: 341, bal: .42 }, price: 230000, tier: 4,
   L: 4.543, W: 1.93, H: 1.196, WB: 2.67, FO: 1.03, tyre: { r: 0.338, rim: 0.25, wF: 0.245, wR: 0.305 }, flare: [.03, .045],
   body: {
@@ -454,7 +454,7 @@ export const CARS = [
     win: [[[1.46, .85], [1.92, 1.09], [2.26, 1.13], [2.46, 1.11], [2.5, .88], [2.36, .845]], [[2.56, .89], [2.52, 1.09], [2.86, 1.01], [3.14, .93], [2.96, .895]]],
   },
   marks: [
-    ['front', [[.36, .43], [.42, .56], [.6, .66], [.86, .76], [.93, .7], [.9, .56], [.74, .42], [.52, .385]], '#0b0c0f', 'trim', { r: .05 }], ['side', [[.2, .53], [.32, .66], [.6, .775], [.72, .775], [.62, .66], [.4, .53]], '#0b0c0f', 'trim', { r: .03 }],
+    ['front', [[.36, .43], [.42, .56], [.6, .66], [.86, .76], [.93, .7], [.9, .56], [.74, .42], [.52, .385]], '#0b0c0f', 'trim', { r: .05, hi: .8 }], ['side', [[.2, .53], [.32, .66], [.6, .775], [.72, .775], [.62, .66], [.4, .53]], '#0b0c0f', 'trim', { r: .03 }],
     ['front', [[.5, .52], [.52, .555], [.68, .63], [.82, .69], [.84, .665], [.7, .59]], LED, 'head', { off: .008, r: .01 }], ['front', [[.46, .44], [.6, .43], [.76, .5], [.76, .485], [.6, .41], [.46, .42]], LED, 'head', { off: .008 }],
     ['front', [[0, .3], [.5, .33], [.84, .4], [.84, .26], [.6, .17], [0, .16]], BLK, 'trim', { r: .03 }],
     ['side', [[2.5, .79], [2.78, .85], [3.12, .83], [3.02, .7], [2.7, .66]], BLK, 'trim', { r: .03 }], ['side', [[2.72, .42], [3.06, .5], [3.14, .3], [2.9, .22]], BLK, 'trim', { r: .03 }],
@@ -465,7 +465,7 @@ export const CARS = [
   handles: [], plate: { y: .44 }, exhaust: [[.2, .69, .062, .03, '#77797f']], deck: 4.32, seat: 2.12, bulk: 2.58,
 },
 {
-  id: 'chiron', note: 'Sixteen cylinders, four turbos, nearly fifteen hundred horsepower.', make: 'Bugatti', name: 'Chiron', year: 2018, color: '#1457c8', rim: 'wye', rimColor: '#c4c8ce', caliper: '#1457c8',
+  id: 'chiron', noseCut: .92, note: 'Sixteen cylinders, four turbos, nearly fifteen hundred horsepower.', make: 'Bugatti', name: 'Chiron', year: 2018, color: '#1457c8', rim: 'wye', rimColor: '#c4c8ce', caliper: '#1457c8',
   spec: { hp: 1479, nm: 1600, kg: 1996, drive: 'AWD', engine: 'W16', top: 420, bal: .45 }, price: 950000, tier: 6,
   livery: { design: 'none', colors: ['#1457c8', '#0b1626', '#ffffff', '#c9ccd1'] },
   L: 4.544, W: 2.038, H: 1.212, WB: 2.711, FO: 0.95, tyre: { r: 0.36, rim: 0.262, wF: 0.285, wR: 0.355 }, flare: [.03, .045],

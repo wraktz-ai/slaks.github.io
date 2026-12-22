@@ -9,12 +9,12 @@ export class Input {
     L(this.el, 'pointerdown', (e) => this.down(e)); L(this.el, 'pointermove', (e) => this.move(e)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) L(this.el, t, (e) => this.up(e)); L(this.el, 'contextmenu', (e) => e.preventDefault()); L(this.el, 'touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     // How far the right edge of the screen dips below level. It holds for a phone flat on a table, upright or overhead.
     this.ori = (e) => { const a = screen.orientation?.angle ?? window.orientation ?? 0; if (e.beta == null || e.gamma == null) return; const r = Math.PI / 180, y = Math.sin(e.beta * r), x = Math.cos(e.beta * r) * Math.sin(e.gamma * r); this.tiltV = Math.asin(clamp(a === 90 ? y : a === -90 || a === 270 ? -y : a === 180 ? -x : x, -1, 1)) / r; };
-    L(window, 'deviceorientation', (e) => this.opt.steer === 'tilt' && this.ori(e));
+    if (self === top) L(window, 'deviceorientation', (e) => this.opt.steer === 'tilt' && this.ori(e));
   }
   used(k) { const t = k === 'touch'; if (this.touch === t) return; this.touch = t; this.el.classList.toggle('off', !t); }
   // iOS asks for permission before it shares tilt, and only from a tap.
-  // Other browsers may have the event but no sensor, so wait for a real reading.
-  static async askTilt() { try { const D = window.DeviceOrientationEvent; if (!D) return false; if (D.requestPermission && (await D.requestPermission()) !== 'granted') return false; return await new Promise((ok) => { const f = (e) => { if (e.beta == null) return; end(true); }, end = (v) => { clearTimeout(t); removeEventListener('deviceorientation', f); ok(v); }, t = setTimeout(end, 900, false); addEventListener('deviceorientation', f); }); } catch { return false; } }
+  // Other browsers may have the event but no sensor, so wait for a real reading. Framed pages never get one.
+  static async askTilt() { try { const D = window.DeviceOrientationEvent; if (!D || self !== top) return false; if (D.requestPermission && (await D.requestPermission()) !== 'granted') return false; return await new Promise((ok) => { const f = (e) => { if (e.beta == null) return; end(true); }, end = (v) => { clearTimeout(t); removeEventListener('deviceorientation', f); ok(v); }, t = setTimeout(end, 900, false); addEventListener('deviceorientation', f); }); } catch { return false; } }
 
   build() {
     const o = this.opt, b = (c, label, ic) => h('div.k.k-' + c, { 'data-c': c, role: 'button', 'aria-label': label }, icon(ic), c === 'gas' ? h('span', 'GAS') : c === 'brake' ? h('span', 'BRAKE') : null), L = h('div.side.s-l'), R = h('div.side.s-r');

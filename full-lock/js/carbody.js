@@ -131,12 +131,42 @@ function cutArch(tris, side, cz, cy, R, xMin) {
   return { tris: out, rim };
 }
 
+// Refines the mesh near the curve F = 0. Whether an edge is halved depends on that edge alone, so neighbours always agree
+// and no pinholes open between them. F is roughly the distance to the curve in metres, positive inside.
+function refine(tris, F, deep) {
+  const near = (p, q) => { const a = F(p), b = F(q); return (a > 0) !== (b > 0) || Math.min(Math.abs(a), Math.abs(b)) < 0.3 * Math.hypot(p.x - q.x, p.z - q.z); };
+  for (; deep > 0; deep--) {
+    const next = [];
+    for (const t of tris) {
+      const [a, b, c] = t.v, p = near(a, b) && mixV(a, b, 0.5), q = near(b, c) && mixV(b, c, 0.5), r = near(c, a) && mixV(c, a, 0.5), add = (...v) => next.push({ ...t, v });
+      if (p && q && r) { add(a, p, r); add(p, b, q); add(r, q, c); add(p, q, r); }
+      else if (p && q) { add(p, b, q); add(a, p, q); add(a, q, c); }
+      else if (q && r) { add(r, q, c); add(a, b, q); add(a, q, r); }
+      else if (p && r) { add(a, p, r); add(p, b, c); add(p, c, r); }
+      else if (p) { add(a, p, c); add(p, b, c); } else if (q) { add(b, q, a); add(q, c, a); } else if (r) { add(c, r, b); add(r, a, b); } else next.push(t);
+    }
+    tris = next;
+  }
+  return tris;
+}
+// Cuts triangles along F = 0, so a hole or a change of shade gets a clean edge instead of following the mesh.
+function splitAlong(tris, F) {
+  const inn = [], off = [];
+  for (const t of tris) {
+    const f = t.v.map(F);
+    if (Math.min(...f) >= 0) inn.push(t); else if (Math.max(...f) <= 0) off.push(t);
+    else for (const [list, sg] of [[inn, 1], [off, -1]]) { const poly = clipBy(t.v, (v) => F(v) * sg); if (poly.length > 2) pushPoly(list, poly, t); }
+  }
+  return { inn, off };
+}
+
 // ---------- 2D polygon clipping, used to lay lights, grilles and trim exactly on the body surface ----------
+// `face` is positive where the skin faces the projector. It reads the smooth normals, so shapes end in a clean line there.
 const PROJ = {
-  front: { uv: (v) => [v.x, v.y], ok: (n) => n[2] > 0.16 },
-  rear: { uv: (v) => [v.x, v.y], ok: (n) => n[2] < -0.16 },
-  side: { uv: (v) => [v.s, v.y], ok: (n) => Math.abs(n[0]) > Math.max(0.12, 0.45 * Math.abs(n[2])) },
-  top: { uv: (v) => [v.s, v.x], ok: (n) => n[1] > 0.1 },
+  front: { uv: (v) => [v.x, v.y], face: (v) => v.nz - 0.2 },
+  rear: { uv: (v) => [v.x, v.y], face: (v) => -v.nz - Math.max(0.2, 0.4 * Math.abs(v.nx)) },
+  side: { uv: (v) => [v.s, v.y], face: (v) => Math.abs(v.nx) - Math.max(0.14, 0.45 * Math.abs(v.nz)) },
+  top: { uv: (v) => [v.s, v.x], face: (v) => v.ny - 0.12 },
 };
 function clipTri(tri, uv, ear) {
   let poly = tri.map((v, i) => ({ v, a: uv[i][0], b: uv[i][1] }));
@@ -171,12 +201,12 @@ export function roundPoly(pts, r = 0, seg = 4) {
 }
 export const ellipse = (cx, cy, rx, ry = rx, n = 20, rot = 0) => Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2, x = Math.cos(t) * rx, y = Math.sin(t) * ry; return [cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)]; });
 
-const clipS = (poly, at, sgn) => { // keep the part of a polygon behind (sgn 1) or ahead of (sgn -1) a station
+const clipBy = (poly, f) => { // keep the part of a polygon where f is positive
   const out = [];
-  for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], a = (p.s - at) * sgn, b = (q.s - at) * sgn; if (a >= 0) out.push(p); if ((a >= 0) !== (b >= 0)) out.push(mixV(p, q, a / (a - b))); }
+  for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], a = f(p), b = f(q); if (a >= 0) out.push(p); if ((a >= 0) !== (b >= 0)) out.push(mixV(p, q, a / (a - b))); }
   return out;
 };
-function overlay(tris, proj, poly, off, lo, hi, sideOnly) {
+function overlay(tris, proj, poly, off, lo, hi, sideOnly, lift = 2) {
   const pr = PROJ[proj], out = [];
   const ears = THREE.ShapeUtils.triangulateShape(poly.map((p) => new THREE.Vector2(p[0], p[1])), []).map((f) => f.map((i) => poly[i]));
   let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
@@ -184,12 +214,12 @@ function overlay(tris, proj, poly, off, lo, hi, sideOnly) {
   for (const t of tris) {
     const sMin = Math.min(t.v[0].s, t.v[1].s, t.v[2].s), sMax = Math.max(t.v[0].s, t.v[1].s, t.v[2].s); if (sMax < lo || sMin > hi) continue;
     if (sideOnly && t.v[0].x * sideOnly < 0) continue;
-    const l = Math.hypot(...t.n); if (!pr.ok([t.n[0] / l, t.n[1] / l, t.n[2] / l])) continue;
+    const face = t.v.map(pr.face), up = Math.max(t.v[0].ny, t.v[1].ny, t.v[2].ny) > lift; if (Math.max(...face) <= 0) continue;
     const uv = t.v.map(pr.uv);
     if (Math.max(uv[0][0], uv[1][0], uv[2][0]) < u0 || Math.min(uv[0][0], uv[1][0], uv[2][0]) > u1 || Math.max(uv[0][1], uv[1][1], uv[2][1]) < v0 || Math.min(uv[0][1], uv[1][1], uv[2][1]) > v1) continue;
     for (const ear of ears) {
       let c = clipTri(t.v, uv, ear); if (!c) continue;
-      if (sMin < lo) c = clipS(c, lo, 1); if (sMax > hi && c.length > 2) c = clipS(c, hi, -1); if (c.length < 3) continue;
+      if (sMin < lo) c = clipBy(c, (v) => v.s - lo); if (sMax > hi) c = clipBy(c, (v) => hi - v.s); if (Math.min(...face) < 0) c = clipBy(c, pr.face); if (up) c = clipBy(c, (v) => lift - v.ny); if (c.length < 3) continue;
       const w = c.map((v) => ({ ...v, x: v.x + v.nx * off, y: v.y + v.ny * off, z: v.z + v.nz * off }));
       for (let i = 1; i < w.length - 1; i++) out.push([w[0], w[i], w[i + 1]]);
     }
@@ -298,7 +328,18 @@ export function profile(def, kit = {}) {
   const gr = g.round ?? {}, cabLen = g.rw[1] - g.ws[0], hh = 0.38;
   const g0 = gr.front ?? 0.06, g1 = gr.rear ?? 0.1, gs = gr.side ?? 0.07;
   const cabRad = (A) => ({ a0: g0 / cabLen, a1: g1 / cabLen, b0: 0.001, b1: lerp(gr.topF ?? gs, gr.topR ?? gs, A) / hh, c: gs / 0.6 });
-  return { L, zF, f, map, rad, cabMap, cabRad, yTop, edgeX, roof, wB, wR, axF, axR, arch, cy, flareAt, np, nq, tp, tq, nk, tk };
+  // Half width of the body side at a given height, for parts that have to meet it.
+  const sideX = (s, y) => {
+    const y0 = f.bot(s), t = clamp((y - y0) / Math.max(0.05, f.sh(s) - y0), 0, 1), tw = f.waist(s); let x = f.hw(s) - (t < tw ? f.sin(s) * Math.pow((tw - t) / tw, pLow) : f.tin(s) * Math.pow((t - tw) / (1 - tw), pUp)) + flareAt(s, y);
+    for (const m of bumps) if (m.v === 'side') x += m.d * box(s, m.s[0], m.s[1], m.f ?? 0.05) * box(y, m.y[0], m.y[1], (m.f ?? 0.05) * 0.6); return x;
+  };
+  // How far a point on the bonnet or boot lies inside the line where the glass meets the body.
+  const rise = (s, r) => 0.03 * r / Math.max(0.1, roof(clamp(s, g.ws[1], g.rw[0])) - yTop(s, 0) + 0.03), inF = rise(g.ws[0], g.ws[1] - g.ws[0]) - 0.01, inR = rise(g.rw[1], g.rw[1] - g.rw[0]) - 0.01;
+  const cabIn = (v) => {
+    const w = wB(v.s), C = Math.pow(clamp(Math.abs(v.x) / w, 0, 1), 2.4), side = w - Math.abs(v.x) - 0.012, a = Math.min(v.s - g.ws[0] - swF[0] * C - inF, g.rw[1] - swR[0] * C - inR - v.s), r = v.s < (g.ws[0] + g.rw[1]) / 2 ? g0 : g1;
+    return a < r && side < r ? r - Math.hypot(r - a, r - side) : Math.min(a, side);
+  };
+  return { L, zF, f, map, rad, cabMap, cabIn, sideX, cabRad, yTop, edgeX, roof, wB, wR, axF, axR, arch, cy, flareAt, np, nq, tp, tq, nk, tk };
 }
 
 const uvOf = (chart, v, L) => {
@@ -323,10 +364,9 @@ export function buildBody(def, kit = {}, q = 1) {
   smoothNormals(cab);
 
   // Open the floor of the cabin so the interior shows through the glass.
-  const g = def.cab, inside = (v) => { const u = (v.s - (g.ws[0] + 0.2)) / Math.max(0.1, g.rw[1] - 0.26 - g.ws[0]); return u > 0 && u < 1 && Math.abs(v.x) < pr.wB(v.s) - 0.07 - 0.18 * Math.max(0, 1 - u * 6); };
-  low = low.filter((t) => !(t.face === 'top' && t.v.every(inside)));
-  const cabOutline = (v) => v.s > g.ws[0] + 0.05 && v.s < g.rw[1] - 0.06 && Math.abs(v.x) < pr.wB(v.s) - 0.02;
-  for (const t of low) if (t.face === 'top') for (const v of t.v) if (cabOutline(v)) v.k = 0.02;
+  const g = def.cab, s0 = g.ws[0] + 0.2, s1 = g.rw[1] - 0.06, hole = (v) => Math.min(v.s - s0, s1 - v.s, pr.wB(v.s) - 0.07 - 0.18 * Math.max(0, 1 - 6 * (v.s - s0) / Math.max(0.1, s1 - s0)) - Math.abs(v.x));
+  const deep = q > 0.8 ? 2 : 1; low = refine(low, pr.cabIn, deep); const deck = splitAlong(low.filter((t) => t.face === 'top'), pr.cabIn);
+  low = low.filter((t) => t.face !== 'top').concat(deck.off, splitAlong(refine(deck.inn.map((t) => ({ ...t, v: t.v.map((v) => ({ ...v, k: 0.02 })) })), hole, deep), hole).off);
 
   // Wheel arches
   const rims = [];
@@ -361,8 +401,10 @@ export function buildBody(def, kit = {}, q = 1) {
     const [proj, poly, col = '#0b0b0c', grp = 'trim', opt = {}] = o; if (!S[grp]) return;
     // shapes that touch the centre line overlap their mirror image slightly, so no seam shows
     const pts = roundPoly(proj === 'side' || opt.c ? poly : poly.map((p) => { const k = proj === 'top' ? 1 : 0, q = [...p]; if (Math.abs(q[k]) < 1e-6) { q[k] = -0.012; q[2] = 0; } return q; }), opt.r ?? 0), lo = opt.lo ?? (proj === 'rear' ? L - 0.36 : -1), hi = opt.hi ?? (proj === 'front' ? 0.62 : L + 1), off = opt.off ?? 0.004;
+    // `noseCut` ends lights and grilles where the nose turns up into the bonnet, on cars whose shapes reach that edge
+    const nose = proj === 'front' || (proj === 'side' && poly[0][0] < 0.9), lift = nose ? def.noseCut : undefined;
     const color = rgb(col), sets = proj === 'side' ? [[pts, 0]] : opt.c ? [[pts, 0]] : [[pts, 0], [pts.map((p) => (proj === 'top' ? [p[0], -p[1]] : [-p[0], p[1]])), 0]];
-    for (const [pp, so] of sets) for (const t of overlay(opt.cab ? cab : opt.all ? all : uncut, proj, pp, off, lo, hi, so)) S[grp].tri(t[0], t[1], t[2], color);
+    for (const [pp, so] of sets) for (const t of overlay(opt.cab ? cab : opt.all ? all : uncut, proj, pp, off, lo, hi, so, lift)) S[grp].tri(t[0], t[1], t[2], color);
   };
   for (const o of def.marks ?? []) put(o);
   if (kit.popups !== undefined && def.popup) for (const o of def.popup.closed) put(o);
@@ -370,13 +412,12 @@ export function buildBody(def, kit = {}, q = 1) {
   // Wheel wells and floor: plain dark shapes that stop you seeing through the car
   const floorY = Math.min(pr.f.bot(L * 0.5), 0.2) + 0.03;
   for (const i of [0, 1]) {
-    const R = arch[i] + 0.004, xi = 0.42, seg = 18;
+    const R = arch[i] + 0.009, xi = 0.42, seg = 24;
     for (const side of [1, -1]) {
-      const xo = pr.f.hw(i ? axR : axF) - 0.045 + (kit.wide ?? 0) * 0.05;
       let prev = null;
       for (let k = 0; k <= seg; k++) {
-        const a = lerp(-0.45, Math.PI + 0.45, k / seg), z = zA[i] + Math.cos(a) * R, y = Math.max(floorY, pr.f.bot(clamp(zF - z, 0, L)) + 0.02, cy + Math.sin(a) * R);
-        const cur = [{ x: side * xi, y, z, nx: 0, ny: -Math.sin(a), nz: -Math.cos(a) }, { x: side * xo, y, z, nx: 0, ny: -Math.sin(a), nz: -Math.cos(a) }];
+        const a = lerp(-0.45, Math.PI + 0.45, k / seg), z = zA[i] + Math.cos(a) * R, s = clamp(zF - z, 0, L), y = Math.max(floorY, pr.f.bot(s) + 0.02, cy + Math.sin(a) * R), xo = pr.sideX(s, y) - 0.046, yi = Math.min(y, pr.yTop(s, xi / pr.f.hw(s)) - 0.025);
+        const cur = [{ x: side * xi, y: yi, z, nx: 0, ny: -Math.sin(a), nz: -Math.cos(a) }, { x: side * xo, y, z, nx: 0, ny: -Math.sin(a), nz: -Math.cos(a) }];
         if (prev) {
           const [a1, a2] = prev, [b1, b2] = cur;
           S.trim.tri(a1, a2, b2, BLACK); S.trim.tri(a1, b2, b1, BLACK);
