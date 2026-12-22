@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Full Lock</title>
+<meta name="description" content="A drift, touge and drag racing game for your phone. Tune real cars, paint your own liveries and go sideways.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14151a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Full Lock">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preload" href="fonts/bc9i.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="Game view"></canvas>
+<div id="hud"></div>
+<div id="ui"></div>
+<div id="boot" class="boot">
+  <div class="boot-mast"><b>FULL LOCK</b><i lang="ja">フルロック</i></div>
+  <div class="boot-bar"><i id="bar"></i></div>
+  <p id="boot-msg">Opening the shutters</p>
+</div>
+<noscript>Full Lock needs JavaScript to run.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
