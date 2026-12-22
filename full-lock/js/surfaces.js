@@ -6,13 +6,13 @@ import { rng, TAU } from './util.js';
 
 // Pictures each place needs. The first list is always loaded, the second only when there is power to spare.
 const NEED = {
-  park: [['asph_d', 'macro_d', 'grass_c', 'forest_c'], ['asph_n']], day: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'rock_c'], ['asph_n']], sakura: [['asph_d', 'macro_d', 'forest_c', 'grass_c', 'rock_c'], ['asph_n']],
-  harbor: [['asph_d', 'macro_d', 'conc_d', 'wall_c'], ['asph_n', 'conc_n']], neon: [['asph_d', 'macro_d', 'conc_d', 'wall_c'], ['asph_n', 'conc_n']], canyon: [['asph_d', 'macro_d', 'sand_c', 'cliff_c'], ['asph_n']], snow: [['asph_d', 'macro_d', 'rock_c'], ['snow_n']], strip: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'wall_c'], ['asph_n']],
+  park: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'wall_c'], ['asph_n']], day: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'rock_c', 'wall_c'], ['asph_n']], sakura: [['asph_d', 'macro_d', 'forest_c', 'grass_c', 'rock_c'], ['asph_n']],
+  harbor: [['asph_d', 'macro_d', 'conc_d', 'wall_c'], ['asph_n', 'conc_n']], neon: [['asph_d', 'macro_d', 'conc_d', 'wall_c', 'rooms_c'], ['asph_n', 'conc_n']], canyon: [['asph_d', 'macro_d', 'sand_c', 'cliff_c'], ['asph_n']], snow: [['asph_d', 'macro_d', 'rock_c'], ['snow_n']], strip: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'wall_c'], ['asph_n']],
 };
 // Plants for each place: always, and when there is power to spare.
-const GREEN = { park: [['jac', 'luc'], ['isl1']], day: [['jac', 'firA', 'luc'], ['isl1', 'firB', 'tuft']], sakura: [['cherry', 'firA'], ['firB', 'jac', 'luc', 'tuft']], canyon: [['quiver1', 'bur'], ['quiver2', 'roo', 'oth']], snow: [['firAs'], ['firBs']], strip: [['jac', 'luc'], ['isl1']] };
+const GREEN = { park: [['jac', 'luc', 'sit'], ['isl1', 'std']], day: [['jac', 'firA', 'luc', 'sit'], ['isl1', 'firB', 'tuft', 'std']], sakura: [['cherry', 'firA'], ['firB', 'jac', 'luc', 'tuft']], canyon: [['quiver1', 'bur'], ['quiver2', 'roo', 'oth']], snow: [['firAs'], ['firBs']], strip: [['jac', 'luc', 'sit', 'std'], ['isl1']] };
 export const loadGreen = (env, q) => { const G = GREEN[env]; return G ? loadPlants(q.std ? [...G[0], ...G[1]] : G[0], !q.std) : {}; };
-export async function loadArt(env, q) { const [a, b] = NEED[env], L = q.std ? [...a, ...b] : a, T = await Promise.all(L.map((n) => photo(n, { max: q.std ? 0 : 512, an: /^(asph|macro|conc|snow)/.test(n) ? (q.std ? 8 : 4) : q.std ? 4 : 2 }))); return Object.fromEntries(L.map((n, i) => [n, T[i]])); }
+export async function loadArt(env, q) { const [a, b] = NEED[env], L = q.std ? [...a, ...b] : a, T = await Promise.all(L.map((n) => photo(n, { max: q.std ? 0 : 512, an: /^(asph|macro|conc|snow)/.test(n) ? (q.std ? 8 : 4) : q.std ? 4 : 2 }))); L.forEach((n, i) => { if (n === 'rooms_c') { T[i].generateMipmaps = false; T[i].minFilter = THREE.LinearFilter; } }); return Object.fromEntries(L.map((n, i) => [n, T[i]])); }
 
 // ---------- painted road: red = paint, green = tone of the tar (half = unchanged), blue = yellow paint ----------
 const ROADS = {
@@ -44,7 +44,7 @@ const v3 = (a) => ({ value: new THREE.Vector3(...a) }), f1 = (v) => v.toFixed(4)
 
 // base: brightness of the tar, dirt: what the wind blows on to the edges, wet: 0 dry to 1 soaked
 export function roadMaterial(w, map) {
-  const { e, q, art, night } = w, wet = e.wet ?? 0, bump = art.asph_n ?? art.snow_n, ice = e.road === 'snow', p = { map, vertexColors: true }, m = q.std ? new THREE.MeshStandardMaterial({ ...p, roughness: 1, metalness: 0 }) : new THREE.MeshLambertMaterial(p), U = { tD: { value: art.asph_d }, tM: { value: art.macro_d }, tN: { value: bump ?? null }, base: v3(e.tar ?? [0.088, 0.088, 0.092]), dirt: v3(e.dirt ?? [0.14, 0.12, 0.09]) };
+  const { e, q, art, night } = w, wet = e.wet ?? 0, bump = art.asph_n ?? art.snow_n, ice = e.road === 'snow', p = { map, vertexColors: true }, m = q.std ? new THREE.MeshStandardMaterial({ ...p, roughness: 1, metalness: 0 }) : new THREE.MeshLambertMaterial(p), glow = night && wet && q.std, U = { tD: { value: art.asph_d }, tM: { value: art.macro_d }, tN: { value: bump ?? null }, lP: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, lC: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) }, base: v3(e.tar ?? [0.088, 0.088, 0.092]), dirt: v3(e.dirt ?? [0.14, 0.12, 0.09]) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = 'varying vec2 vWp;\n' + lampV(night) + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position.xz;' + lampB(night));
     s.fragmentShader = `varying vec2 vWp; uniform sampler2D tD, tM${bump ? ', tN' : ''}; uniform vec3 base, dirt; float rGrain, rPaint, rPool;\n` + lampF(night) + s.fragmentShader.replace('#include <map_fragment>', /* glsl */`
@@ -57,7 +57,11 @@ export function roadMaterial(w, map) {
     if (q.std) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${ice ? 'mix(.34, .82, clamp(cv.g*2., 0., 1.))' : wet ? `mix(mix(.88, .42, ${f1(wet)}), .09, rPool)` : 'mix(.9 - .16*(rGrain - 1.) - .22*(1. - clamp(cv.g*2., 0., 1.)), .6, rPaint)'}; roughnessFactor = clamp(roughnessFactor, .06, 1.);`)
       .replace('#include <normal_fragment_maps>', bump ? `vec2 bp = texture2D(tN, vWp*${ice ? '.21' : '.3125'}).xy*2. - 1.; normal = normalize(normal + (viewMatrix*vec4(bp.x, 0., bp.y, 0.)).xyz*${ice ? '.9' : '.8'}*(1. - rPool*.96)*(1. - rPaint*.5));` : '');
   };
-  m.customProgramCacheKey = () => ['road', wet, night, ice, !!bump, q.std].join(); return m;
+  if (glow) { const old = m.onBeforeCompile; m.onBeforeCompile = (s) => { old(s); s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec4 lP[10]; uniform vec3 lC[10];\nvoid main() {').replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
+      { vec3 vw = (vec4(vViewPosition, 0.)*viewMatrix).xyz, wp = cameraPosition - vw, V = normalize(vw), n = inverseTransformDirection(normal, viewMatrix); float a = mix(.22, .03, rPool), a2 = a*a; vec3 s = vec3(0.);
+      for (int i = 0; i < 10; i++) { vec3 l = lP[i].xyz - wp; float d2 = dot(l, l); l *= inversesqrt(d2); vec3 h = normalize(l + V); float nh = max(dot(n, h), 0.), q = nh*nh*(a2 - 1.) + 1., F = .025 + .975*pow(1. - max(dot(V, h), 0.), 5.); s += lC[i]*lP[i].w*min(a2/(3.14159*q*q), 60.)*F*max(dot(n, l), 0.)/(d2*max(4.*max(dot(n, V), .03), .1)); }
+      reflectedLight.directSpecular += min(s, vec3(3.)); }`); }; w.streaks = U; }
+  m.customProgramCacheKey = () => ['road', wet, night, ice, !!bump, q.std, glow].join(); return m;
 }
 
 // Ground blends three pictures; the shares of the second and third come with every point (uv), large stains hide the repeats.

@@ -2,14 +2,14 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // Pictures are stored as square roots with the sun in the middle column, from straight up to 8 degrees below the horizon.
-const READ = /* glsl */`
-uniform sampler2D map; uniform vec4 look; uniform vec3 tint, gnd; // look: brightest value, sun direction / 2pi, bottom of the picture in degrees, height scale
-vec3 sky(vec3 d) { float el = asin(clamp(d.y, -1., 1.))*57.29578; vec2 u = vec2(atan(d.z, d.x)*.15915494 - look.y + .5, (90. - max(el, look.z + .3))/(90. - look.z)); vec3 c = texture2D(map, u).rgb; return c*c*look.x*tint; }`;
+export const READ = /* glsl */`
+uniform sampler2D map; uniform vec4 look; uniform vec3 tint, gnd; // look: brightest value, sun direction / 2pi, bottom of the picture in degrees, strength of colour
+vec3 sky(vec3 d) { float el = asin(clamp(d.y, -1., 1.))*57.29578; vec2 u = vec2(atan(d.z, d.x)*.15915494 - look.y + .5, (90. - max(el, look.z + .3))/(90. - look.z)); vec3 c = texture2D(map, u).rgb; c *= c; return mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, look.w)*look.x*tint; }`;
 
 export class Sky {
   // e: { M: brightest value, az: sun direction, low: bottom of the picture, tint, gnd: light coming off the ground, lamps }
   constructor(renderer, map, e) {
-    this.map = map; const u = { map: { value: map }, look: { value: new THREE.Vector4(e.M, e.az / (Math.PI * 2), e.low ?? -8, 1) }, tint: { value: new THREE.Vector3(...(e.tint ?? [1, 1, 1])) }, gnd: { value: new THREE.Vector3(...e.gnd) } }; this.u = u;
+    this.map = map; const u = { map: { value: map }, look: { value: new THREE.Vector4(e.M, e.az / (Math.PI * 2), e.low ?? -8, e.sat ?? 1) }, tint: { value: new THREE.Vector3(...(e.tint ?? [1, 1, 1])) }, gnd: { value: new THREE.Vector3(...e.gnd) } }; this.u = u;
     // reflections: a small copy of the picture with the ground below it, blurred for every roughness
     const mat = new THREE.ShaderMaterial({ uniforms: { ...u, lamps: { value: new THREE.Vector4(...(e.lamps ?? [0, 0, 0, 0])) } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `precision highp float; varying vec2 vUv; uniform vec4 lamps; ${READ}
 void main(){ vec3 c = vec3(0.); vec3 d;
