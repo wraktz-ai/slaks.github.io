@@ -39,5 +39,6 @@ export class Hud {
   // Short call-out in the middle of the screen.
   pop(main, pts, cls = '') { const e = h('div.pop' + (cls ? '.' + cls : ''), h('b', main), pts ? h('span', (pts > 0 ? '+' : '−') + fmt(Math.abs(pts))) : null); this.pops.append(e); while (this.pops.children.length > 3) this.pops.firstChild.remove(); setTimeout(() => e.remove(), 1500); }
   shout(t, cls = '') { this.big1.className = 'h-big ' + cls; set(this.big1, t); this.big1.classList.remove('go'); void this.big1.offsetWidth; this.big1.classList.add('go'); }
+  clear() { this.shout(''); this.big1.classList.remove('go'); this.pops.replaceChildren(); this.note.classList.remove('on'); this.noteT = 0; }
   say(t, secs = 2.5) { set(this.note, t); this.note.classList.add('on'); this.noteT = secs; }
 }

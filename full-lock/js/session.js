@@ -53,7 +53,7 @@ export class Session {
     if (cfg.mode === 'race') { const slot = n; this.others.forEach((o, k) => { put(o, grid(k).i, grid(k).lat); o.ai = new Racer(o.car, T, { skill: o.skill, name: o.name }); o.ai.go = false; }); const g = grid(slot); put(me, g.i, g.lat); this.others.forEach((o, k) => { o.place = k + 1; }); me.place = n + 1; }
     else if (cfg.mode === 'tandem') { this.round = 0; this.marksT = { me: [], ot: [] }; this.startPass(); }
     else { put(me, -Math.round(16 / T.step), 0); if (this.ghost) this.ghost.view.group.visible = false; }
-    this.camA = me.car.psi + (cfg.mode === 'free' ? 0 : 2.5); this.swoop = cfg.mode === 'free' ? 0 : 1; if (cfg.mode === 'free') { this.cd = 0; this.go(); } this.world.setStart(0, false); this.hud?.shout('');
+    this.camA = me.car.psi + (cfg.mode === 'free' ? 0 : 2.5); this.swoop = cfg.mode === 'free' ? 0 : 1; if (cfg.mode === 'free') { this.cd = 0; this.go(); } this.world.setStart(0, false); this.hud?.clear();
   }
   startPass() {
     const { track: T, me } = this, o = this.others[0], lead = this.round % 2 === 0; this.role = lead ? 'lead' : 'chase'; const i0 = -Math.round(10 / T.step), a = T.fill({}, T.idx(i0)), b = T.fill({}, T.idx(i0 - Math.round(8 / T.step))), my = lead ? a : b, his = lead ? b : a; me.car.reset(my.x, my.z, Math.atan2(my.tx, my.tz)); me.q = {}; T.locate(me.car.x, me.car.z, me.q, true); me.lap = -1; me.ls = me.q.s; o.car.reset(his.x, his.z, Math.atan2(his.tx, his.tz)); o.ai ??= new Tandem(o.car, T, { skill: o.skill }); o.ai.scale = lerp(0.8, 0.97, o.skill); o.ai.place(his.fi); me.trail.w = [{}, {}, {}, {}]; o.trail.w = [{}, {}, {}, {}];
@@ -93,7 +93,7 @@ export class Session {
   }
   onLap(e) {
     if (e.lap < 1 || e.lap <= (e.maxLap ?? 0)) return; e.maxLap = e.lap;
-    if (e.me) { const t = this.lapT; this.lapT = 0; this.lapsDone.push(t); const best = !this.bestLap || t < this.bestLap; if (this.cfg.mode === 'time') { if (best) { this.bestLap = t; this.keepGhost(t); } this.hud.pop(best ? 'BEST LAP' : 'LAP', 0, best ? 'good' : ''); this.hud.say(this.fmt(t)); this.rec = []; this.recT = 0; this.ghostT = 0; this.app.snd.ui(best ? 'good' : 'tap'); } else if (this.cfg.mode === 'race') { if (best) this.bestLap = t; if (e.lap === this.laps - 1) this.hud.shout('FINAL LAP', 'sm'); } }
+    if (e.me) { const t = this.lapT; this.lapT = 0; this.lapsDone.push(t); const best = !this.bestLap || t < this.bestLap; if (this.cfg.mode === 'time') { if (best) { this.bestLap = t; this.keepGhost(t); } if (e.lap < this.laps) { this.hud.pop(best ? 'BEST LAP' : 'LAP', 0, best ? 'good' : ''); this.hud.say(this.fmt(t)); } this.rec = []; this.recT = 0; this.ghostT = 0; this.app.snd.ui(best ? 'good' : 'tap'); } else if (this.cfg.mode === 'race') { if (best) this.bestLap = t; if (e.lap === this.laps - 1) this.hud.shout('FINAL LAP', 'sm'); } }
     if (this.laps && e.lap >= this.laps && !e.done) { e.done = this.T; if (e.me) this.finish(); }
   }
   fmt(t) { const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(2).padStart(5, '0')}`; }
@@ -153,7 +153,7 @@ export class Session {
     this.ghosts(dt); this.view(dt, this.acc / DT, H); this.fx.update(dt); this.hud.update(dt); this.world.update(dt, this.cam, me.view.group.position, H ?? 800); this.sounds(dt);
   }
   // First-run coaching.
-  tips(dt, I) { if (!this.cfg.tips) return; const L = this.cfg.tips, k = this.tip; if (k >= L.length) return; this.tipT = (this.tipT ?? 0) + dt; if (this.tipT > 0.4 && !L[k].on) { L[k].on = 1; this.hud.say(L[k].t, 60); } if ((L[k].done(this, I) && this.tipT > 1.6) || this.tipT > (L[k].max ?? 14)) { this.tip++; this.tipT = 0; this.hud.say(L[this.tip] ? '' : 'Nice. Keep the chain alive.', L[this.tip] ? 0.01 : 2.5); } }
+  tips(dt, I) { if (!this.cfg.tips) return; const L = this.cfg.tips, k = this.tip; if (k >= L.length) return; this.tipT = (this.tipT ?? 0) + dt; if (this.tipT > 0.4 && !L[k].on) { L[k].on = 1; this.hud.say(L[k].t, 60); } if ((L[k].done(this, I) && this.tipT > 1.6) || this.tipT > (L[k].max ?? 14)) { this.tip++; this.tipT = 0; this.hud.say(L[this.tip] ? '' : 'Nice. Keep the chain alive.', L[this.tip] ? 0.01 : 2.5); if (!L[this.tip]) this.cfg.taught?.(); } }
 
   view(dt, k, H = 800) {
     const { me, others, world: w, app } = this; for (const e of [me, ...others]) {

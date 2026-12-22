@@ -41,7 +41,7 @@ export function career(ui, a) {
   draw(); const el = h('div', ui.bar('Career', '峠', { right: h('span.allst', icon('star', 'on'), `${total()}/${EVENTS.length * 3}`) }), h('div.car-g', nav, h('section.spread.scroll', h('header', h('div', h('h2', S.name, h('i', { lang: 'ja' }, S.jp)), h('p', S.blurb)), h('div.sp-map', trackMap(S.track))), h('blockquote', carPic(S.boss.car), h('p', `“${S.boss.line}”`, h('cite', `${S.boss.name}, ${CAR[S.boss.car].make} ${CAR[S.boss.car].name}`))), list)));
   return { el, solid: true, keep: () => ({ si, id: open }), shown: () => { nav.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); } };
 }
-function start(ui, e) { const c = eventCfg(e); tilt(); if (e.kind === 'drift' && !store.d.seen.tut) c.tips = lessons(ui.app.input.touch, store.opt); ui.app.drive(c); }
+function start(ui, e) { const c = eventCfg(e); tilt(); if (e.kind === 'drift' && !store.d.seen.tut) { c.tips = lessons(ui.app.input.touch, store.opt); c.taught = () => { store.d.seen.tut = 1; store.save(); }; } ui.app.drive(c); }
 const tilt = () => { if (store.opt.steer === 'tilt') Input.askTilt(); };
 
 // The first drift run explains itself one step at a time.
@@ -50,7 +50,7 @@ const lessons = (touch, o) => {
     { t: o.autogas ? 'The car drives itself forward. You steer.' : touch ? 'Hold GAS to pull away.' : 'Hold the up arrow to pull away.', done: (s) => s.me.car.speed > 9 },
     { t: `Steer into the bend and tap ${hb}.`, max: 40, done: (s) => Math.abs(s.me.car.beta) > 0.4 && s.me.car.speed > 6 },
     { t: 'Stay on the gas and keep steering into the bend to hold the slide.', max: 45, done: (s) => { const on = Math.abs(s.me.car.beta) > 0.25 && s.me.car.speed > 6; held = on ? held + 1 : 0; return held > 100; } },
-    { t: 'Yellow poles are clipping points. Slide past as close as you dare.', max: 14, done: (s) => s.score.clips > 0 }, { t: 'Straighten up for a moment to bank your points.', max: 12, done: (s) => { const y = s.score.total > 0; if (y) { store.d.seen.tut = 1; store.save(); } return y; } }];
+    { t: 'Yellow poles are clipping points. Slide past as close as you dare.', max: 14, done: (s) => s.score.clips > 0 }, { t: 'Straighten up for a moment to bank your points.', max: 12, done: (s) => s.score.total > 0 }];
 };
 
 // ---------- quick race ----------
@@ -72,7 +72,7 @@ function quickCfg(q) {
 
 // ---------- garage and dealer ----------
 export function bars(def, setup, was) {
-  const s = stats(def, setup), o = was ? stats(def, was) : null, mph = store.opt.unit === 'mph', row = (t, v, max, txt, old, up = 1) => { const d = old == null ? 0 : (v - old) * up; return h('div.bar-s', h('span', t), h('div', h('i', { style: { transform: `scaleX(${clamp((up > 0 ? v : max - v) / (up > 0 ? max : max), 0.03, 1)})` } })), h('b' + (Math.abs(d) < 1e-3 ? '' : d > 0 ? '.up' : '.dn'), txt)); };
+  const s = stats(def, setup), o = was ? stats(def, was) : null, mph = store.opt.unit === 'mph', row = (t, v, max, txt, old, up = 1) => { const d = old == null ? 0 : (v - old) * up; return h('div.bar-s', h('span', t), h('div', h('i', { style: { transform: `scaleX(${clamp((up > 0 ? v : max - v) / (up > 0 ? max : max), 0.03, 1)})` } })), h('b' + (Math.abs(d) < 1e-3 ? '' : d > 0 ? '.up' : '.low'), txt)); };
   return h('div.bars', row('Power', s.power, 1500, `${Math.round(s.power)} hp`, o?.power), row('Weight', s.weight, 2600, `${fmt(s.weight)} kg`, o?.weight, -1), row(mph ? '0–60' : '0–100', s.zero, 10.5, `${(mph ? s.zero * 0.955 : s.zero).toFixed(1)} s`, o?.zero, -1), row('Top speed', s.top, 440, kph(s.top), o?.top), row('Grip', s.grip - 0.6, 0.95, `${s.grip.toFixed(2)} g`, o ? o.grip - 0.6 : null), row('Drift', s.drift, 100, String(Math.round(s.drift)), o?.drift));
 }
 export function garage(ui, a) {
@@ -134,7 +134,7 @@ export function results(ui, { r }) {
   else if (c.mode === 'time') body = h('div.kv', h('p.big', lapTime(r.best)), h('dl', ...['Gold', 'Silver', 'Bronze'].flatMap((t, i) => [h('dt', t), h('dd', lapTime(c.times[2 - i]))]), ...r.laps.flatMap((t, i) => [h('dt', `Lap ${i + 1}`), h('dd', lapTime(t))])));
   else body = h('div.kv', h('p.big', fmt(r.score)), h('dl', ...(n < 3 ? [h('dt', 'Next star'), h('dd', fmt(c.goals[n]))] : []), h('dt', 'Best chain'), h('dd', fmt(r.chain)), h('dt', 'Biggest angle'), h('dd', Math.round(r.top) + '°'), h('dt', 'Longest slide'), h('dd', r.long.toFixed(1) + ' s'), h('dt', 'Clipping points'), h('dd', String(r.clips))));
   const again = btn('Again', () => { if (c.mode === 'race' && !e) { /* same grid */ } app.retry(); }, { icon: 'reset' }), out = btn(e ? 'Career' : 'Menu', () => app.leave(e ? 'career' : 'quick', e ? { id: can ? nx.id : e.id } : {}), { kind: 'line' });
-  const el = h('div', h('aside.sheet.rs', h('header.bar', h('h1', title, h('i', { lang: 'ja' }, jp))), h('div.scroll', c.mode === 'free' ? null : h('div.rs-s', stars(n, 3, 'big'), h('span.cash.won', '+' + money(pay))), body, news.map((t) => h('p.rs-n', t))), h('div.foot', prize ? btn(`Take ${prize.name}’s keys`, () => app.leave('prize', { b: prize, id: e.id }), { kind: 'red', icon: 'car' }) : [out, again, can && n ? btn('Next', () => app.leave('career', { id: nx.id }), { kind: 'red', icon: 'right' }) : null])));
+  const el = h('div', h('aside.sheet.rs', h('header.bar', h('h1', title, h('i', { lang: 'ja' }, jp))), h('div.scroll', c.mode === 'free' ? null : h('div.rs-s', stars(n, 3, 'big'), h('span.cash.won', '+' + money(pay))), body, news.map((t) => h('p.rs-n', t))), h('div.foot', prize ? btn(`Take ${prize.name}’s keys`, () => app.leave('prize', { b: prize, id: can ? nx.id : e.id }), { kind: 'red', icon: 'car' }) : [out, again, can && n ? btn('Next', () => app.leave('career', { id: nx.id }), { kind: 'red', icon: 'right' }) : null])));
   app.snd.ui(n || r.win ? 'win' : 'lose'); return { el, back: () => { if (!prize) app.leave(e ? 'career' : 'quick', e ? { id: e.id } : {}); return false; } };
 }
 

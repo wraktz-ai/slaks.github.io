@@ -23,7 +23,7 @@ class App {
     this.r = r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.info.autoReset = true;
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => location.reload());
     this.snd = new Sound({ master: this.opt.master, engine: this.opt.engine, fx: this.opt.fx, music: this.opt.music }); this.input = new Input(this.opt);
-    Object.assign(this.input.on, { camera: () => this.camera(), pause: () => this.pause(), reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1) });
+    Object.assign(this.input.on, { camera: () => this.camera(), pause: () => { if (!this.held) this.pause(); else if (this.ui.cur?.name === 'pause') this.resume(); }, reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1) });
   }
   get opt() { return store.opt; }
   pickQuality() {

@@ -40,7 +40,7 @@ export class UI {
   toast(t, k = '') { const e = h('div.toast' + (k ? '.' + k : ''), t); this.live.append(e); while (this.live.children.length > 2) this.live.firstChild.remove(); setTimeout(() => e.classList.add('out'), 2400); setTimeout(() => e.remove(), 2800); }
   // Asks a question in the page and resolves to the chosen value, or null.
   ask({ title, text, body, yes = 'OK', no = 'Cancel', kind = 'red' }) {
-    return new Promise((res) => { const d = h('dialog.dlg'), end = (v) => { d.close(); d.remove(); res(v); }; d.append(h('h2', title), text ? h('p', text) : null, body ?? '', h('div.dlg-b', no ? btn(no, () => end(null), { kind: 'line', snd: 'back' }) : null, btn(yes, () => end(true), { kind }))); d.addEventListener('cancel', (e) => { e.preventDefault(); end(null); }); d.addEventListener('click', (e) => { if (e.target === d) end(null); else if (e.target.closest('button')) this.app.snd.ui('tap'); }); document.body.append(d); d.showModal(); });
+    return new Promise((res) => { const end = (v) => { d.close(); d.remove(); res(v); }, d = h('dialog.dlg', h('h2', title), text ? h('p', text) : null, body, h('div.dlg-b', no ? btn(no, () => end(null), { kind: 'line', snd: 'back' }) : null, btn(yes, () => end(true), { kind }))); d.addEventListener('cancel', (e) => { e.preventDefault(); end(null); }); d.addEventListener('click', (e) => { if (e.target === d) end(null); else if (e.target.closest('button')) this.app.snd.ui('tap'); }); document.body.append(d); d.showModal(); });
   }
   broke(n) { this.app.snd.ui('no'); this.toast(`You need ${money(n - store.cash)} more. Race for it, or sell a car.`, 'bad'); }
 
