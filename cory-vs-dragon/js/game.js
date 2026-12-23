@@ -372,9 +372,12 @@ function win(ending) {
   };
   store.set('cvd.records', UI.records);
   G.ending = ending; G.newRecord = record; G.arena = null;
-  Sound.music('victory');
-  if (ending === 'spared') Sound.play('spare');
-  go('victory');
+  playEnding();
+}
+function playEnding() {
+  const results = () => { Input.clear(); Sound.music('victory'); if (G.ending === 'spared') Sound.play('spare'); go('victory'); };
+  go('cinema');
+  if (!Cinema.play(G.ending, results)) results();
 }
 function lose() {
   G.diedInFinal = G.enemy.isFinal;
@@ -396,7 +399,7 @@ function continueBattle() {
 }
 const END_OPTIONS = () => UI.state === 'gameover'
   ? [['CONTINUE', continueBattle], ['RESTART', newBattle], ['TITLE', toTitle]]
-  : [['PLAY AGAIN', newBattle], ['TITLE', toTitle]];
+  : [['PLAY AGAIN', newBattle], ['REPLAY ENDING', playEnding], ['TITLE', toTitle]];
 function toTitle() { G = null; UI.paused = false; Sound.pause(false); Sound.music('menu'); go('title'); }
 
 /* ---------- menus ---------- */
@@ -429,7 +432,7 @@ function chooseDiff(i) { UI.diff = Object.keys(DIFFS)[i]; store.set('cvd.diff', 
 
 const PAUSE = ['RESUME', 'RESTART', 'VOLUME', 'QUIT TO TITLE'];
 function setPaused(p) {
-  if (p && (!G || UI.state === 'victory' || UI.state === 'gameover' || UI.state === 'title')) return;
+  if (p && (!G || UI.state === 'cinema' || UI.state === 'victory' || UI.state === 'gameover' || UI.state === 'title')) return;
   UI.paused = p; UI.pauseSel = 0; Sound.pause(p);
   if (!p) Input.clear();
 }
@@ -443,7 +446,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) setPa
 
 /* ---------- update ---------- */
 function update(dt) {
-  if (Input.hit.pause && G && !['victory', 'gameover'].includes(UI.state)) { setPaused(!UI.paused); return; }
+  if (Input.hit.pause && G && !['cinema', 'victory', 'gameover'].includes(UI.state)) { setPaused(!UI.paused); return; }
   if (UI.paused) {
     if (clickHot()) return;
     if (Input.hit.up || Input.hit.down) { UI.pauseSel = (UI.pauseSel + (Input.hit.up ? 3 : 1)) % 4; Sound.play('move'); }
@@ -460,7 +463,7 @@ function update(dt) {
   if (G) {
     G.hurtT = Math.max(0, G.hurtT - dt); G.roarT = Math.max(0, G.roarT - dt); G.coryHurt = Math.max(0, G.coryHurt - dt);
     G.mouth = Math.max(0, G.mouth - dt * 4); G.claw = Math.max(0, G.claw - dt * 3);
-    if (!['victory', 'gameover'].includes(UI.state)) G.stats.time += dt;
+    if (!['cinema', 'victory', 'gameover'].includes(UI.state)) G.stats.time += dt;
   }
   if (clickHot()) return;
 
@@ -477,6 +480,7 @@ function update(dt) {
     case 'strike': updateStrike(); break;
     case 'transition': updateTransition(); break;
     case 'enemy': updateEnemy(dt); break;
+    case 'cinema': if (Input.hit.back) Cinema.skip(); break;
     case 'victory': case 'gameover':
       if (UI.t > 1) {
         if (navigate(END_OPTIONS().length)) END_OPTIONS()[UI.sel][1]();
@@ -630,9 +634,9 @@ function drawEnemy() {
 function drawBattle() {
   const enemy = UI.state === 'enemy';
   drawArena(UI.clock, G.phase, Sound.beat());
-  drawDragonNow(UI.state === 'victory' ? { spared: true } : {});
+  drawDragonNow(['cinema', 'victory'].includes(UI.state) && G.ending === 'spared' ? { spared: true } : {});
   if (G.phase === 3) { ctx.globalAlpha = 0.05 + Sound.beat() * 0.08; ctx.fillStyle = '#9ff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
-  if (UI.state === 'victory') return; // the results screen draws over the bare arena
+  if (UI.state === 'victory' || UI.state === 'cinema') return; // the results screen draws over the bare arena
   if (!enemy) {
     let cx = 62, swing = null;
     if (UI.state === 'strike') { const k = clamp(UI.t / 0.5, 0, 1); cx = lerp(62, 230, Math.sin(k * Math.PI * (UI.t < 0.5 ? 0.5 : 1))); if (UI.t >= 0.5) cx = lerp(230, 62, clamp((UI.t - 0.9) / 0.4, 0, 1)); swing = clamp((UI.t - 0.4) / 0.2, 0, 1); }
