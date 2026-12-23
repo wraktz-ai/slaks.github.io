@@ -36,7 +36,7 @@ const LOCAL = [
   { name: 'Freja', car: 'gt3', look: boss('snow'), say: ['Warm out tonight. Only two degrees.', 'You have good eyes.', 'I will not brake. I am telling you now.'] },
   { name: 'Suki', car: 'ssport', look: biker('ssport'), say: ['It leans further than your car does.', 'She heard that. She is blushing.', 'Watch my knee. That is your braking marker.'] },
   { name: 'Hana', car: 'mt09', look: biker('mt09'), say: ['Front wheel? Optional.', 'Ha! Thank you.', 'Two wheels against you. Unfair, I know.'] },
-  { name: 'Uncle Taro', car: 'vespa', look: { colors: ['#c8102e', '#f2f2ee', '#f2f2ee', '#f2f2ee'], rim: ['stock', '#d9dadd'], suit: '#5b3a22' }, say: ['A hundred and fifty cubes of pure menace.', 'Good manners. Your mother did well.', 'A race? Let me finish my coffee.'] },
+  { name: 'Uncle Taro', car: 'vespa', look: { colors: ['#c8102e', '#f2f2ee', '#f2f2ee', '#f2f2ee'], rim: ['stock', '#d9dadd'], suit: '#3f4a34' }, say: ['A hundred and fifty cubes of pure menace.', 'Good manners. Your mother did well.', 'A race? Let me finish my coffee.'] },
 ].filter((p) => CAR[p.car]);
 // The order bays fill up in. Every other one is left free for visitors.
 const SPOTS = ['A5', 'A7', 'B2', 'A9', 'C3', 'A11', 'B5', 'A3', 'C6', 'A13', 'B8', 'D5', 'C9', 'A15', 'D8', 'B10'];

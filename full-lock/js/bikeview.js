@@ -17,7 +17,7 @@ function bikeSkins(d, cheap) {
   const u = { uLamp: { value: new THREE.Vector4(0.1, 0.12, 0.1, 0) }, uHead: { value: new THREE.Color('#fff4dc') }, uZ: { value: [0, 1, 2, 3].map(() => new THREE.Color()) }, uAtlas: { value: d.map ?? null } }, tx = !!d.map, Std = THREE.MeshStandardMaterial;
   const patch = (m, key, color, more = (s) => s, ao = true) => {
     m.side = THREE.DoubleSide; m.customProgramCacheKey = () => 'bike' + key + tx; m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VS}${tx ? 'attribute vec2 aT; varying vec2 vT;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvAo = aN.w; vC = aC; vM = aM.xy; vK = aM.zw;${tx ? ' vT = aT;' : ''}`);
+      Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VS}${tx ? 'attribute vec2 aT; varying vec2 vT;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvAo = aN.w * .78 + .22; vC = aC; vM = aM.xy; vK = aM.zw;${tx ? ' vT = aT;' : ''}`);
       s.fragmentShader = more(s.fragmentShader.replace('#include <common>', `#include <common>\n${FS}${tx ? 'varying vec2 vT; uniform sampler2D uAtlas;' : ''}`).replace('#include <color_fragment>', color).replace('#include <aomap_fragment>', ao ? AO : ''));
     }; return m;
   };

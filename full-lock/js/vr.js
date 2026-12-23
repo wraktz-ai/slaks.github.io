@@ -7,6 +7,7 @@ import { beat, h } from './dom.js';
 import { Board, Pane } from './vrboard.js';
 import { Hands, LOCK } from './vrhands.js';
 import { Cockpit } from './cockpit.js';
+import { Saddle } from './saddle.js';
 import { VIEWS } from './session.js';
 import { store } from './store.js';
 import { clamp, damp, lerp, smooth, wrapPi } from './util.js';
@@ -99,28 +100,30 @@ export class VR {
 
   // ---------- on the road ----------
   into(s) {
-    const e = s.me; this.pit = new Cockpit(this.app, s); this.hands.turn = 0; const el = s.hud.el, f = (k) => () => el.querySelector(k), P = this.panes = { tl: new Pane({ get: f('.h-tl'), w: 512, h: 512, k: 2.2, hz: 5, deg: 0.07 }), tc: new Pane({ get: f('.h-tc .h-score, .h-tc .h-duel, .dg-top'), w: 1024, h: 512, k: 1.8, hz: 10, deg: 0.06 }), dash: new Pane({ get: f('.h-dash, .dg-dash'), w: 512, h: 512, k: 2, hz: 14, deg: 0.062 }), pops: new Pane({ get: () => (s.hud.pops?.children.length ? s.hud.pops : null), w: 1024, h: 384, k: 1.7, hz: 12, deg: 0.062 }), big: new Pane({ get: () => (this.bigT > 0 ? s.hud.big1 : null), w: 1024, h: 256, k: 1.2, hz: 6, deg: 0.06 }), note: new Pane({ get: f('.h-note.on'), w: 768, h: 256, k: 1.8, hz: 5, deg: 0.06 }), toast: new Pane({ get: () => { const t = document.querySelector('.toasts'); return t?.children.length ? t : null; }, w: 768, h: 192, k: 1.6, hz: 6, deg: 0.06 }) }; for (const p of Object.values(P)) s.scene.add(p.mesh); this.shouts = s.hud.shouts ?? 0; this.bigT = 0; this.was = null; this.cyaw = null; void e;
+    const e = s.me; this.pit = new (e.def.bike ? Saddle : Cockpit)(this.app, s); this.off = false; this.hands.turn = 0; const el = s.hud.el, f = (k) => () => el.querySelector(k), P = this.panes = { tl: new Pane({ get: f('.h-tl'), w: 512, h: 512, k: 2.2, hz: 5, deg: 0.07 }), tc: new Pane({ get: f('.h-tc .h-score, .h-tc .h-duel, .dg-top'), w: 1024, h: 512, k: 1.8, hz: 10, deg: 0.06 }), dash: new Pane({ get: f('.h-dash, .dg-dash'), w: 512, h: 512, k: 2, hz: 14, deg: 0.062 }), pops: new Pane({ get: () => (s.hud.pops?.children.length ? s.hud.pops : null), w: 1024, h: 384, k: 1.7, hz: 12, deg: 0.062 }), big: new Pane({ get: () => (this.bigT > 0 ? s.hud.big1 : null), w: 1024, h: 256, k: 1.2, hz: 6, deg: 0.06 }), note: new Pane({ get: f('.h-note.on'), w: 768, h: 256, k: 1.8, hz: 5, deg: 0.06 }), toast: new Pane({ get: () => { const t = document.querySelector('.toasts'); return t?.children.length ? t : null; }, w: 768, h: 192, k: 1.6, hz: 6, deg: 0.06 }) }; for (const p of Object.values(P)) s.scene.add(p.mesh); this.shouts = s.hud.shouts ?? 0; this.bigT = 0; this.was = null; this.cyaw = null; void e;
   }
   outOf() { this.hands.arms?.out(); this.pit?.dispose(); this.pit = null; if (this.panes) for (const p of Object.values(this.panes)) p.dispose(); this.panes = null; if (this.s?.me && !this.s.gone) this.s.me.view.group.visible = true; this.s = null; }
-  get view() { return (this.opt.vrv ?? 0) % VIEWS.length; }
-  cycle() { const s = this.app.session; if (!s || this.app.held) return; this.opt.vrv = (this.view + 1) % VIEWS.length; store.save(); s.hud.say(`${VIEWS[this.view]} view`, 1.2); this.app.snd.ui('tap'); this.cut(); this.cyaw = null; }
+  get pick() { return (this.opt.vrv ?? 0) % VIEWS.length; }
+  // Someone who has come off the motorcycle watches from behind until it stands again.
+  get view() { return this.off ? 2 : this.pick; }
+  cycle() { const s = this.app.session; if (!s || this.app.held) return; this.opt.vrv = (this.pick + 1) % VIEWS.length; store.save(); s.hud.say(`${this.pick === 0 && s.bike ? 'Rider' : this.pick === 1 && s.bike ? 'Front' : VIEWS[this.pick]} view`, 1.2); this.app.snd.ui('tap'); this.cut(); this.cyaw = null; }
   horn(on) { const s = this.s; if (s) s.hornOn = on; }
   road(dt, s, place) {
-    const a = this.app, seat = this.view === 0, c = s.me.car;
+    const a = this.app, c = s.me.car, B = !!this.pit.bike, off = B && c.down > 0; if (off !== this.off) { this.off = off; this.cut(); this.cyaw = null; } const seat = this.view === 0;
     if (place === 'drive') {
-      const w = this.wheel(); a.input.xr = this.hands.drive(dt, { rim: seat && a.input.kind !== 'drag' ? w : null, kind: a.input.kind, manual: this.opt.manual, hot: null, kmh: c.kmh }); s.frame(dt, this.H); if (this.place !== 'drive' || a.held || a.session !== s) { a.input.xr = null; }
+      const w = this.wheel(); a.input.xr = this.hands.drive(dt, { rim: seat && a.input.kind !== 'drag' ? w : null, kind: a.input.kind, manual: this.opt.manual, hot: null, kmh: c.kmh, bars: B && a.input.kind !== 'drag' }); s.frame(dt, this.H); if (this.place !== 'drive' || a.held || a.session !== s) { a.input.xr = null; }
       // nobody holds the wheel: it goes round with the front wheels, no faster than a driver could turn it
       const H = this.hands; if (!H.turning) H.turn += clamp((clamp(c.delta / (c.d.lock || 0.6), -1, 1) * LOCK - H.turn) * (1 - Math.exp(-8 * dt)), -8 * dt, 8 * dt);
     } else { a.input.xr = null; if (s.online) s.frame(dt, this.H); }
-    this.hands.lift(); const p = this.pit; p.see(place === 'drive' && seat); if (place === 'drive') { p.update(dt, this.hands.turn); this.hands.draw(dt, seat ? p : null, seat || this.opt.vrh === 1); } this.dials(dt, s, place); if (place === 'drive' && seat) p.glance(a.r, this.H);
+    this.hands.lift(); const p = this.pit; p.see(place === 'drive' && seat); if (place === 'drive') { p.update(dt, this.hands.turn); this.hands.draw(dt, seat && !B ? p : null, seat ? !B : this.opt.vrh === 1); } this.dials(dt, s, place); if (place === 'drive' && seat) p.glance(a.r, this.H);
   }
   wheel() { return this.pit?.rim() ?? null; }
   // Called by the outing itself in place of its own camera.
   camera(s, dt) {
     const me = s.me, c = me.car, g = me.view.group, gp = g.position, psi = g.rotation.y; if (s !== this.s || !this.pit) { this.mirror(s); return; } if (this.place === 'stop') { this.mirror(s); return; }
     if (this.was && Math.hypot(gp.x - this.was.x, gp.z - this.was.z) > 4 + c.speed * dt * 2) { this.cut(); this.cyaw = null; } (this.was ??= V()).copy(gp); g.updateMatrix(); const p = this.at, w = this.view; let yaw = psi + Math.PI;
-    if (w === 0) p.copy(this.pit.eye).applyMatrix4(g.matrix); else if (w === 1) p.copy(this.pit.nose).applyMatrix4(g.matrix); else {
-      const v = c.speed, go = v > 3 && Math.abs(c.beta) < 1.7 ? Math.atan2(c.wx, c.wz) : psi, want = psi + wrapPi(go - psi) * 0.7 * smooth(3, 9, v); this.cyaw = this.cyaw == null || !dt ? want : this.cyaw + wrapPi(want - this.cyaw) * (1 - Math.exp(-2.6 * dt)); this.cy = this.was && !this.held && this.cy != null && Math.abs(this.cy - gp.y) < 3 ? damp(this.cy, gp.y, 9, dt) : gp.y; const d = 5.2 + smooth(0, 60, v) * 0.6, sn = Math.sin(this.cyaw), cs = Math.cos(this.cyaw), sl = (me.q.slope ?? 0) * (sn * me.q.tx + cs * me.q.tz); p.set(gp.x - sn * d, this.cy + 1.85 - sl * d * 0.8, gp.z - cs * d); yaw = this.cyaw + Math.PI;
+    if (w === 0) { if (this.pit.sight) this.pit.sight(p, this.held ? 0 : dt); else p.copy(this.pit.eye).applyMatrix4(g.matrix); } else if (w === 1) p.copy(this.pit.nose).applyMatrix4(g.matrix); else {
+      const v = c.speed, go = v > 3 && Math.abs(c.beta) < 1.7 ? Math.atan2(c.wx, c.wz) : psi, want = psi + wrapPi(go - psi) * 0.7 * smooth(3, 9, v); this.cyaw = this.cyaw == null || !dt ? want : this.cyaw + wrapPi(want - this.cyaw) * (1 - Math.exp(-2.6 * dt)); this.cy = this.was && !this.held && this.cy != null && Math.abs(this.cy - gp.y) < 3 ? damp(this.cy, gp.y, 9, dt) : gp.y; const B = this.pit.bike, d = (B ? 4.1 : 5.2) + smooth(0, 60, v) * 0.6, sn = Math.sin(this.cyaw), cs = Math.cos(this.cyaw), sl = (me.q.slope ?? 0) * (sn * me.q.tx + cs * me.q.tz); p.set(gp.x - sn * d, this.cy + (B ? 1.7 : 1.85) - sl * d * 0.8, gp.z - cs * d); yaw = this.cyaw + Math.PI;
     }
     this.seat(p.x, p.y, p.z, yaw);
     // how hard the picture is turning, for the shade round the edge of sight

@@ -1,7 +1,7 @@
 // Hands inside a headset: controllers and tracked hands, what their buttons do, how they steer, and the pointer. What one sees of them is in vrarms.js.
 import * as THREE from '../vendor/three.module.min.js';
 import { Arms, loadHand } from './vrarms.js';
-import { clamp, damp, lerp, smooth } from './util.js';
+import { clamp, damp, lerp, smooth, wrapPi } from './util.js';
 
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 export const LOCK = 2.6; // how far the wheel is seen to turn when nobody holds it, in radians
@@ -66,22 +66,27 @@ export class Hands {
   quiet() { this.held = null; this.q.length = 0; this.beam.visible = this.dot.visible = this.ring.visible = false; }
 
   // ---------- behind the wheel ----------
-  // Turns triggers, sticks and hands into steering and pedals. `rim`: the wheel in the world, or null when it is out of reach.
-  drive(dt, { rim, kind, manual, hot, kmh = 0 }) {
+  // Turns triggers, sticks and hands into steering and pedals. `rim`: the wheel in the world, or null when it is out of reach. `bars`: on a motorcycle.
+  drive(dt, { rim, kind, manual, hot, kmh = 0, bars = false }) {
     const { L, R, vr } = this, I = vr.app.input, on = I.on, out = { steer: null, gas: 0, brake: 0, hand: 0, nos: 0 }, F = this.feel, fast = smooth(50, 210, kmh), two = (L.hand || R.hand) && !(L.on && !L.hand) && !(R.on && !R.hand);
     if (!two) {
       if (hot !== R) out.gas = smooth(0.04, 0.9, R.b[0] ?? 0); if (hot !== L) out.brake = smooth(0.04, 0.9, L.b[0] ?? 0); const x = Math.abs(L.x) >= Math.abs(R.x) || Math.abs(R.y) > 0.5 ? L.x : R.x;
       if (R.b[4] > 0.5) out.hand = 1; if (kind === 'drag') { if (R.down(4) || L.down(4)) on.up?.(); out.hand = 0; } else if (L.down(4)) on.camera?.(); if (L.down(5)) on.pause?.(); if (kind === 'meet') vr.horn(R.b[5] > 0.5); else if (R.b[5] > 0.5) out.nos = 1; if (L.down(3)) vr.centre(); if (R.down(3)) on.reset?.();
       const f = R.y < -0.65 ? 1 : R.y > 0.65 ? -1 : 0; if (manual && f && !this.flick) (f > 0 ? on.up : on.down)?.(); this.flick = f; const w = this.wheel(dt, rim, fast);
-      if (w != null) this.st = damp(this.st, w, 28, dt); else { const a = L.b[1] > 0.5 && R.b[1] > 0.5 ? this.level(fast) : null; if (a != null) this.st = damp(this.st, a, 9, dt); else { const to = -Math.sign(x) * Math.pow(clamp((Math.abs(x) - 0.1) / 0.87, 0, 1), F.stick + 0.35 * fast), more = to * this.st >= 0 && Math.abs(to) > Math.abs(this.st), r = (more ? F.rate * lerp(1.15, 0.72, fast) : 7) * dt; this.st += clamp(to - this.st, -r, r); } }
+      if (w != null) this.st = damp(this.st, w, 28, dt); else { const a = L.b[1] > 0.5 && R.b[1] > 0.5 ? (bars ? this.bars(fast) : this.level(fast)) : (this.mid = null); if (a != null) this.st = damp(this.st, a, 9, dt); else { const to = -Math.sign(x) * Math.pow(clamp((Math.abs(x) - 0.1) / 0.87, 0, 1), F.stick + 0.35 * fast), more = to * this.st >= 0 && Math.abs(to) > Math.abs(this.st), r = (more ? F.rate * lerp(1.15, 0.72, fast) : 7) * dt; this.st += clamp(to - this.st, -r, r); } }
       if (R.b[1] > 0.5 && !this.grab.R && !(L.b[1] > 0.5) && kind !== 'drag' && !this.near(R, rim)) out.hand = 1;
     } else { // bare hands: held as if on a wheel they steer, and a pinch is the brake
-      this.turning = false; this.st = damp(this.st, this.level(fast) ?? 0, 9, dt); out.gas = 1; const pl = L.pinch, pr = R.pinch; if (hot !== L && hot !== R) { if (pl && pr) out.brake = 1; else if (pl) out.brake = 1; else if (pr) { if (I.kind === 'drag') { if (!this.pp) on.up?.(); } else out.hand = 1; } this.pp = pr; } if (out.brake) out.gas = 0; this.thumbs(dt);
+      this.turning = false; this.st = damp(this.st, (bars ? this.bars(fast, true) : this.level(fast)) ?? 0, 9, dt); out.gas = 1; const pl = L.pinch, pr = R.pinch; if (hot !== L && hot !== R) { if (pl && pr) out.brake = 1; else if (pl) out.brake = 1; else if (pr) { if (I.kind === 'drag') { if (!this.pp) on.up?.(); } else out.hand = 1; } this.pp = pr; } if (out.brake) out.gas = 0; this.thumbs(dt);
     } if (Math.abs(this.st) < 0.002) this.st = 0; else out.steer = this.st; this.q.length = 0; return out;
   }
   get feel() { return FEEL[this.vr.opt.vrs ?? 1] ?? FEEL[1]; }
   // How far the line between two raised hands tips over.
   level(fast = 0) { const { L, R, feel: F } = this; if (!L.grip || !R.grip || !L.on || !R.on) return null; const d = Math.hypot(L.P.x - R.P.x, L.P.z - R.P.z), y = this.vr.eyeP.y; if (d < 0.1 || L.P.y < y - 0.75 || R.P.y < y - 0.75) return null; const a = Math.atan2(R.P.y - L.P.y, d); return Math.sign(a) * Math.pow(clamp((Math.abs(a) - 0.06) / F.tip, 0, 1), F.soft + 0.2 * fast); }
+  // Both fists on the bars of a motorcycle: turn them or tip them, and the bike leans that way. Straight ahead is where they were taken hold of.
+  bars(fast = 0, bare) {
+    const { L, R, feel: F } = this, w = this.vr.bodyYaw, y = this.vr.eyeP.y; if (!L.grip || !R.grip || !L.on || !R.on || (bare && (L.P.y < y - 0.75 || R.P.y < y - 0.75))) return (this.mid = null); const x = R.P.x - L.P.x, z = R.P.z - L.P.z, d = Math.hypot(x, z); if (d < 0.1) return null;
+    const a = Math.atan2(-(x * Math.sin(w) + z * Math.cos(w)), x * Math.cos(w) - z * Math.sin(w)); this.mid ??= clamp(a, -0.5, 0.5); const t = wrapPi(a - this.mid) / (F.tip * 0.42) + Math.atan2(R.P.y - L.P.y, d) / F.tip; return Math.sign(t) * Math.pow(clamp((Math.abs(t) - 0.06) / 0.94, 0, 1), F.soft + 0.2 * fast);
+  }
   // A thumb held up on the left hand for a moment opens the pause page: bare hands have no buttons.
   thumbs(dt) { const P = this.L.J?.p, ok = this.L.hand && this.L.grip && P && P[THUMB].y > P[INDEX].y + 0.055 && P[INDEX_TIP].distanceTo(P[WRIST]) < 0.115 && P[MIDDLE_TIP].distanceTo(P[WRIST]) < 0.115; this.up = ok ? (this.up ?? 0) + dt : 0; if (this.up > 0.9) { this.up = -9; this.vr.app.input.on.pause?.(); } }
   // How far a hand is from the rim, and where round it.

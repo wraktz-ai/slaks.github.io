@@ -39,7 +39,7 @@ export function moto(ui, a) {
 // ---------- the paint booth ----------
 // Ready-made schemes: the painted parts from the largest to the smallest, then stripes and helmet.
 const SCHEMES = [['#101114', '#c9a24a', '#c9a24a', '#c9a24a'], ['#f2f2ee', '#e0102c', '#14151a', '#e0102c'], ['#14151a', '#39e06a', '#14151a', '#39e06a'], ['#1f55c8', '#ffd400', '#f2f2ee', '#ffd400'], ['#ff7a00', '#14151a', '#14151a', '#ff7a00'], ['#5b3df5', '#39d5ff', '#14151a', '#39d5ff'], ['#0c5a36', '#efe7d2', '#14151a', '#efe7d2'], ['#8c9096', '#ff5a1f', '#23262b', '#ff5a1f'], ['#e23a7a', '#ffffff', '#14151a', '#7fe0ff']];
-const SUITS = ['#e8e9ec', '#8d9298', '#3a4150', '#23262c', '#101114', '#5a3b28', '#c8102e', '#ff7a00', '#ffd400', '#0c7a43', '#1f6fd6', '#123aa8', '#5b3df5', '#e23a7a'], RIMS = ['#f2f2ee', '#c4c7cc', '#8d9298', '#4a4d54', '#1a1b1e', '#c9a24a', '#8a5a2b', '#e0102c', '#ff7a00', '#ffd400', '#0c7a43', '#1f6fd6', '#5b3df5', '#e23a7a'];
+const SUITS = ['#e8e9ec', '#8d9298', '#3a4150', '#23262c', '#101114', '#46512f', '#c8102e', '#ff7a00', '#ffd400', '#0c7a43', '#1f6fd6', '#123aa8', '#5b3df5', '#e23a7a'], RIMS = ['#f2f2ee', '#c4c7cc', '#8d9298', '#4a4d54', '#1a1b1e', '#c9a24a', '#8a5a2b', '#e0102c', '#ff7a00', '#ffd400', '#0c7a43', '#1f6fd6', '#5b3df5', '#e23a7a'];
 export function bikePaint(ui, a) {
   const { app } = ui, def = store.def, s = store.setup, L = s.livery, stock = def.livery, st = app.stage; let tab = a.tab ?? 'paint', t = 0; s.rider ??= {};
   const body = h('div.scroll.tn'), put = (done) => { st.apply(s, !done); if (done) { clearTimeout(t); t = setTimeout(() => store.save(), 150); } }, sec = (title, el, sub) => h('section.og', h('h2', title, sub ?? null), el);
