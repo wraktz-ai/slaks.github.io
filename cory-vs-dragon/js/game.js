@@ -63,7 +63,7 @@ function newBattle() {
     d, hp: d.hp, boss: BOSS_HP, phase: 0, mercy: 0, turn: 0, nerve: 0,
     items: ITEMS.map(i => ({ ...i, qty: i.qty + (i.heal ? d.bonus : 0) })),
     mods: { atk: 1, speed: 1, guard: 1, shorter: 0 }, used: {}, bag: [], finalStarted: false, finalDone: false,
-    talkedLow: false, warnedLow: false, message: 'The dragon towers over you.', hurtT: 0, mouth: 0, claw: 0, roarT: 0, coryHurt: 0,
+    continues: 0, diedInFinal: false, talkedLow: false, warnedLow: false, message: 'The dragon towers over you.', hurtT: 0, mouth: 0, claw: 0, roarT: 0, coryHurt: 0,
     stats: { dealt: 0, taken: 0, hits: 0, perfect: 0, graze: 0, heals: 0, time: 0 }
   };
   UI.fx = []; UI.paused = false; Sound.pause(false);
@@ -313,6 +313,7 @@ function updateEnemy(dt) {
   const E = G.enemy, A = G.arena, h = A.heart, b = A.box;
   let dx = (Input.held.right ? 1 : 0) - (Input.held.left ? 1 : 0), dy = (Input.held.down ? 1 : 0) - (Input.held.up ? 1 : 0);
   if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
+  if (!dx && !dy) { dx = Input.axis.x; dy = Input.axis.y; } // joystick: tilt sets speed
   const v = Input.held.focus ? 80 : 170;
   h.x = clamp(h.x + dx * v * dt + Input.drag.x, b.x + 8, b.x + b.w - 8);
   h.y = clamp(h.y + dy * v * dt + Input.drag.y, b.y + 8, b.y + b.h - 8);
@@ -362,10 +363,12 @@ function endEnemy() {
 function win(ending) {
   const key = UI.diff, best = UI.records[key] || { wins: 0 };
   const run = { time: G.stats.time, turns: G.turn, taken: G.stats.taken };
-  const record = !best.time || run.time < best.time;
+  const clean = !G.continues; // best numbers only count runs without a continue
+  const record = clean && (!best.time || run.time < best.time);
   UI.records[key] = {
-    wins: best.wins + 1, time: record ? run.time : best.time, turns: Math.min(best.turns || 1e9, run.turns),
-    taken: Math.min(best.taken ?? 1e9, run.taken), spared: best.spared || ending === 'spared', slain: best.slain || ending === 'slain'
+    wins: best.wins + 1, time: record ? run.time : best.time,
+    turns: clean ? Math.min(best.turns || 1e9, run.turns) : best.turns,
+    taken: clean ? Math.min(best.taken ?? 1e9, run.taken) : best.taken, spared: best.spared || ending === 'spared', slain: best.slain || ending === 'slain'
   };
   store.set('cvd.records', UI.records);
   G.ending = ending; G.newRecord = record; G.arena = null;
@@ -374,10 +377,26 @@ function win(ending) {
   go('victory');
 }
 function lose() {
+  G.diedInFinal = G.enemy.isFinal;
   G.arena = null;
   Sound.music('gameover'); Sound.play('boom');
   go('gameover');
 }
+// Get back up in the same phase: dragon HP and mercy are kept, Cory and the bag are refilled.
+function continueBattle() {
+  G.continues++;
+  G.hp = G.d.hp;
+  G.items = ITEMS.map(i => ({ ...i, qty: i.qty + (i.heal ? G.d.bonus : 0) }));
+  G.mods = { atk: 1, speed: 1, guard: 1, shorter: 0 };
+  G.coryHurt = 0; G.warnedLow = false; UI.fx = []; UI.flash = 1;
+  Input.clear();
+  Sound.music('boss'); Sound.play('heal');
+  if (G.diedInFinal) return say([['CORY', 'One more time.'], ['DRAGON', 'Again? ...Very well. SURVIVE ME.']], startFinal);
+  say([['CORY', 'Not done yet.'], ['DRAGON', 'You get back up? Good.']], toMenu);
+}
+const END_OPTIONS = () => UI.state === 'gameover'
+  ? [['CONTINUE', continueBattle], ['RESTART', newBattle], ['TITLE', toTitle]]
+  : [['PLAY AGAIN', newBattle], ['TITLE', toTitle]];
 function toTitle() { G = null; UI.paused = false; Sound.pause(false); Sound.music('menu'); go('title'); }
 
 /* ---------- menus ---------- */
@@ -459,7 +478,10 @@ function update(dt) {
     case 'transition': updateTransition(); break;
     case 'enemy': updateEnemy(dt); break;
     case 'victory': case 'gameover':
-      if (UI.t > 1) { if (Input.hit.ok) newBattle(); else if (Input.hit.back) toTitle(); }
+      if (UI.t > 1) {
+        if (navigate(END_OPTIONS().length)) END_OPTIONS()[UI.sel][1]();
+        else if (Input.hit.back) toTitle();
+      }
       break;
   }
   if (['act', 'item', 'mercy'].includes(UI.state) && Input.hit.back) { Sound.play('back'); go('menu', UI.lastMenu); }
@@ -667,7 +689,7 @@ function drawTitle() {
     panel(60, 160, 520, 270);
     if (UI.state === 'help') {
       ['FIGHT: PRESS Z AS EACH BAR HITS THE TARGET.', 'ACT: TALK. SOME CHOICES CHANGE ITS ATTACKS.', 'ITEM: HEAL OR BUFF. USING ONE ENDS YOUR TURN.', 'MERCY: DEFEND, OR SPARE AT 100% IN PHASE 4.', '',
-        'DRAGON TURN: MOVE THE HEART. SHIFT = SLOW.', 'RED/YELLOW BOXES WARN BEFORE THEY STRIKE.', 'NEAR MISSES FILL NERVE = MORE DAMAGE.', 'TOUCH: DRAG TO MOVE OR USE THE BUTTONS.'
+        'DRAGON TURN: MOVE THE HEART. SHIFT = SLOW.', 'RED/YELLOW BOXES WARN BEFORE THEY STRIKE.', 'NEAR MISSES FILL NERVE = MORE DAMAGE.', 'TOUCH: JOYSTICK OR DRAG. GAMEPADS WORK TOO.'
       ].forEach((l, i) => text(l, 84, 182 + i * 24, i > 4 ? '#c9b6ff' : '#fff', 1.5));
     } else {
       text('BEST RESULTS', 320, 180, '#ffe14d', 2, 'center');
@@ -675,8 +697,8 @@ function drawTitle() {
         const r = UI.records[k], y = 214 + i * 66;
         text(d.name, 84, y, '#ff8a1f', 2);
         if (!r) return text('NOT YET DEFEATED', 84, y + 24, '#888', 1.5);
-        text(`WINS ${r.wins}   BEST TIME ${clock(r.time)}   FEWEST TURNS ${r.turns}`, 84, y + 22, '#fff', 1);
-        text(`LEAST DAMAGE TAKEN ${r.taken}   ENDINGS: ${[r.spared && 'SPARED', r.slain && 'SLAIN'].filter(Boolean).join(', ')}`, 84, y + 36, '#fff', 1);
+        text(`WINS ${r.wins}   BEST TIME ${r.time ? clock(r.time) : '--'}   FEWEST TURNS ${r.turns ?? '--'}`, 84, y + 22, '#fff', 1);
+        text(`LEAST DAMAGE TAKEN ${r.taken ?? '--'}   ENDINGS: ${[r.spared && 'SPARED', r.slain && 'SLAIN'].filter(Boolean).join(', ')}`, 84, y + 36, '#fff', 1);
       });
     }
     text('PRESS Z TO RETURN', 320, 406, '#888', 1, 'center');
@@ -699,12 +721,17 @@ function drawEnd() {
     drawCory(20, 390, { down: true, t: 0 });
   }
   const rows = [['DIFFICULTY', G.d.name], ['TIME', clock(S.time)], ['TURNS', G.turn], ['PHASE REACHED', G.phase + 1], ['DAMAGE DEALT', S.dealt], ['DAMAGE TAKEN', S.taken],
-    ['TIMES HIT', S.hits], ['PERFECT STRIKES', S.perfect], ['NEAR MISSES', S.graze], ['HP HEALED', S.heals]];
-  rows.forEach(([k, v], i) => { text(k, 180, 140 + i * 24, '#aaa', 2); text(v, 500, 140 + i * 24, '#fff', 2, 'right'); });
+    ['TIMES HIT', S.hits], ['PERFECT STRIKES', S.perfect], ['NEAR MISSES', S.graze], ['HP HEALED', S.heals], ['CONTINUES', G.continues]];
+  rows.forEach(([k, v], i) => { text(k, 180, 136 + i * 23, '#aaa', 2); text(v, 500, 136 + i * 23, '#fff', 2, 'right'); });
   if (won && G.newRecord) text('NEW BEST TIME!', 320, 386, '#57ff8a', 2, 'center');
   if (UI.t > 1) {
-    menuList(['Z: PLAY AGAIN'], 210, 430, 30, -1, newBattle);
-    menuList(['X: TITLE'], 460, 430, 30, -1, toTitle);
+    const opts = END_OPTIONS();
+    opts.forEach(([name, fn], i) => {
+      const x = 320 + (i - (opts.length - 1) / 2) * 200, on = i === UI.sel;
+      text(name, x, 430, on ? '#ffe14d' : '#fff', 2, 'center');
+      if (on) drawHeart(x - textWidth(name) / 2 - 18, 437);
+      hot(x - 90, 418, 180, 40, fn);
+    });
   }
 }
 
@@ -732,6 +759,7 @@ function draw() {
 /* ---------- loop: fixed 60 Hz simulation ---------- */
 let last = performance.now(), acc = 0;
 function frame(now) {
+  pollGamepad();
   acc += Math.min(0.1, (now - last) / 1000);
   last = now;
   let stepped = false;

@@ -91,11 +91,20 @@ function drawHeart(x, y, color = '#ff1744', s = 2) {
 
 /* ---------- input ---------- */
 const Input = {
-  held: {}, hit: {}, pointer: null, drag: { x: 0, y: 0 },
+  held: {}, hit: {}, pointer: null, drag: { x: 0, y: 0 }, axis: { x: 0, y: 0 }, dirs: {},
   press(k) { if (!this.held[k]) this.hit[k] = true; this.held[k] = true; },
   release(k) { this.held[k] = false; },
   endFrame() { this.hit = {}; this.pointer = null; this.drag.x = this.drag.y = 0; },
-  clear() { this.held = {}; this.endFrame(); }
+  clear() { this.held = {}; this.dirs = {}; this.axis.x = this.axis.y = 0; this.endFrame(); },
+  // analog stick (-1..1): moves the soul by amount, and presses directions for the menus
+  stick(x, y) {
+    let m = Math.hypot(x, y);
+    if (m < 0.22) x = y = m = 0; // dead zone
+    else if (m > 1) { x /= m; y /= m; }
+    this.axis.x = x; this.axis.y = y;
+    const want = { left: x < -0.55, right: x > 0.55, up: y < -0.55, down: y > 0.55 };
+    for (const k in want) if (want[k] !== !!this.dirs[k]) { this.dirs[k] = want[k]; if (want[k]) this.hit[k] = true; }
+  }
 };
 const KEYMAP = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -132,6 +141,42 @@ document.querySelectorAll('#pad button').forEach(b => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); Input.press(k); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { b.classList.remove('on'); Input.release(k); });
 });
+
+/* ---------- on-screen joystick ---------- */
+const stickEl = document.getElementById('stick'), knob = document.getElementById('knob');
+let stickId = null;
+function moveStick(e) {
+  const r = stickEl.getBoundingClientRect(), reach = r.width * 0.34;
+  let x = (e.clientX - r.left - r.width / 2) / reach, y = (e.clientY - r.top - r.height / 2) / reach;
+  const m = Math.hypot(x, y);
+  if (m > 1) { x /= m; y /= m; }
+  knob.style.transform = `translate(${x * reach}px,${y * reach}px)`;
+  Input.stick(x, y);
+}
+stickEl.addEventListener('pointerdown', e => { e.preventDefault(); stickId = e.pointerId; stickEl.setPointerCapture(stickId); moveStick(e); });
+stickEl.addEventListener('pointermove', e => { if (e.pointerId === stickId) moveStick(e); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stickEl.addEventListener(ev, e => {
+  if (e.pointerId !== stickId) return;
+  stickId = null; knob.style.transform = ''; Input.stick(0, 0);
+});
+
+/* ---------- physical controllers (Gamepad API) ---------- */
+const PADMAP = { 0: 'ok', 1: 'back', 2: 'focus', 4: 'focus', 5: 'focus', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const padHeld = {};
+let padStick = false;
+function pollGamepad() {
+  const pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean);
+  const now = {};
+  if (pad) for (const i in PADMAP) if (pad.buttons[i] && pad.buttons[i].pressed) now[PADMAP[i]] = true;
+  for (const k of new Set(Object.values(PADMAP))) {
+    if (!!now[k] === !!padHeld[k]) continue; // only report changes, so keys and touch are left alone
+    padHeld[k] = !!now[k];
+    if (now[k]) { Input.press(k); Sound.init(); } else Input.release(k);
+  }
+  const x = pad ? pad.axes[0] || 0 : 0, y = pad ? pad.axes[1] || 0 : 0;
+  if (Math.hypot(x, y) >= 0.22) { padStick = true; Input.stick(x, y); }
+  else if (padStick) { padStick = false; Input.stick(0, 0); }
+}
 
 function fit() {
   const padH = document.body.classList.contains('touch') && innerHeight > innerWidth ? 150 : 0;

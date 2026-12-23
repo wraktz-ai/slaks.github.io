@@ -9,9 +9,9 @@
   body{display:flex;flex-direction:column;align-items:center;justify-content:center}
   canvas{image-rendering:pixelated;display:block;touch-action:none}
   #pad{display:none;position:fixed;left:0;right:0;bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));justify-content:space-between;align-items:flex-end;pointer-events:none}
-  #pad div{display:grid;gap:4px;pointer-events:auto}
-  #pad .dir{grid-template-columns:repeat(3,48px);grid-auto-rows:42px}
-  #pad .act{grid-template-columns:repeat(2,60px);grid-auto-rows:52px}
+  #pad .act{display:grid;grid-template-columns:repeat(2,60px);grid-auto-rows:52px;gap:4px;pointer-events:auto}
+  #stick{width:128px;height:128px;border-radius:50%;background:#ffffff14;border:2px solid #fff8;position:relative;pointer-events:auto;touch-action:none}
+  #knob{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:#ff1744cc;border:2px solid #fff;pointer-events:none}
   #pad button{background:#ffffff1c;color:#fff;border:2px solid #fff8;border-radius:8px;font:bold 14px monospace;touch-action:none}
   #pad button.on{background:#fff6}
   body.touch #pad{display:flex}
@@ -21,10 +21,7 @@
 <body>
 <canvas id="game" width="640" height="480">This game needs a browser with canvas support.</canvas>
 <div id="pad">
-  <div class="dir">
-    <span></span><button data-k="up">▲</button><span></span>
-    <button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button>
-  </div>
+  <div id="stick" aria-label="Joystick"><div id="knob"></div></div>
   <div class="act">
     <button data-k="focus">SLOW</button><button data-k="pause">II</button>
     <button data-k="back">X</button><button data-k="ok">Z</button>
