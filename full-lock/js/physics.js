@@ -296,7 +296,7 @@ function overlap(a, b) {
 }
 // Pushes two overlapping cars apart.
 export function collide(A, B) {
-  const dx = B.x - A.x, dz = B.z - A.z; if (dx * dx + dz * dz > 30) return 0; const o = overlap(boxOf(A), boxOf(B)); if (!o) return 0;
+  const dx = B.x - A.x, dz = B.z - A.z, R = (A.d.L + B.d.L) / 2 + 1; if (dx * dx + dz * dz > Math.max(30, R * R)) return 0; const o = overlap(boxOf(A), boxOf(B)); if (!o) return 0;
   const { n, d } = o, mt = A.d.kg + B.d.kg, sa = d * B.d.kg / mt, sb = d * A.d.kg / mt; A.x += n[0] * sa; A.z += n[1] * sa; B.x -= n[0] * sb; B.z -= n[1] * sb;
   return A.impulse(o.px, o.pz, n[0], n[1], 0.1, 0.12, B);
 }

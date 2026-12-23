@@ -33,6 +33,18 @@ export const CREDITS = [
     ['LaFerrari 2013', 'Ciasny', 'by4', 'sketchfab.com/3d-models/f94a48ce9200403f9b0d56a29a0661bf'],
     ['2020 Lamborghini Sian FKP37 [Texture Reupload]', 'Hari', 'by4', 'sketchfab.com/3d-models/f59fafa2f66841988cd35a089c3067ca'],
   ]],
+  ['Traffic', 'Fitted to size, made lighter, and given new paint. The city bus wears a livery made for this game.', [
+    ['Japanese sedan ’86 - Low poly model', 'Daniel Zhabotinsky', 'by4', 'sketchfab.com/3d-models/5c17c582ef9549798f694b660feea42a'],
+    ['Generic sedan 2010 - Low poly model', 'Daniel Zhabotinsky', 'by4', 'sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6'],
+    ['Generic SUV - Low poly model', 'Daniel Zhabotinsky', 'by4', 'sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d'],
+    ['Modern Hatchback - Low Poly model', 'Daniel Zhabotinsky', 'by4', 'sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd'],
+    ['Datsun 510 Bluebird wagon - Low poly model', 'Daniel Zhabotinsky', 'by4', 'sketchfab.com/3d-models/eea2291a90f04a4b860c9e74be14f2d6'],
+    ['City Compact ’95 - Low poly model', 'Daniel Zhabotinsky', 'by4', 'sketchfab.com/3d-models/122a22d210234596ad23623588d0d166'],
+    ['Smart ForTwo w451 Low poly model', 'Daniel Zhabotinsky', 'by4', 'sketchfab.com/3d-models/25c6874d173a4f6ca63e150bbd505686'],
+    ['Mitsubishi Minicab 2005', 'own.guest', 'by4', 'sketchfab.com/3d-models/0203f5e1bda44380914a2280e4d99689'],
+    ['Light Commercial Truck ’07- Low poly model', 'Daniel Zhabotinsky', 'by4', 'sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052'],
+    ['Isuzu Erga Mio bus', 'own.guest', 'by4', 'sketchfab.com/3d-models/050e8acd0bbc4da0902a8a874ef10fca'],
+  ]],
   ['Music', 'Trimmed, levelled and shortened where needed.', [
     ['Boulevard', 'Beat Mekanik', 'by4', 'freemusicarchive.org/music/beat-mekanik/single/boulevard-1/'],
     ['Midnight Cruiser', 'Zane Little Music', '0', 'opengameart.org/content/midnight-cruiser'],

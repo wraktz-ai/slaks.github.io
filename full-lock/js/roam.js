@@ -7,6 +7,8 @@ import { Ground } from './ground.js';
 import { RoamHud } from './roamhud.js';
 import { DriftScore } from './score.js';
 import { Jobs } from './jobs.js';
+import { Traffic } from './traffic.js';
+import { Police } from './police.js';
 import { find, points } from './route.js';
 import { STARTS, TRAFFIC, nameOf, roamSet } from './roamplan.js';
 import { Racer } from './ai.js';
@@ -31,7 +33,7 @@ export class RoamSession extends Session {
   async build(step) { await step(0.14, 'Unfolding the map'); const m = cityMap(); await step(0.3, 'Raising the city'); const w = await City.make(m, this.app.r, this.app.q.world, `roam-${this.set.time}-${this.set.sky}`); return [w.track, w]; }
   lines() {}
   dials() { return new RoamHud(this); }
-  async load(step) { await super.load(step); this.jobs = new Jobs(this); this.cam.near = 0.3; this.cam.far = 6500; this.cam.updateProjectionMatrix(); }
+  async load(step) { await super.load(step); this.traffic = await Traffic.make(this); if (this.gone) { this.traffic?.dispose(); return; } this.jobs = new Jobs(this); this.police = new Police(this); if (this.set.cops) await this.police.set(true); if (this.gone) return; this.cam.near = 0.3; this.cam.far = 6500; this.cam.updateProjectionMatrix(); }
   async addCar(o) { const e = await super.addCar(o); e.land = new Ground(this.map, e.car); e.q = e.land.q; e.lift = e.land.lift; return e; }
   // Takes a car away for good.
   scrap(e) { e.tagS?.material.map.dispose(); e.tagS?.material.dispose(); e.view.group.removeFromParent(); e.view.dispose(); }
@@ -73,7 +75,7 @@ export class RoamSession extends Session {
   // ---------- simulation ----------
   tick() {
     const { me, others } = this, c = me.car, R = this.jobs?.course, wait = !!this.jobs?.race && !this.jobs.race.go; c.guide = this.drift ? this.lean(c) : null; const hold = (k) => { k.px = k.x; k.pz = k.z; k.ppsi = k.psi; k.reverse = false; k.gear = 0; }; if (wait) { hold(c); const u = c.in.gas > 0.5 && R?.cd < 1.2; c.rpm = damp(c.rpm, lerp(c.d.idle, c.d.red * 0.93, c.in.gas) * (1 + Math.sin(this.clock * 60) * 0.012), 7, DT); c.angR += u ? 22 * DT : 0; c.slipR = u ? 6 : 0; } else { if (this.auto) this.auto.think(DT, [c], c); else if (!this.drift) this.help(c, R); c.step(DT); } this.settle(me);
-    const cars = [c, ...others.map((o) => o.car)]; for (const o of others) { if (o.away) continue; const k = o.car; if (wait) { hold(k); this.settle(o); continue; } if (o.racer) o.racer.think(DT, cars, c); else if (o.ai) o.ai.think(DT, this); else Object.assign(k.in, { steer: 0, gas: 0, brake: 0.6, hand: k.speed < 2 ? 1 : 0, nos: 0 }); k.step(DT); this.settle(o); if (Math.abs(o.land.y - me.land.y) < 1.6) collide(c, k); }
+    const cars = [c, ...others.map((o) => o.car)]; for (const o of others) { if (o.away) continue; const k = o.car; if (wait) { hold(k); this.settle(o); continue; } if (o.racer) o.racer.think(DT, cars, c); else if (o.ai) o.ai.think(DT, this); else Object.assign(k.in, { steer: 0, gas: 0, brake: 0.6, hand: k.speed < 2 ? 1 : 0, nos: 0 }); if (!o.rail) k.step(DT); this.settle(o); if (Math.abs(o.land.y - me.land.y) < 1.6) { const h = collide(c, k); if (h > 0.3) o.ai?.struck?.(h); } }
     for (let i = 0; i < others.length; i++) for (let j = i + 1; j < others.length; j++) if (!others[i].away && !others[j].away && Math.abs(others[i].land.y - others[j].land.y) < 1.6) collide(others[i].car, others[j].car); this.jobs?.tick(DT); for (const o of others) { if (o.car.hit > 3 && Math.hypot(o.car.x - c.x, o.car.z - c.z) < 60) this.fx.sparks(o.car.hitX, o.q.y + 0.4, o.car.hitZ, o.car.wx, o.car.wz, 6); o.car.hit = 0; }
     this.traffic?.tick(DT); if (c.hit > 0.8) this.bump(c); this.score.update(DT, c, me.q, c.hit); for (const e of this.score.ev) this.event(e); this.score.ev.length = 0; c.hit = 0; c.rub = c.touch ? c.speed : c.rub * 0.93; c.touch = 0; this.T += DT;
   }
@@ -108,9 +110,9 @@ export class RoamSession extends Session {
 
   // ---------- each frame ----------
   frame(dt, H) {
-    const { app, me } = this, I = app.input.read(dt), c = me.car; this.clock += dt; this.inp = { steer: I.steer, gas: I.gas, brake: I.brake, hand: I.hand, nos: I.nos }; if (!this.auto) Object.assign(c.in, this.inp); if (this.dip > 0) c.in.gas = 0;
+    const { app, me } = this, I = app.input.read(dt), c = me.car; this.clock += dt; this.inp = { steer: I.steer, gas: I.gas, brake: I.brake, hand: I.hand, nos: I.nos }; if (!this.auto) Object.assign(c.in, this.inp); if (this.dip > 0) c.in.gas = 0; if (this.police?.held) Object.assign(c.in, { gas: 0, brake: c.speed > 0.5 ? 0.8 : 0, hand: 1, nos: 0 });
     this.acc = Math.min(this.acc + dt, DT * 11); while (this.acc >= DT) { this.tick(); this.acc -= DT; }
-    this.stuck = c.speed < 1 && I.gas > 0.5 && this.clock > 3 && !me.land.air ? this.stuck + dt : 0; if (this.stuck > 3.4) this.recover(); this.surroundings(dt); this.traffic?.update(dt); this.jobs?.update(dt); this.follow(dt);
+    this.stuck = c.speed < 1 && I.gas > 0.5 && this.clock > 3 && !me.land.air ? this.stuck + dt : 0; if (this.stuck > 3.4) this.recover(); this.surroundings(dt); this.police?.update(dt); this.traffic?.update(dt, H); this.jobs?.update(dt); this.follow(dt);
     this.view(dt, this.acc / DT, H); this.fx.update(dt); this.hud.update(dt); this.world.update(dt, this.cam, me.view.group.position, H ?? 800); this.sounds(dt);
   }
   // Which road this is, which part of the map, and whether the car is swimming. A few times a second is enough.
@@ -123,7 +125,7 @@ export class RoamSession extends Session {
   }
   splash() { const { me } = this, c = me.car; this.app.snd.crash(3); this.app.snd.hit?.('deep', 0.9, 0.6); this.score.drop(); this.hud.say('That is the sea', 1.8); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, u = 1 + Math.random() * 4; this.fx.smoke.add(c.x + Math.sin(a) * 1.4, 0.1, c.z + Math.cos(a) * 1.4, Math.sin(a) * u, 3 + Math.random() * 5, Math.cos(a) * u, 0.8 + Math.random() * 0.6, 0.25, 1.1, 0.5, 0.75, 0.8, 0.85, -5); } }
   view(dt, k, H) {
-    super.view(dt, k, H); for (const e of [this.me, ...this.others]) if (e.sh) { const up = clamp(e.land.y - e.land.floor, 0, 30); e.sh.position.y = (e.shY ??= e.sh.position.y) - (up > 0.12 ? up : 0); e.sh.visible = up < 12; }
+    const all = this.others; this.others = all.filter((o) => !o.away); super.view(dt, k, H); for (const e of [this.me, ...this.others]) if (e.sh) { const up = clamp(e.land.y - e.land.floor, 0, 30); e.sh.position.y = (e.shY ??= e.sh.position.y) - (up > 0.12 ? up : 0); e.sh.visible = up < 12; } this.others = all;
   }
   // Keeps the camera out of buildings, hillsides and bridge decks.
   tuck(P, g, dt) {
@@ -136,8 +138,8 @@ export class RoamSession extends Session {
   // Underside of a bridge just above the camera, or null.
   under1(P) { let y = null; this.map.hE.each(P.x, P.z, 10, ([e, i]) => { if (!e.deck || e.Y[i] < P.y - 2.5 || (e.X[i] - P.x) ** 2 + (e.Z[i] - P.z) ** 2 > (e.hw + 2) ** 2) return; const b = e.Y[i] - 1.6; if (y === null || b < y) y = b; }); return y; }
   sounds(dt) {
-    super.sounds(dt); const S = this.app.snd, on = (this.hornOn || this.app.input.keys.has('KeyH')) && !this.app.held; if (on !== !!this.toot) { this.toot = on; S.horn(this.me, on, this.me.def); if (on) this.traffic?.honk(); } this.traffic?.sounds(dt);
+    const all = this.others; this.others = all.filter((o) => !o.away); super.sounds(dt); this.others = all; this.police?.sounds(); const S = this.app.snd, on = (this.hornOn || this.app.input.keys.has('KeyH')) && !this.app.held; if (on !== !!this.toot) { this.toot = on; S.horn(this.me, on, this.me.def); if (on) this.traffic?.honk(); } this.traffic?.sounds(dt);
   }
-  hush() { this.app.snd.horn?.(this.me, false); this.toot = false; this.traffic?.hush(); super.hush(); }
-  dispose() { if (this.me?.land && this.state === 'run') this.keep(); this.jobs?.dispose(); this.traffic?.dispose(); super.dispose(); }
+  hush() { this.app.snd.horn?.(this.me, false); this.toot = false; this.traffic?.hush(); this.police?.hush(); super.hush(); }
+  dispose() { if (this.me?.land && this.state === 'run') this.keep(); this.jobs?.dispose(); this.police?.dispose(); this.traffic?.dispose(); super.dispose(); }
 }

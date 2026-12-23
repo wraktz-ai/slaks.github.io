@@ -38,6 +38,23 @@ Fitted to the real wheelbase and size, split into parts and made lighter for pho
 | [LaFerrari 2013](https://sketchfab.com/3d-models/f94a48ce9200403f9b0d56a29a0661bf) | Ciasny | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [2020 Lamborghini Sian FKP37 [Texture Reupload]](https://sketchfab.com/3d-models/f59fafa2f66841988cd35a089c3067ca) | Hari | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
+## Traffic
+
+Fitted to size, made lighter, and given new paint. The city bus wears a livery made for this game.
+
+| Title | By | Licence |
+| --- | --- | --- |
+| [Japanese sedan ’86 - Low poly model](https://sketchfab.com/3d-models/5c17c582ef9549798f694b660feea42a) | Daniel Zhabotinsky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Generic sedan 2010 - Low poly model](https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6) | Daniel Zhabotinsky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Generic SUV - Low poly model](https://sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d) | Daniel Zhabotinsky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Modern Hatchback - Low Poly model](https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd) | Daniel Zhabotinsky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Datsun 510 Bluebird wagon - Low poly model](https://sketchfab.com/3d-models/eea2291a90f04a4b860c9e74be14f2d6) | Daniel Zhabotinsky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [City Compact ’95 - Low poly model](https://sketchfab.com/3d-models/122a22d210234596ad23623588d0d166) | Daniel Zhabotinsky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Smart ForTwo w451 Low poly model](https://sketchfab.com/3d-models/25c6874d173a4f6ca63e150bbd505686) | Daniel Zhabotinsky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Mitsubishi Minicab 2005](https://sketchfab.com/3d-models/0203f5e1bda44380914a2280e4d99689) | own.guest | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Light Commercial Truck ’07- Low poly model](https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052) | Daniel Zhabotinsky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Isuzu Erga Mio bus](https://sketchfab.com/3d-models/050e8acd0bbc4da0902a8a874ef10fca) | own.guest | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
 ## Music
 
 Trimmed, levelled and shortened where needed.
