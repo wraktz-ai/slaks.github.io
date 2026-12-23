@@ -257,12 +257,13 @@ export class Car {
     this.pitchV += ((pT - this.pitch) * kS - this.pitchV * cS) * dt; this.pitch += this.pitchV * dt;
   }
   // Steering that gives a wanted pull to the side: used by the computer drivers and the steering help.
-  ask(ay, grip = 1) { const x = clamp(ay / (this.d.muF * grip * G), -1, 1); return Math.sign(x) * (1 - Math.sqrt(1 - Math.abs(x))) * 0.98; }
+  ask(ay, grip = 1, most = 1) { const x = clamp(ay / (this.d.muF * grip * G), -most, most); return Math.sign(x) * (1 - Math.sqrt(1 - Math.abs(x))) * 0.98; }
   shift(n) { const g = clamp(this.gear + n, 0, this.d.vg.length - 1); if (g === this.gear || (n < 0 && Math.abs(this.vx) > this.d.vg[g] * 1.02)) return false; this.gear = g; this.shiftT = this.d.shift * (n > 0 ? 1 : 0.6); this.shifted = n; return true; }
 
   // Impulse at a world point. n points away from the obstacle; other is a second car or null for a wall.
   impulse(px, pz, nx, nz, e, mu, other = null) {
-    const vel = (c) => { const rx = px - c.x, rz = pz - c.z; return [c.wx + c.r * rz, c.wz - c.r * rx, rx, rz]; }; // v + r x (y-up)
+    // A motorcycle that is touched by another one is shoved aside; it does not spin round like a car.
+    const vel = (c) => { const arm = other && c.d.bike ? 0.12 : 1, rx = (px - c.x) * arm, rz = (pz - c.z) * arm; return [c.wx + c.r * rz, c.wz - c.r * rx, rx, rz]; }; // v + r x (y-up)
     const [ax, az, rx, rz] = vel(this); let bx = 0, bz = 0, qx = 0, qz = 0; if (other) [bx, bz, qx, qz] = vel(other);
     const rvx = ax - bx, rvz = az - bz, vn = rvx * nx + rvz * nz; if (vn >= 0) return 0;
     const cr = rz * nx - rx * nz, cq = qz * nx - qx * nz, im = 1 / this.d.kg + (other ? 1 / other.d.kg : 0), k = im + cr * cr / (this.I * 1.6) + (other ? cq * cq / (other.I * 1.6) : 0);

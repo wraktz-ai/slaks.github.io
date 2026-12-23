@@ -14,7 +14,7 @@ export class Ground {
 
   // grip: how the weather changes every surface. still: settle on the springs without moving.
   step(dt, still, grip = 1) {
-    const { c, map: M, w: W, q } = this, s = Math.sin(c.psi), k = Math.cos(c.psi), fb = c.d.WB / 2, hw = c.d.W / 2 - 0.16; let n = 0, sup = 0, g = 0, loose = 0, B = null;
+    const { c, map: M, w: W, q } = this, s = Math.sin(c.psi), k = Math.cos(c.psi), fb = c.d.WB / 2, hw = c.d.bike ? 0.3 : c.d.W / 2 - 0.16; let n = 0, sup = 0, g = 0, loose = 0, B = null;
     if (this.y > this.floor + 1.2 || this.box) { B = []; M.hB.each(c.x, c.z, 3, (b) => { if (this.y > b.y + b.h - 0.5) B.push(b); }); }
     for (let i = 0; i < 4; i++) {
       const f = i < 2 ? fb : -fb, l = i & 1 ? -hw : hw, x = c.x + s * f + k * l, z = c.z + k * f - s * l, at = this.y + this.a * f + this.b * l, o = M.stand(x, z, at + 0.2, W[i]);

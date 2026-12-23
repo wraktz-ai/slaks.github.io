@@ -1,7 +1,8 @@
 // The career ladder, rival drivers and what each event pays.
 import { CARS, CAR } from './cars.js';
+import { BIKES } from './bikes.js';
 import { stockSetup } from './carview.js';
-import { defaultTune, PARTS, rating } from './physics.js';
+import { defaultTune, partsOf, rating } from './physics.js';
 import { DESIGNS, SPONSORS } from './livery.js';
 import { clamp, lerp, rng } from './util.js';
 
@@ -51,7 +52,7 @@ export const payout = (e, got, had) => { const f = [0, 0.5, 0.75, 1], first = Ma
 const GOALS = { park: [5, 12, 25], minami: [9, 22, 44], sakura: [12, 28, 55], harbor: [11, 26, 50], neon: [10, 22, 40], canyon: [18, 40, 70], snow: [20, 45, 80] }, DLAPS = { park: 3, minami: 2, harbor: 2, snow: 2 };
 export const driftLaps = (id) => DLAPS[id] ?? 1;
 export const driftGoals = (id, laps, k = 1) => GOALS[id].map((g) => Math.round(g * laps * k * 2) * 500);
-export const KINDS = { race: { name: 'Race', jp: '勝負', icon: 'flag' }, drift: { name: 'Drift Run', jp: '単走', icon: 'wheel' }, tandem: { name: 'Tandem', jp: '追走', icon: 'swap' }, time: { name: 'Time Attack', jp: '計時', icon: 'clock' }, drag: { name: 'Drag', jp: 'ゼロヨン', icon: 'bolt' }, free: { name: 'Free Run', jp: '自由', icon: 'car' }, meet: { name: 'Car meet', jp: '集会', icon: 'car' }, roam: { name: 'Free roam', jp: '自由', icon: 'map' } };
+export const KINDS = { race: { name: 'Race', jp: '勝負', icon: 'flag' }, drift: { name: 'Drift Run', jp: '単走', icon: 'wheel' }, tandem: { name: 'Tandem', jp: '追走', icon: 'swap' }, time: { name: 'Time Attack', jp: '計時', icon: 'clock' }, stunt: { name: 'Stunt Run', jp: '曲乗', icon: 'wheel' }, drag: { name: 'Drag', jp: 'ゼロヨン', icon: 'bolt' }, free: { name: 'Free Run', jp: '自由', icon: 'car' }, meet: { name: 'Car meet', jp: '集会', icon: 'car' }, roam: { name: 'Free roam', jp: '自由', icon: 'map' } };
 
 // Turns a career event into the settings for one outing. Every loss in a row makes it a little kinder: rivals ease off, or the one-star mark comes closer.
 export function eventCfg(e, lost = 0) {
@@ -83,17 +84,18 @@ const PAINT = [['#f4f4f1', '#e0102c', '#14151a', '#ffd400'], ['#14151a', '#ffd40
 // Builds a rival's car up to a target rating, then dresses it.
 const designs = Object.keys(DESIGNS), sponsors = Object.keys(SPONSORS);
 export function rivalSetup(def, target, seed, look) {
-  const r = rng(seed * 7919 + def.id.length * 31 + 11), s = stockSetup(def), pick = (a) => a[Math.floor(r() * a.length)], keys = ['engine', 'turbo', 'ecu', 'gearbox', 'weight', 'tyres', 'susp', 'brakes', 'diff']; s.tune = defaultTune(); s.parts = { angle: 2, diff: 1 };
-  for (let g = 0; g < 90 && rating(def, s) < target; g++) { const k = pick(keys); if ((s.parts[k] ?? 0) < PARTS[k].lv.length - 1) s.parts = { ...s.parts, [k]: (s.parts[k] ?? 0) + 1 }; }
+  const r = rng(seed * 7919 + def.id.length * 31 + 11), s = stockSetup(def), pick = (a) => a[Math.floor(r() * a.length)], P = partsOf(def), keys = Object.keys(P).filter((k) => k !== 'angle' && k !== 'nitro'); s.tune = defaultTune(); s.parts = def.bike ? {} : { angle: 2, diff: 1 };
+  for (let g = 0; g < 90 && rating(def, s) < target; g++) { const k = pick(keys); if ((s.parts[k] ?? 0) < P[k].lv.length - 1) s.parts = { ...s.parts, [k]: (s.parts[k] ?? 0) + 1 }; }
+  if (def.bike) { const L = look ?? {}, c = L.colors ?? pick([def.livery.colors, ...PAINT]); s.livery = { ...s.livery, colors: [...c], finish: L.finish ?? pick(['gloss', 'gloss', 'metallic', 'pearl', 'matte']), decals: [] }; s.rim = { style: 'stock', color: L.rim?.[1] ?? pick([def.rimColor, '#1a1b1e', '#d8dade', '#c9a24a', c[3]]) }; s.rider = { suit: L.suit ?? pick(['#1b1c20', '#e8e9ec', '#23262c', c[1]]), trim: c[3], helmet: L.helmet ?? pick([c[3], c[0], '#f4f4f1', '#14151a']) }; s.smoke = '#ffffff'; return s; }
   const L = look ?? {}, tier = clamp((target - 260) / 500, 0, 1); s.livery = { ...s.livery, design: L.design ?? pick(designs), colors: L.colors ?? pick(PAINT), finish: L.finish ?? pick(['gloss', 'gloss', 'metallic', 'pearl', 'matte'].slice(0, 2 + Math.round(tier * 3))), plate: String(Math.floor(10 + r() * 89)) + '-' + String(Math.floor(100 + r() * 899)), decals: [] };
   if (r() < 0.8) { const a = pick(sponsors), b = pick(sponsors); s.livery.decals.push({ k: 'spon', id: a, p: 'side', on: 3, x: 0.52, y: 0.3, s: 0.62, r: 0 }, { k: 'spon', id: b, p: 'side', on: 3, x: 0.2, y: 0.42, s: 0.3, r: 0 }); } if (r() < 0.6) s.livery.decals.push({ k: 'num', t: String(Math.floor(1 + r() * 98)), id: 'num', p: 'side', on: 3, x: 0.52, y: 0.52, s: 0.42, r: 0, c: '#14151a', bg: '#ffffff' });
   s.kit = { ...s.kit, front: L.front ?? (r() < 0.3 + tier * 0.5 ? pick(['lip', 'split']) : 'stock'), sides: L.sides ?? (r() < 0.3 + tier * 0.5 ? pick(['skirt', 'blade']) : 'stock'), rear: L.rear ?? (r() < tier ? pick(['diff', 'race']) : 'stock'), hood: L.hood ?? (r() < tier * 0.7 ? pick(['vent', 'carbon']) : 'stock'), wide: L.wide ?? (r() < tier * 0.5 ? pick(['wide', 'bolt']) : 'stock'), wing: L.wing ?? (r() < 0.25 + tier * 0.6 ? pick(['duck', 'street', 'gt', 'swan', 'mega']) : s.kit.wing) };
   s.rim = L.rim ? { style: L.rim[0], color: L.rim[1] } : { style: pick(['stock', 'stock', 'm:ae86', 'm:s15', 'm:r34', 'm:rx7', 'm:supra', 'm:m3', 'm:c8', 'm:gt3', 'm:hellcat', 'm:f40', 'm:huracan', 'm:p720']), color: pick(['#d8dade', '#2a2c31', '#c9a24a', '#f2f2ee', '#5a5e66', '#e0102c']) }; s.stance = { height: 0.02 + r() * 0.035, camber: 1.5 + r() * 3.5, offset: r() * 0.03 }; s.glow = L.glow ?? null; s.smoke = pick(['#ffffff', '#ffffff', '#ffffff', '#ffb6d0', '#a9d8ff', '#ffe08a']); return s;
 }
 // Picks cars whose stock rating sits just under the target.
-export function rivals(n, target, seed, skill) {
-  const r = rng(seed * 131 + 7), pool = CARS.filter((d) => !d.lux).map((d) => ({ d, k: rating(d, { parts: {}, tune: defaultTune() }) })).filter((c) => c.k <= target + 12 && c.k > target - 260).sort((a, b) => b.k - a.k).slice(0, 7), names = [...NAMES], out = [];
-  let left = [...pool]; for (let i = 0; i < n; i++) { if (!left.length) left = [...pool]; const c = left.splice(Math.floor(r() * left.length), 1)[0] ?? { d: CARS[0] }; const name = names.splice(Math.floor(r() * names.length), 1)[0]; out.push({ name, id: c.d.id, setup: rivalSetup(c.d, target * lerp(0.95, 1.02, r()), seed * 17 + i + 1, null), skill: clamp(skill + (r() - 0.5) * 0.1, 0.1, 1) }); }
+export function rivals(n, target, seed, skill, bikes) {
+  const all = bikes ? BIKES : CARS.filter((d) => !d.lux), r = rng(seed * 131 + 7), near = all.map((d) => ({ d, k: rating(d, { parts: {}, tune: defaultTune() }) })).sort((a, b) => b.k - a.k), fits = near.filter((c) => c.k <= target + 12 && c.k > target - 260).slice(0, 7), pool = fits.length ? fits : near.slice(-2), names = [...NAMES], out = [];
+  let left = [...pool]; for (let i = 0; i < n; i++) { if (!left.length) left = [...pool]; const c = left.splice(Math.floor(r() * left.length), 1)[0] ?? { d: all[0] }; const name = names.splice(Math.floor(r() * names.length), 1)[0]; out.push({ name, id: c.d.id, setup: rivalSetup(c.d, target * lerp(0.95, 1.02, r()), seed * 17 + i + 1, null), skill: clamp(skill + (r() - 0.5) * 0.1, 0.1, 1) }); }
   return out;
 }
 export const bossRival = (e) => { const b = e.who ?? e.series.boss; return { name: b.name, id: b.car, setup: rivalSetup(CAR[b.car], e.r, 99, b.look), skill: e.skill ?? 0.8, boss: true, line: b.line }; };

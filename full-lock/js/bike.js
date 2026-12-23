@@ -38,7 +38,7 @@ export const bikeClass = (Car) => class Bike extends Car {
   // A knock hard enough throws the rider off. Whoever hits us sets this too.
   get hit() { return this.hit_ ?? 0; } set hit(h) { this.hit_ = h; if (h > 1.2) this.wob = Math.max(this.wob ?? 0, Math.min(1, h / 5)); if (h > 5.5 + (this.opt?.assist ?? 1) * 1.6) this.fall('hit', h); }
   // Steering for a given pull to the side: used by the computer riders and the steering help.
-  ask(ay, grip = 1) { return clamp(ay / Math.max(0.5, this.pull(this.speed, grip)), -1, 1); }
+  ask(ay, grip = 1, most = 1) { return clamp(ay / Math.max(0.5, this.pull(this.speed, grip)), -most, most); }
   // Largest pull to the side at speed v: what the tyres hold, or how tight the bars turn at walking pace.
   pull(v, grip = 1) { return Math.min(this.d.mu * grip * G, v * v * Math.tan(STEER) / this.d.WB); }
   fall(why, h = 0) { if (this.down > 0 || this.safe > 0) return; this.down = 2.7; this.why = why; this.side = Math.sign(this.lean) || (Math.random() < 0.5 ? 1 : -1); this.spill = h; this.flipV = 0; this.r += (Math.random() - 0.5) * 3; this.tale = { t: 'fall', why }; this.thrown = Math.min(9, this.speed * 0.35 + h * 0.4); }
@@ -49,7 +49,7 @@ export const bikeClass = (Car) => class Bike extends Car {
     // feet push it backwards at a walking pace
     if (this.reverse) { if (gas > 0.1 || brk < 0.1) this.reverse = false; else { back = brk; brk = 0; } } else if (brk > 0.2 && gas < 0.1 && Math.abs(this.vx) < 0.3 && !fly) { this.rev += dt; if (this.rev > 0.3) this.reverse = true; } else this.rev = 0;
     // ---- tipping over ----
-    this.s = clamp(u.steer, -1, 1); const surf = this.surf, grip = d.mu * surf, hug = d.rubber * surf, most = this.pull(v, surf), pushed = clamp(Math.abs(this.ax) / Math.max(1, hug * G * 1.1), 0, 0.98), room = Math.sqrt(1 - pushed * pushed * 0.8), lifted = clamp(Math.abs(this.up) / 0.25, 0, 1);
+    this.s = clamp(u.steer, -1, 1); const surf = this.off ? lerp(this.surf, Math.max(this.surf, 0.85), d.dirt * 0.85) : this.surf, grip = d.mu * surf, hug = d.rubber * surf, most = this.pull(v, surf), pushed = clamp(Math.abs(this.ax) / Math.max(1, hug * G * 1.1), 0, 0.98), room = Math.sqrt(1 - pushed * pushed * 0.8), lifted = clamp(Math.abs(this.up) / 0.25, 0, 1);
     const want = fly ? 0 : this.s * most * room * lerp(1, 0.3, lifted), tip = fly ? this.s * 0.55 + this.lean * 0 : Math.atan(want / G) * WIDE * smooth(1.2, 4.5, v), w0 = 7.4 * d.quick * lerp(1, 0.72, smooth(18, 75, v)) * (fly ? 0.45 : 1), wb = this.wob > 0.01 ? Math.sin(this.dist * 0.9 + (this.wt = (this.wt ?? 0) + dt * 34)) * this.wob * 0.09 : 0; this.wob *= 1 - 2.6 * dt;
     this.leanV += ((tip + wb - this.lean) * w0 * w0 - this.leanV * 1.9 * w0) * dt; this.lean = clamp(this.lean + this.leanV * dt, -1.35, 1.35);
     // ---- engine and gearbox ----

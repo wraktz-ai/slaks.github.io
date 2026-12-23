@@ -6,12 +6,12 @@ const PEDALS = ['gas', 'brake', 'hand', 'nos'], NEAR = 26, OPEN = new Set(['meet
 
 // ---------- the buttons on the glass ----------
 // Builds them for a kind of race: { el, knob, wheel, nos }
-export function pads(o, kind) {
+export function pads(o, kind, bike) {
   const b = (c, label, ic, t) => h('div.k.k-' + c, { 'data-c': c, role: 'button', 'aria-label': label }, icon(ic), t ? h('span', t) : null), L = h('div.side.s-l'), R = h('div.side.s-r'), out = { nos: b('nos', 'Nitro', 'nitro') }, el = out.el = h('div.ctl' + (kind === 'drag' ? '.drag' : '') + (o.side ? '.flip' : ''), L, R);
   if (kind === 'drag') { L.append(b('up', 'Launch and shift up', 'up', 'SHIFT')); R.append(h('div.drv', h('div.col', out.nos), h('div.row', o.autogas ? null : b('gas', 'Gas', 'pedal', 'GAS')))); }
   else {
     if (o.steer === 'pads') L.append(b('left', 'Steer left', 'left'), b('right', 'Steer right', 'right')); else if (o.steer === 'stick') L.append(h('div.stick', { 'data-c': 'stick', 'aria-label': 'Steering slider' }, h('i', icon('left')), out.knob = h('b'), h('i', icon('right')))); else if (o.steer === 'wheel') L.append(out.wheel = h('div.wheel', { 'data-c': 'wheel', 'aria-label': 'Steering wheel' }, icon('wheel')));
-    if (o.manual) R.append(h('div.shift', b('down', 'Shift down', 'minus'), b('up', 'Shift up', 'plus'))); R.append(h('div.drv', h('div.col', out.nos, b('hand', 'Handbrake', 'hand')), h('div.row', b('brake', 'Brake', 'pedal', 'BRAKE'), o.autogas && !OPEN.has(kind) ? null : b('gas', 'Gas', 'pedal', 'GAS'))));
+    if (o.manual) R.append(h('div.shift', b('down', 'Shift down', 'minus'), b('up', 'Shift up', 'plus'))); R.append(h('div.drv', h('div.col', out.nos, b('hand', bike ? 'Wheelie' : 'Handbrake', bike ? 'up' : 'hand')), h('div.row', b('brake', 'Brake', 'pedal', 'BRAKE'), o.autogas && !OPEN.has(kind) ? null : b('gas', 'Gas', 'pedal', 'GAS'))));
   }
   el.style.setProperty('--see', o.see); return out;
 }
@@ -40,7 +40,7 @@ export class Input {
   // Other browsers may have the event but no sensor, so wait for a real reading. Framed pages never get one.
   static async askTilt() { try { const D = window.DeviceOrientationEvent; if (!D || self !== top) return false; if (D.requestPermission && (await D.requestPermission()) !== 'granted') return false; return await new Promise((ok) => { const f = (e) => { if (e.beta == null) return; end(true); }, end = (v) => { clearTimeout(t); removeEventListener('deviceorientation', f); ok(v); }, t = setTimeout(end, 900, false); addEventListener('deviceorientation', f); }); } catch { return false; } }
 
-  build() { const p = pads(this.opt, this.kind); this.el = p.el; this.knob = p.knob; this.wheel = p.wheel; this.nosEl = p.nos; this.nosEl.hidden = !this.nosOn; this.el.classList.toggle('off', !this.touch); this.root.replaceChildren(this.el); this.layout(); }
+  build() { const p = pads(this.opt, this.kind, this.bike); this.el = p.el; this.knob = p.knob; this.wheel = p.wheel; this.nosEl = p.nos; this.nosEl.hidden = !this.nosOn; this.el.classList.toggle('off', !this.touch); this.root.replaceChildren(this.el); this.layout(); }
   layout() { arrangePads(this.el, this.opt, this.kind); }
   showNos(on) { this.nosOn = on; this.nosEl.hidden = !on; }
   // The closest button within reach of a finger. Thumbs miss, and the slanted corners would swallow taps.

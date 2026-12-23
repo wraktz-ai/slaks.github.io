@@ -46,7 +46,7 @@ export class BikeView {
     this.axis = new THREE.Vector3(0, Math.cos(a), -Math.sin(a)); this.foot = new THREE.Vector3(0, 0, d.zF + d.trail); this.fork.position.copy(this.foot); this.front.position.set(0, d.rF, d.zF).sub(this.foot); this.rear.position.set(0, d.rR, d.zR);
     const put = (k, to, dx = 0, dy = 0, dz = 0) => { const g = d.geo[k]; if (!g) return; const gl = k.startsWith('glass'), m = new THREE.Mesh(g, gl ? S.glass : g.groups.length > 1 ? [S.solid, S.paint] : g.groups[0]?.materialIndex ? [S.solid, S.paint] : S.solid); m.scale.setScalar(d.s); m.position.set(-dx, -dy, -dz); m.userData.shared = true; m.name = k; if (gl) m.renderOrder = 2; else if (O.shadow) { let c = m; if (g.userData.shade) { c = new THREE.Mesh(g.userData.shade, blank); c.scale.copy(m.scale); c.position.copy(m.position); c.userData.shared = true; to.add(c); } c.castShadow = true; } m.receiveShadow = !!O.selfShadow; to.add(m); };
     const F = this.foot; put('frame', this.body); put('glass', this.body); put('bars', this.fork, F.x, F.y, F.z); put('glassB', this.fork, F.x, F.y, F.z); put('leg', this.legs, F.x, F.y, F.z); put('fw', this.front, 0, d.rF, d.zF); put('rw', this.rear, 0, d.rR, d.zR);
-    if (O.driver) { this.rider = new Rider(this); this.body.add(this.rider.group); } else { const m = stand(d); this.prop = new THREE.Mesh(m.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3 })); this.prop.castShadow = true; this.group.add(this.prop); }
+    if (O.driver) { this.rider = new Rider(this); this.group.add(this.rider.group); } else { const m = stand(d); this.prop = new THREE.Mesh(m.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3 })); this.prop.castShadow = true; this.group.add(this.prop); }
     this.st = { dive: 0, rise: 0, bar: 0 }; this.tip = (d.wF + d.wR) / 4; this.setLights(false, false); this.apply(setup);
   }
   apply(setup) {
@@ -57,13 +57,15 @@ export class BikeView {
   get half() { return this.def.out; }
   // st: { steer, wF, wR (wheel angles), pitch, heave, car }. What makes it a motorcycle comes from car: lean, up (wheelie +, stoppie -), dive, rise.
   pose(dt, st = {}) {
-    const { d } = this, c = st.car, P = this.st, lean = c?.lean ?? 0, up = c?.up ?? 0, k = Math.cos(up), s = Math.sin(up);
+    const { d } = this, c = st.car, P = this.st, up = c?.up ?? 0, k = Math.cos(up), s = Math.sin(up), flip = c?.flip ?? 0, lf = st.lift ? (st.lift[0] + st.lift[1]) / 2 : 0, lr = st.lift ? (st.lift[2] + st.lift[3]) / 2 : 0; this.tilt = (this.stop ?? 0) * 0.07; const lean = (c?.lean ?? 0) + this.tilt; // at a stop it rests on the rider's left foot
     // a round tyre rolls over its edge, so the bike tips about the middle of the tyre and not about the ground
     const w = this.tip; this.lean.position.y = w + (st.heave ?? 0) * 0.35; this.lean.rotation.z = -lean;
     // wheelies turn about the rear wheel, stoppies about the front one
     const z = up >= 0 ? d.zR : d.zF, r = up >= 0 ? d.rR : d.rF; this.pop.rotation.x = -up; this.pop.position.set(0, r - r * k - z * s - w, z - z * k + r * s);
+    // a flip in the air turns about the middle of bike and rider
+    if (flip) { const y = 0.62, kf = Math.cos(flip), sf = Math.sin(flip); this.pop.rotation.x = -flip; this.pop.position.set(0, y - y * kf - w, y * sf); }
     // springs: the wheels stay where they are, the frame moves between them
-    P.dive = damp(P.dive, c?.dive ?? 0.008, 18, dt || 1); P.rise = damp(P.rise, c?.rise ?? 0.008, 18, dt || 1); const df = P.dive, dr = P.rise, WB = d.zF - d.zR, a = (dr - df) / WB; this.body.rotation.x = -a; this.body.position.set(0, -(df + dr) / 2, 0); this.rear.position.y = d.rR + dr; const sl = df / Math.cos(rad(d.rake)); this.legs.position.copy(this.axis).multiplyScalar(sl);
+    P.dive = damp(P.dive, c?.dive ?? 0.008, 18, dt || 1); P.rise = damp(P.rise, c?.rise ?? 0.008, 18, dt || 1); const df = P.dive, dr = P.rise, WB = d.zF - d.zR, a = (dr - df) / WB; this.body.rotation.x = -a; this.body.position.set(0, -(df + dr) / 2, 0); this.rear.position.y = d.rR + dr + lr; const sl = (df + lf) / Math.cos(rad(d.rake)); this.legs.position.copy(this.axis).multiplyScalar(sl);
     P.bar = st.steer ?? 0; this.fork.quaternion.setFromAxisAngle(this.axis, P.bar); this.front.rotation.x = st.wF ?? 0; this.rear.rotation.x = st.wR ?? 0; this.rider?.pose(dt, c, this);
   }
   setLights(on, brake, lamp) { const u = this.skins.u; if (lamp) u.uHead.value.set(lamp); u.uLamp.value.set(on ? 4.2 : 0.14, brake ? 2.6 : on ? 1 : 0.1, on ? 0.7 : 0.12, 0); }

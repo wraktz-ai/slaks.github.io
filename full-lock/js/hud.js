@@ -4,6 +4,10 @@ import { clamp, deg, fmt, lapTime, ordinal } from './util.js';
 
 const SVG = 'http://www.w3.org/2000/svg', svg = (t, a) => { const e = document.createElementNS(SVG, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
 
+// The curved gauge beside the speed: how far a car is sideways, or how far a motorcycle leans over or stands on one wheel. Gives [on, degrees, what].
+export const tiltOf = (c, bike, air) => {
+  if (!bike) { const a = Math.abs(deg(c.beta)); return [a > 9 && a < 110 && c.speed > 5 && !air, a, '']; } if (c.down > 0 || air) return [false, 0, '']; const up = deg(c.up), a = Math.abs(deg(c.lean)); return Math.abs(up) > 7 ? [true, Math.abs(up), up > 0 ? 'Wheelie' : 'Stoppie'] : [a > 13 && c.speed > 3, a, 'Lean'];
+};
 // Call-outs shared by every kind of outing.
 export class Calls {
   calls() { this.pops = h('div.h-pops'); this.big1 = h('div.h-big'); this.note = h('div.h-note'); this.noteT = 0; return [this.pops, this.big1, this.note]; }
@@ -16,7 +20,7 @@ export class Calls {
 }
 export class Hud extends Calls {
   constructor(s) {
-    super(); this.s = s; const { cfg } = s, m = cfg.mode, pos = m === 'race' && s.others.length, scored = m === 'drift' || m === 'free';
+    super(); this.s = s; const { cfg } = s, m = cfg.mode, pos = m === 'race' && s.others.length, scored = m === 'drift' || m === 'free' || m === 'stunt';
     this.el = h('div.hud.m-' + m);
     this.tl = h('div.h-tl', pos ? h('div.h-pos', this.pos = h('b'), this.ofs = h('i')) : null, h('div.h-info', this.lap = h('span.h-lap'), this.time = h('span.h-time'), this.best = h('span.h-best')), this.map());
     this.sc = scored ? h('div.h-score', this.total = h('b', '0'), h('div.h-run', this.run = h('span'), this.mult = h('em'))) : m === 'tandem' ? this.duel() : m === 'time' ? h('div.h-score.t', this.big = h('b', '0:00.00'), this.delta = h('span.h-delta')) : null;
@@ -37,7 +41,7 @@ export class Hud extends Calls {
   update(dt) {
     const s = this.s, c = s.me.car, o = s.app.opt; this.k++; const mph = o.unit === 'mph', v = Math.abs(c.vx) < 0.3 && c.speed < 0.5 ? 0 : c.kmh * (mph ? 0.6214 : 1); set(this.spd, String(Math.round(v))); set(this.gear, c.reverse ? 'R' : s.state === 'count' ? 'N' : String(c.gear + 1)); const r = clamp(c.rpm / c.d.red, 0, 1); this.rev.style.transform = `scaleX(${r.toFixed(3)})`; this.dash.classList.toggle('red', r > 0.93);
     if (!this.nosb.hidden) this.nos.style.transform = `scaleX(${c.nos.toFixed(3)})`;
-    const a = Math.abs(deg(c.beta)), on = a > 9 && a < 110 && c.speed > 5; this.dash.classList.toggle('drift', on); if (on) { set(this.ang, Math.round(a) + '°'); this.need.setAttribute('stroke-dasharray', `${clamp(a / 70, 0, 1) * 100} 100`); }
+    const [on, a, what] = tiltOf(c, s.me.def.bike, c.fly); this.dash.classList.toggle('drift', on); if (on) { set(this.ang, Math.round(a) + '°'); if (this.what !== what) { this.what = what; this.ang.dataset.t = what; } this.need.setAttribute('stroke-dasharray', `${clamp(a / 70, 0, 1) * 100} 100`); }
     if (this.k % 3 === 0) for (const [q, e] of this.dots) { const [x, y] = this.mp(q.car.x, q.car.z); e.setAttribute('cx', x.toFixed(1)); e.setAttribute('cy', y.toFixed(1)); }
     if (this.pos && this.k % 6 === 0) { set(this.pos, String(s.me.place)); set(this.ofs, ordinal(s.me.place).slice(String(s.me.place).length) + ' / ' + (s.others.length + 1)); }
     if (s.laps) set(this.lap, `LAP ${clamp(s.me.lap + 1, 1, s.laps)}/${s.laps}`); else if (s.cfg.mode === 'free') set(this.lap, 'FREE RUN');

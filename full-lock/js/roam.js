@@ -6,6 +6,7 @@ import { City } from './city.js';
 import { Ground } from './ground.js';
 import { RoamHud } from './roamhud.js';
 import { DriftScore } from './score.js';
+import { StuntScore } from './stunt.js';
 import { Jobs } from './jobs.js';
 import { Traffic } from './traffic.js';
 import { Police } from './police.js';
@@ -13,7 +14,7 @@ import { find, points } from './route.js';
 import { STARTS, TRAFFIC, nameOf, roamSet } from './roamplan.js';
 import { Racer } from './ai.js';
 import { store } from './store.js';
-import { DT, G, collide } from './physics.js';
+import { DT, collide } from './physics.js';
 import { clamp, damp, lerp, wrapPi } from './util.js';
 
 let MAP = null; export const cityMap = () => (MAP ??= new CityMap()); // half a second of work, done once
@@ -24,6 +25,10 @@ class Skill extends DriftScore {
   constructor() { super(NONE); }
   say(type, pts = 0, extra) { super.say(type, pts, extra); if (pts > 0) this.gap = 0; }
 }
+class Tricks extends StuntScore {
+  constructor() { super(NONE); }
+  say(type, pts = 0, extra) { super.say(type, pts, extra); if (pts > 0) this.gap = 0; }
+}
 
 export class RoamSession extends Session {
   constructor(app, cfg) { const set = roamSet(store.d); super(app, { ...cfg, mode: 'roam', track: 'roam', grip: set.grip }); this.set = set; this.clock = 0; this.hornOn = false; this.paid = cfg.paid ?? 0; this.dip = 0; this.place1 = ''; this.near1 = {}; }
@@ -31,6 +36,7 @@ export class RoamSession extends Session {
   get noise() { return this.set.sky === 'rain' ? 'roam-rain' : this.set.time === 'night' ? 'roam-night' : 'roam-day'; }
   get map() { return this.track.map; }
   async build(step) { await step(0.14, 'Unfolding the map'); const m = cityMap(); await step(0.3, 'Raising the city'); const w = await City.make(m, this.app.r, this.app.q.world, `roam-${this.set.time}-${this.set.sky}`); return [w.track, w]; }
+  points() { return new (this.bike ? Tricks : Skill)(); }
   lines() {}
   dials() { return new RoamHud(this); }
   async load(step) { await super.load(step); this.traffic = await Traffic.make(this); if (this.gone) { this.traffic?.dispose(); return; } this.jobs = new Jobs(this); this.police = new Police(this); if (this.set.cops) await this.police.set(true); if (this.gone) return; this.cam.near = 0.3; this.cam.far = 6500; this.cam.updateProjectionMatrix(); }
@@ -46,7 +52,7 @@ export class RoamSession extends Session {
     const [, , [e, n], deg, y] = STARTS.find((s) => s[0] === set.from) ?? STARTS[0], p = map.spot(-e, n, -deg * Math.PI / 180, y ?? null); return [p.x, p.z, p.psi, p.y];
   }
   reset() {
-    this.state = 'run'; this.T = this.acc = this.over = this.stuck = this.dip = 0; this.fx.clear(); this.app.input.clear(); this.orb = this.orbY = this.swoop = 0; this.auto = null; this.score = new Skill(); this.jobs?.stop(); this.wayTo(null); const p = this.start(); this.put(this.me, ...p); this.safe = p; this.hud?.clear();
+    this.state = 'run'; this.T = this.acc = this.over = this.stuck = this.dip = 0; this.fx.clear(); this.app.input.clear(); this.orb = this.orbY = this.swoop = 0; this.auto = null; this.score = this.points(); this.jobs?.stop(); this.wayTo(null); const p = this.start(); this.put(this.me, ...p); this.safe = p; this.hud?.clear();
   }
   // Back on the road, facing along it. After a swim, or when there is no road near, back to the last good place.
   recover() {
@@ -77,21 +83,21 @@ export class RoamSession extends Session {
     const { me, others } = this, c = me.car, R = this.jobs?.course, wait = !!this.jobs?.race && !this.jobs.race.go; c.guide = this.drift ? this.lean(c) : null; const hold = (k) => { k.px = k.x; k.pz = k.z; k.ppsi = k.psi; k.reverse = false; k.gear = 0; }; if (wait) { hold(c); const u = c.in.gas > 0.5 && R?.cd < 1.2; c.rpm = damp(c.rpm, lerp(c.d.idle, c.d.red * 0.93, c.in.gas) * (1 + Math.sin(this.clock * 60) * 0.012), 7, DT); c.angR += u ? 22 * DT : 0; c.slipR = u ? 6 : 0; } else { if (this.auto) this.auto.think(DT, [c], c); else if (!this.drift) this.help(c, R); c.step(DT); } this.settle(me);
     const cars = [c, ...others.map((o) => o.car)]; for (const o of others) { if (o.away) continue; const k = o.car; if (wait) { hold(k); this.settle(o); continue; } if (o.racer) o.racer.think(DT, cars, c); else if (o.ai) o.ai.think(DT, this); else Object.assign(k.in, { steer: 0, gas: 0, brake: 0.6, hand: k.speed < 2 ? 1 : 0, nos: 0 }); if (!o.rail) k.step(DT); this.settle(o); if (Math.abs(o.land.y - me.land.y) < 1.6) { const h = collide(c, k); if (h > 0.3) o.ai?.struck?.(h); } }
     for (let i = 0; i < others.length; i++) for (let j = i + 1; j < others.length; j++) if (!others[i].away && !others[j].away && Math.abs(others[i].land.y - others[j].land.y) < 1.6) collide(others[i].car, others[j].car); this.jobs?.tick(DT); for (const o of others) { if (o.car.hit > 3 && Math.hypot(o.car.x - c.x, o.car.z - c.z) < 60) this.fx.sparks(o.car.hitX, o.q.y + 0.4, o.car.hitZ, o.car.wx, o.car.wz, 6); o.car.hit = 0; }
-    this.traffic?.tick(DT); if (c.hit > 0.8) this.bump(c); this.score.update(DT, c, me.q, c.hit); for (const e of this.score.ev) this.event(e); this.score.ev.length = 0; c.hit = 0; c.rub = c.touch ? c.speed : c.rub * 0.93; c.touch = 0; this.T += DT;
+    this.traffic?.tick(DT); if (c.hit > 0.8) this.bump(c); if (this.bike) this.tales(c); this.score.update(DT, c, me.q, c.hit); for (const e of this.score.ev) this.event(e); this.score.ev.length = 0; c.hit = 0; c.rub = c.touch ? c.speed : c.rub * 0.93; c.touch = 0; this.T += DT;
   }
   // With driving help on, the car follows the bends of the road by itself as long as nobody steers. In a street race it also slows for corners it could not make.
   help(c, R) {
-    const k = c.opt.assist, v = c.speed, I = this.inp; if (!k || !I || v < 6 || I.hand || this.me.land.air) return; const Ld = 4 + v * 0.42, t = (this._h ??= {}); let e, q;
+    const k = c.opt.assist, v = c.speed, I = this.inp; if (!k || !I || v < 6 || (I.hand && !this.bike) || this.me.land.air || c.down > 0) return; const Ld = 4 + v * 0.42, t = (this._h ??= {}); let e, q;
     if (R) { q = this.me.rq; R.t.fill(t, q.fi + Ld / R.t.step); e = clamp(wrapPi(Math.atan2(t.tx, t.tz) - Math.atan2(c.wx, c.wz)), -1, 1); } else { q = this.road; if (!q) return; const d = q.tx * c.wx + q.tz * c.wz >= 0 ? 1 : -1, i = q.fi + d * Ld / q.e.step; if (i < 3 || i > q.e.n - 4) return; this.map.fill(t, q.e, i); e = wrapPi(Math.atan2(d * t.tx, d * t.tz) - Math.atan2(c.wx, c.wz)); if (Math.abs(e) > 0.6) return; }
-    const x = clamp(v * v * e / Ld / (c.d.muF * c.surf * G), -0.94, 0.94); let a = Math.sign(x) * (1 - Math.sqrt(1 - Math.abs(x))) * 0.98 * (R ? 0.8 : 0.62) * k; if (a * I.steer < 0) a *= 1 - Math.abs(I.steer); c.in.steer = clamp(I.steer + a * (1 - 0.45 * Math.abs(I.steer)), -1, 1);
-    if (!R || k < 1) return; R.vA ??= new Racer(c, R.t, { skill: 1 }).v; const over = v / (R.vA[R.t.idx(Math.round(q.fi + (2 + v * 0.14) / R.t.step))] * 1.05) - 1; c.in.gas = over > 0 ? Math.min(I.gas, clamp(1 - over * 14, 0, 1)) : I.gas; c.in.brake = over > 0.03 ? Math.max(I.brake, clamp((over - 0.03) * 6, 0, 0.9)) : I.brake;
+    let a = c.ask(v * v * e / Ld, c.surf, 0.94) * (R ? 0.8 : 0.62) * k; if (a * I.steer < 0) a *= 1 - Math.abs(I.steer); c.in.steer = clamp(I.steer + a * (1 - 0.45 * Math.abs(I.steer)), -1, 1);
+    if (!R || k < 1 || I.hand) return; R.vA ??= new Racer(c, R.t, { skill: 1 }).v; const over = v / (R.vA[R.t.idx(Math.round(q.fi + (2 + v * 0.14) / R.t.step))] * 1.05) - 1; c.in.gas = over > 0 ? Math.min(I.gas, clamp(1 - over * 14, 0, 1)) : I.gas; c.in.brake = over > 0.03 ? Math.max(I.brake, clamp((over - 0.03) * 6, 0, 0.9)) : I.brake;
   }
   settle(e) {
-    const L = e.land, c = e.car; L.step(DT, false, this.wetGrip ??= { rain: 0.84, mist: 0.96 }[this.set.sky] ?? 1); L.solid(); if (L.air > 0.05) c.slipF = c.slipR = 0;
+    const L = e.land, c = e.car; L.step(DT, false, this.wetGrip ??= { rain: 0.84, mist: 0.96 }[this.set.sky] ?? 1); L.solid(); if (c.d.bike) c.fly = L.air > 0.05; else if (L.air > 0.05) c.slipF = c.slipR = 0;
     if (!e.me) return; if (L.land > 0.4) this.landed(L.land); if (L.flew) { if (L.flew > 0.55) this.score.say('air', Math.round(L.flew * 220 / 10) * 10); L.flew = 0; }
   }
   landed(v) {
-    const { me } = this, c = me.car, k = clamp((v - 0.6) / 7, 0, 1); if (k <= 0) return; this.app.snd.crash(1.2 + v * 0.55); this.kick = Math.min(1, this.kick + k); if (this.app.opt.buzz && k > 0.15) navigator.vibrate?.(Math.round(20 + 40 * k)); if (v < 2) return; const s = Math.sin(c.psi), t = Math.cos(c.psi), L = this.fx.light(c.x, me.q.y + 0.6, c.z, 0);
+    if (this.bike && v > 9 + this.me.car.opt.assist * 5) this.me.car.fall('hit', 4); const { me } = this, c = me.car, k = clamp((v - 0.6) / 7, 0, 1); if (k <= 0) return; this.app.snd.crash(1.2 + v * 0.55); this.kick = Math.min(1, this.kick + k); if (this.app.opt.buzz && k > 0.15) navigator.vibrate?.(Math.round(20 + 40 * k)); if (v < 2) return; const s = Math.sin(c.psi), t = Math.cos(c.psi), L = this.fx.light(c.x, me.q.y + 0.6, c.z, 0);
     for (let i = 0; i < 14 * k + 4; i++) { const a = Math.random() * 6.28, r = 1.1; this.fx.smoke.add(c.x + Math.sin(a) * r, me.q.y + 0.15, c.z + Math.cos(a) * r, c.wx * 0.4 + Math.sin(a) * 2.4, 0.5, c.wz * 0.4 + Math.cos(a) * 2.4, 0.7 + Math.random() * 0.5, 0.3, 1.3, 0.34, L[0] * 0.8, L[1] * 0.77, L[2] * 0.7, me.q.y); } if (v > 4.5) this.fx.sparks(c.x - s, me.q.y + 0.1, c.z - t, c.wx, c.wz, Math.round(v * 2));
   }
   // In a slide the driver aid leans towards the bend of the road. At junctions and off the road there is nothing to lean on.
@@ -103,7 +109,8 @@ export class RoamSession extends Session {
   // Money goes straight into the save; the display only shows how much this outing has brought in.
   pay(n, why, cls) { n = Math.round(n); if (n <= 0) return; store.earn(n); this.paid += n; this.hud.cash(n, why, cls); }
   // Grip or Drift, without stopping.
-  handling(grip) { this.set.grip = grip; this.drift = !grip; const c = this.me.car; c.retune(this.me.def, this.me.setup, !grip); store.save(); this.hud.say(grip ? 'Grip handling' : 'Drift handling', 1.4); this.hud.sync?.(); }
+  handling(grip) {
+    if (this.bike) return; this.set.grip = grip; this.drift = !grip; const c = this.me.car; c.retune(this.me.def, this.me.setup, !grip); store.save(); this.hud.say(grip ? 'Grip handling' : 'Drift handling', 1.4); this.hud.sync?.(); }
 
   // Traffic off, or back to how busy it was.
   streets() { const m = this.set; if (m.cars) { this.busy1 = m.cars; m.cars = 0; } else m.cars = this.busy1 ?? 2; store.save(); this.traffic?.fill(); this.hud.say(m.cars ? `Traffic: ${nameOf(TRAFFIC, m.cars)}` : 'Traffic off', 1.4); }
@@ -112,7 +119,7 @@ export class RoamSession extends Session {
   frame(dt, H) {
     const { app, me } = this, I = app.input.read(dt), c = me.car; this.clock += dt; this.inp = { steer: I.steer, gas: I.gas, brake: I.brake, hand: I.hand, nos: I.nos }; if (!this.auto) Object.assign(c.in, this.inp); if (this.dip > 0) c.in.gas = 0; if (this.police?.held) Object.assign(c.in, { gas: 0, brake: c.speed > 0.5 ? 0.8 : 0, hand: 1, nos: 0 });
     this.acc = Math.min(this.acc + dt, DT * 11); while (this.acc >= DT) { this.tick(); this.acc -= DT; }
-    this.stuck = c.speed < 1 && I.gas > 0.5 && this.clock > 3 && !me.land.air ? this.stuck + dt : 0; if (this.stuck > 3.4) this.recover(); this.surroundings(dt); this.police?.update(dt); this.traffic?.update(dt, H); this.jobs?.update(dt); this.follow(dt);
+    this.stuck = c.speed < 1 && I.gas > 0.5 && this.clock > 3 && !me.land.air && !(c.down > 0) ? this.stuck + dt : 0; if (this.stuck > 3.4) this.recover(); this.surroundings(dt); this.police?.update(dt); this.traffic?.update(dt, H); this.jobs?.update(dt); this.follow(dt);
     this.view(dt, this.acc / DT, H); this.fx.update(dt); this.hud.update(dt); this.world.update(dt, this.cam, me.view.group.position, H ?? 800); this.sounds(dt);
   }
   // Which road this is, which part of the map, and whether the car is swimming. A few times a second is enough.

@@ -6,6 +6,7 @@ import { course, legs } from './route.js';
 import { Track } from './tracks.js';
 import { Racer } from './ai.js';
 import { rivals } from './career.js';
+import { showOf } from './stunt.js';
 import { CAR } from './cars.js';
 import { store } from './store.js';
 import { JOBS, SORTS, DOLLS } from './roamplan.js';
@@ -76,8 +77,8 @@ export class Jobs {
   slide(j, dt) {
     const s = this.s, c = s.me.car, L = s.me.land, first = !j.q, q = j.t.locate(c.x, c.z, (j.q ??= {}), first), n = j.t.n, e = q.fi <= 0.4 ? -1 : q.fi >= n - 1.4 ? 1 : 0, on = Math.abs(q.lat) < q.hw + 1 && Math.abs(L.y - q.y) < 4;
     if (!this.zone) { if (j.e0 && !e && on && !first && c.speed > 5) { this.zone = { j, from: j.e0, pts: 0, t: 0, out: 0 }; s.hud.say(j.name, 1.6); s.app.snd.ui('good'); } j.e0 = on || e ? e : 0; if (e && !on) j.e0 = 0; return; }
-    const z = this.zone; if (z.j !== j) return; z.t += dt; const a = Math.abs(deg(c.beta)); if (a > 9 && a < 105 && !c.off && !L.air) z.pts += c.speed * dt * Math.min(a, 60); if (c.hit > 4) { z.pts *= 0.85; } z.out = on || e ? 0 : z.out + dt;
-    if (e && Math.abs(q.lat) < q.hw + 6) { this.zone = null; j.e0 = e; s.hud.work(null); if (e === z.from) return; this.award(j, Math.round(z.pts / 10) * 10); } else if (z.out > 1.2 || z.t > 60 || c.speed < 0.6 && z.t > 4) { this.zone = null; s.hud.work(null); s.hud.say(z.t > 60 || !z.out ? 'Too slow for the drift zone' : 'You left the drift zone', 1.8); s.app.snd.ui('no'); }
+    const z = this.zone; if (z.j !== j) return; z.t += dt; const a = s.bike ? showOf(c) : Math.abs(deg(c.beta)); if (a > 9 && a < 105 && !c.off && !L.air) z.pts += c.speed * dt * Math.min(a, 60); if (c.hit > 4) { z.pts *= 0.85; } z.out = on || e ? 0 : z.out + dt;
+    if (e && Math.abs(q.lat) < q.hw + 6) { this.zone = null; j.e0 = e; s.hud.work(null); if (e === z.from) return; this.award(j, Math.round(z.pts / 10) * 10); } else if (z.out > 1.2 || z.t > 60 || c.speed < 0.6 && z.t > 4) { this.zone = null; s.hud.work(null); s.hud.say(z.t > 60 || !z.out ? `Too slow for the ${s.bike ? 'stunt' : 'drift'} zone` : `You left the ${s.bike ? 'stunt' : 'drift'} zone`, 1.8); s.app.snd.ui('no'); }
   }
   // Distance through the air, counted from the lip of a ramp.
   leap() {
@@ -91,13 +92,13 @@ export class Jobs {
   // The money and the stars are safe at once; later: give back a function that shows the result instead of showing it now.
   award(j, v, n = j.goals.filter((g) => v >= g).length, later = false) {
     const s = this.s, m = s.set, had = m.stars[j.id] ?? 0, best = v > 0 && store.record('roam:' + j.id, v, j.kind === 'race'); if (n > had) { m.stars[j.id] = n; s.pay(STAR * (n - had)); store.save(); } const show = () => {
-    const G = j.goals, next = G && n < 3 ? `Next star: ${value(j, G[n])}` : ''; s.hud.result({ kind: SORTS[j.kind].name, name: j.name, value: value(j, v), n, note: [best ? 'New best' : `Best ${value(j, store.d.best['roam:' + j.id]?.v ?? v)}`, n > had ? '+' + money(STAR * (n - had)) : next].filter(Boolean).join(' · ') }); s.app.snd.ui(n > had ? 'win' : n ? 'good' : 'no'); }; if (later) return show; show(); return null;
+    const G = j.goals, next = G && n < 3 ? `Next star: ${value(j, G[n])}` : ''; s.hud.result({ kind: s.bike && j.kind === 'drift' ? 'Stunt zone' : SORTS[j.kind].name, name: j.name, value: value(j, v), n, note: [best ? 'New best' : `Best ${value(j, store.d.best['roam:' + j.id]?.v ?? v)}`, n > had ? '+' + money(STAR * (n - had)) : next].filter(Boolean).join(' · ') }); s.app.snd.ui(n > had ? 'win' : n ? 'good' : 'no'); }; if (later) return show; show(); return null;
   }
 
   // ---------- street races ----------
   async start(j) {
     const s = this.s, { app } = s; if (this.race || s.dip) return; if (s.police?.hot) { s.hud.say('Lose the police first', 1.8); return; } const R = (this.race = { j, on: false, cd: 99, t: (j.track ??= course(this.map, j.way, { close: !!j.loop })), T: 0, cars: [] }); s.hud.card(null); s.hud.say('Your rivals are rolling in', 9); s.wayTo(null); this.zone = null; s.traffic?.pause(true);
-    const T = R.t, seed = Math.floor(Math.random() * 1e6), hard = clamp((store.rating() - 263) / 520, 0, 1), L = rivals(j.n, store.rating() * 0.98, seed, lerp(0.36, 0.84, hard)); R.pace = lerp(0.85, 0.89, hard) - 0.025 * (j.ease ?? 0); R.band = lerp(0.25, 0.16, hard); void app.snd.prep([...new Set([s.me, ...L].map((o) => o.setup.swap ?? CAR[o.id].spec.engine))], s.noise); R.lead = T.lead ?? 0; R.goal = j.loop ? T.len * j.laps : T.len - 2 * R.lead * T.step - 10; this.slot(s.me, j.n);
+    const T = R.t, seed = Math.floor(Math.random() * 1e6), hard = clamp((store.rating() - 263) / 520, 0, 1), L = rivals(j.n, store.rating() * 0.98, seed, lerp(0.36, 0.84, hard), s.bike); R.pace = lerp(0.85, 0.89, hard) - 0.025 * (j.ease ?? 0); R.band = lerp(0.25, 0.16, hard); void app.snd.prep([...new Set([s.me, ...L].map((o) => o.setup.swap ?? CAR[o.id].spec.engine))], s.noise); R.lead = T.lead ?? 0; R.goal = j.loop ? T.len * j.laps : T.len - 2 * R.lead * T.step - 10; this.slot(s.me, j.n);
     try { for (let k = 0; k < L.length; k++) { const e = await s.addCar(L[k]); if (s.gone || this.race !== R) { s.scrap(e); return; } s.others.push(e); R.cars.push(e); this.slot(e, k); } } catch (e) { console.error(e); this.stop(); app.ui.toast('The others did not make it. Check the connection.', 'bad'); return; }
     for (const e of R.cars) { e.racer = new Racer(e.car, T, { skill: e.skill, name: e.name }); e.racer.go = false; } R.all = [...R.cars, s.me]; R.me = s.me; this.boards(R); R.line = this.trail(T, j.loop); R.cd = 3.4; R.lit = 9; R.on = true; s.me.place = R.all.length; s.camA = s.me.car.psi + 2.4; s.hud.say('', 0);
   }

@@ -1,9 +1,9 @@
 // What is drawn over free roam: speed, the turning map, the chain of tricks, and the buttons for the horn, the handling and the big map.
 import { h, icon, set } from './dom.js';
 import { iconBtn, stars } from './widgets.js';
-import { Calls } from './hud.js';
+import { Calls, tiltOf } from './hud.js';
 import { MiniMap } from './roammap.js';
-import { clamp, deg, fmt, money } from './util.js';
+import { clamp, fmt, money } from './util.js';
 
 const SVG = 'http://www.w3.org/2000/svg', svg = (t, a) => { const e = document.createElementNS(SVG, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
 
@@ -19,7 +19,7 @@ export class RoamHud extends Calls {
     this.soc = h('div.m-soc', this.gripB, D('horn', 'Horn', 'horn', (v) => { s.hornOn = v; }), T(iconBtn('map', 'Map', () => app.map()))); this.card1 = h('div.m-card', { hidden: true }); this.over = h('div.m-over', this.tap, this.soc, this.card1); this.k = 0; this.sync();
   }
   gauge() { const e = svg('svg', { viewBox: '0 0 120 40' }); e.append(svg('path', { d: 'M8 36A74 74 0 0 1 112 36', class: 'g0' })); this.need = svg('path', { d: 'M8 36A74 74 0 0 1 112 36', class: 'g1', pathLength: 100, 'stroke-dasharray': '0 100' }); e.append(this.need); return e; }
-  sync() { set(this.gripT, this.s.set.grip ? 'Grip' : 'Drift'); this.gripB.classList.toggle('on', !this.s.set.grip); }
+  sync() { this.gripB.hidden = !!this.s.bike; set(this.gripT, this.s.set.grip ? 'Grip' : 'Drift'); this.gripB.classList.toggle('on', !this.s.set.grip); }
   zone(n) { set(this.zone1, n); this.zone1.parentNode.classList.remove('new'); void this.zone1.offsetWidth; this.zone1.parentNode.classList.add('new'); }
   // Money that came in. With a reason it is called out, otherwise only the total moves.
   cash(n, why, cls) { set(this.cash1, '+' + money(this.s.paid)); if (!why) return; const e = h('div.pop.m-pay' + (cls ? '.' + cls : ''), h('b', why), h('span', '+' + money(n))); this.pops.append(e); while (this.pops.children.length > 3) this.pops.firstChild.remove(); setTimeout(() => e.remove(), 2300); }
@@ -36,7 +36,7 @@ export class RoamHud extends Calls {
 
   update(dt) {
     const s = this.s, c = s.me.car, o = s.app.opt; this.k++; const v = Math.abs(c.vx) < 0.3 && c.speed < 0.5 ? 0 : c.kmh * (o.unit === 'mph' ? 0.6214 : 1); set(this.spd, String(Math.round(v))); set(this.gear, c.reverse ? 'R' : s.jobs?.race && !s.jobs.race.go ? 'N' : String(c.gear + 1)); const r = clamp(c.rpm / c.d.red, 0, 1); this.rev.style.transform = `scaleX(${r.toFixed(3)})`; this.dash.classList.toggle('red', r > 0.93); if (!this.nosb.hidden) this.nos.style.transform = `scaleX(${c.nos.toFixed(3)})`;
-    const a = Math.abs(deg(c.beta)), on = a > 9 && a < 110 && c.speed > 5 && !s.me.land.air; this.dash.classList.toggle('drift', on); if (on) { set(this.ang, Math.round(a) + '°'); this.need.setAttribute('stroke-dasharray', `${clamp(a / 70, 0, 1) * 100} 100`); }
+    const [on, a, what] = tiltOf(c, s.me.def.bike, s.me.land.air); this.dash.classList.toggle('drift', on); if (on) { set(this.ang, Math.round(a) + '°'); if (this.what !== what) { this.what = what; this.ang.dataset.t = what; } this.need.setAttribute('stroke-dasharray', `${clamp(a / 70, 0, 1) * 100} 100`); }
     const D = s.score, p = D?.pending ?? 0; this.sc.classList.toggle('live', p > 40); if (p > 40) { set(this.run, '+' + fmt(D.run)); set(this.mult, '×' + D.mult); } if (this.k % 2 === 0) this.mini.draw(); this.fade(dt);
   }
 }

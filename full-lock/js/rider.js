@@ -31,7 +31,7 @@ export class Rider {
         .replace('#include <color_fragment>', `vec3 mk = ${tx ? 'texture2D(uMask, vT).rgb' : 'vC.rgb'}; diffuseColor.rgb = vK < .5 ? mix(mix(uSuit, uTrim, mk.g), vec3(.014, .015, .017), mk.b) * mk.r : vK < 1.5 ? mix(uHelm, vec3(.75), mk.g) : vK < 2.5 ? vec3(.006, .007, .01) : vK < 3.5 ? vec3(.5) : vec3(.016);`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM.y;');
     };
     const bones = d.bones.map(() => new THREE.Bone()); this.pose3 = new Pose(bones, bones.map(() => new THREE.Matrix4())); const g = this.mesh = new THREE.SkinnedMesh(d.geo.skin, m); g.bindMode = THREE.DetachedBindMode; g.bind(this.pose3, new THREE.Matrix4()); g.frustumCulled = false; g.castShadow = !!o.shadow; g.receiveShadow = !!o.selfShadow; this.group.add(g);
-    this.s = { side: 0, tuck: 0, sit: 0, foot: 0, roll: 0, look: 0, stand: 0, fall: 0, nod: 0 }; this.eye = V(); this.head = 1; this.t = 0;
+    this.s = { side: 0, tuck: 0, sit: 0, foot: 0, roll: 0, look: 0, stand: 0, fall: 0, nod: 0 }; this.eye = V(); this.head = 1; this.t = 0; this.F = { on: false, k: 0 };
   }
   dress(s) { if (!this.d) return; const c = s.livery.colors[3] ?? '#c8101e'; this.u.uSuit.value.set(s.rider?.suit ?? this.K.suit); this.u.uTrim.value.set(s.rider?.trim ?? c); this.u.uHelm.value.set(s.rider?.helmet ?? c); }
   // Angles of the body: forward, to the left, turned to the left.
@@ -63,9 +63,23 @@ export class Rider {
       if (down > 0.001) an.lerp(t1.set(sg * (0.3 + R.seat[0] * 0.06), 0.105 + (view.tilt ?? 0) * 0.33, Math.max(R.seat[1] + 0.13, -0.16)), down); const kn = p['calf' + S], inside = clamp(lean * sg, 0, 1), kp = this.kp ??= V(); kp.set(K.knee[0] * sg * (1 + (sport ? inside * 3.4 : inside)), K.knee[1], K.knee[2]).normalize(); bend(hipJ, an, L.k1, L.k2, kp, kn);
       d1.subVectors(kn, hipJ).normalize(); d2.subVectors(an, kn).normalize(); h1.crossVectors(d1, d2); if (h1.lengthSq() < 1e-5) h1.set(-1, 0, 0); h1.normalize(); aim(L.leg, L.legH, d1, h1, q['thigh' + S]); aim(L.calf, L.legH, d2, h1, q['calf' + S]); this.child('toe' + S, 'foot' + S); q['toe' + S].copy(fq);
     }
+    // the figure sits on the sprung frame; in a fall it lets go of it
+    const F = this.F, gone = c?.down > 0 && c.why ? 1 : 0; for (const o of [view.lean, view.pop, view.body]) o.updateMatrix(); m1.copy(view.lean.matrix).multiply(view.pop.matrix).multiply(view.body.matrix).decompose(this.group.position, this.group.quaternion, t1); if (gone || F.k > 0.001) this.tumble(dt, c, view, gone);
     this.write();
+  }
+  // Thrown off: slides along where the bike was going, rolls over a few times, and is back in the saddle when the bike stands up.
+  tumble(dt, c, view, gone) {
+    const { F, at: A, p, q } = this, G = view.group; if (gone && !F.on) { const v = Math.hypot(c.wx, c.wz), hop = Math.min(4.2, 1 + (c.spill ?? 0) * 0.32); Object.assign(F, { on: true, k: 0, x: c.x, z: c.z, y: 0.75, vx: c.wx * 1.04, vz: c.wz * 1.04, vy: hop, a: v > 1 ? Math.atan2(c.wx, c.wz) : c.psi, roll: (c.side ?? 1) * 0.6, w: (c.side ?? 1) * Math.min(9, 2 + v * 0.32), t: 0 }); } if (!gone) F.on = false;
+    const back = gone && c.down < 0.5; F.k = clamp(F.k + (gone && !back ? dt / 0.16 : -dt / 0.42), 0, 1); F.t += dt; const v = Math.hypot(F.vx, F.vz); F.vy -= 9.81 * dt; F.y += F.vy * dt; const low = 0.15; if (F.y < low) { F.y = low; F.vy = Math.abs(F.vy) > 1.4 ? Math.abs(F.vy) * 0.3 : 0; const u = v > 0.01 ? Math.max(0, v - 7.5 * dt * (F.vy ? 3 : 1)) / v : 0; F.vx *= u; F.vz *= u; F.w *= Math.max(0, 1 - (1.4 + 3 * (1 - Math.min(1, v / 6))) * dt); } F.x += F.vx * dt; F.z += F.vz * dt; F.roll += F.w * dt;
+    if (v < 1.5 && F.y <= low) F.roll = damp(F.roll, Math.round(F.roll / Math.PI) * Math.PI, 4, dt); // comes to rest on the back or the front
+    // lying pose, feet first: spine along the way it slides, arms and legs loose
+    const k = smooth(0, 1, F.k), P = this.P ??= Object.fromEntries(this.names.map((b) => [b, [V(), Q()]])), T = this.T ??= Q(), al = F.a - c.psi; T.setFromAxisAngle(UP, al).multiply(q1.setFromAxisAngle(FWD, F.roll)).multiply(q2.setFromAxisAngle(RIGHT, -Math.PI / 2 + 0.04)); const fl = Math.min(1, v / 7) * Math.sin(F.t * 9), set = (b, x, y, z) => P[b][1].copy(T).multiply(q1.setFromEuler(e1.set(x, y, z))), link = (b, a) => P[b][0].copy(A[b]).sub(A[a]).applyQuaternion(P[a][1]).add(P[a][0]);
+    set('pelvis', 0, 0, 0); set('spine', 0.12, 0, 0); set('chest', 0.2, 0, 0); set('top', 0.24, 0, 0); set('neck', 0.35, 0, 0); set('head', 0.42, 0.15, 0); for (const S of ['L', 'R']) { const g = S === 'L' ? 1 : -1; set('clav' + S, 0.2, 0, g * 0.1); set('arm' + S, 0.15, 0, g * (0.75 + fl * 0.2)); set('fore' + S, 0.1 - 0.5, 0, g * (0.35 + fl * 0.25)); set('hand' + S, -0.4, 0, g * 0.3); set('thigh' + S, -0.25 + fl * g * 0.12, 0, g * 0.16); set('calf' + S, 0.3 + fl * g * 0.15, 0, g * 0.1); set('foot' + S, 0.1, 0, g * 0.1); set('toe' + S, 0.1, 0, g * 0.1); }
+    const dx = F.x - c.x, dz = F.z - c.z, s = Math.sin(c.psi), n = Math.cos(c.psi); P.pelvis[0].set(dx * n - dz * s, F.y + Math.abs(Math.sin(F.roll)) * 0.06, dx * s + dz * n); for (const [b, a] of CHAIN) link(b, a);
+    for (const b of this.names) { p[b].lerp(P[b][0], k); q[b].slerp(P[b][1], k); } this.group.position.multiplyScalar(1 - k); this.group.quaternion.slerp(q1.identity(), k); void G;
   }
   write() { const B = this.pose3.boneMatrices, k = this.d.s; this.names.forEach((b, i) => { const hide = (b === 'head' || b === 'neck') && !this.head; m1.makeRotationFromQuaternion(this.q[b]); const e = m1.elements, a = this.at[b], p = this.p[b], o = i * 16, z = hide ? 0 : k; for (let r = 0; r < 3; r++) { B[o + r] = e[r] * z; B[o + 4 + r] = e[4 + r] * z; B[o + 8 + r] = e[8 + r] * z; } for (let r = 0; r < 3; r++) B[o + 12 + r] = p.getComponent(r) - (hide ? 0 : e[r] * a.x + e[4 + r] * a.y + e[8 + r] * a.z); B[o + 3] = B[o + 7] = B[o + 11] = 0; B[o + 15] = 1; }); }
   dispose() { this.group.removeFromParent(); if (!this.d) return; this.mat.dispose(); this.pose3.dispose(); if (--this.d.refs <= 0) for (const g of Object.values(this.d.geo)) g.dispose(); }
 }
+const e1 = new THREE.Euler(), CHAIN = [['spine', 'pelvis'], ['chest', 'spine'], ['top', 'chest'], ['neck', 'top'], ['head', 'neck'], ...['L', 'R'].flatMap((s) => [['clav' + s, 'top'], ['arm' + s, 'clav' + s], ['fore' + s, 'arm' + s], ['hand' + s, 'fore' + s], ['thigh' + s, 'pelvis'], ['calf' + s, 'thigh' + s], ['foot' + s, 'calf' + s], ['toe' + s, 'foot' + s]])];
 const foot0 = (c) => (c ? c.in.brake > 0.1 : false);

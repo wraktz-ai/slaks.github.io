@@ -2,7 +2,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { Session } from './session.js';
 import { MeetHud, LINES } from './meethud.js';
-import { loadCar, CarView } from './carview.js';
+import { loadCar } from './carview.js';
+import { viewOf } from './bikeview.js';
 import { LampGlow, groundShadow, underglow } from './fx.js';
 import { DT, block, boxOf, collide, hitBlock, rating } from './physics.js';
 import { BAYS, ISLANDS, SPAWN, beyond, near } from './lotplan.js';
@@ -103,7 +104,7 @@ export class MeetSession extends Session {
   // Up close a car gets its full model and its paint in full size.
   async fine(e) {
     const { app } = this, q = app.q; if (q.small || e === this.me || e.rich) return; try { await loadCar(e.id, e.setup, false); } catch { return; } if (this.gone || this.eye?.e !== e || e.rich) return;
-    e.lite = e.view; const v = new CarView(e.def, e.setup, { small: false, tex: q.tex * 0.75, cheap: false, shadow: q.world.shadows }); e.rich = v; this.dress(e, v);
+    e.lite = e.view; const v = viewOf(e.def, e.setup, { small: false, tex: q.tex * 0.75, cheap: false, shadow: q.world.shadows }); e.rich = v; this.dress(e, v);
   }
   plain(e) { if (!e.rich) return; const v = e.rich; e.rich = null; this.dress(e, e.lite); e.lite = null; v.dispose(); }
   // Swaps the model a car is shown with.
