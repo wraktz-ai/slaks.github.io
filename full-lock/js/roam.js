@@ -46,7 +46,7 @@ export class RoamSession extends Session {
 
   // ---------- where everyone is ----------
   // Sets a car down at height y, or on the ground below it.
-  put(e, x, z, psi, y = null, v = 0) { e.car.reset(x, z, psi, v); e.land.drop(y ?? this.map.stand(x, z, -1e3, {}).h); e.trail.w = [{}, {}, {}, {}]; if (e.me) { this.camA = psi; this.cy = null; this.ck = 1; this.score?.drop(); this.tk = 1; this.zk = 0; this.stuck = 0; } }
+  put(e, x, z, psi, y = null, v = 0) { e.car.reset(x, z, psi, v); e.land.drop(y ?? this.map.stand(x, z, -1e3, {}).h); e.trail.w = [{}, {}, {}, {}]; if (e.me) { this.camA = psi; this.cy = null; this.ck = 1; this.score?.drop(); this.tk = 1; this.zk = 0; this.stuck = 0; this.kept = null; } }
   start() {
     const { cfg, set, map } = this; if (cfg.at) return cfg.at; if (set.from === 'last' && set.last?.length === 4 && set.last.every(Number.isFinite)) return set.last;
     const [, , [e, n], deg, y] = STARTS.find((s) => s[0] === set.from) ?? STARTS[0], p = map.spot(-e, n, -deg * Math.PI / 180, y ?? null); return [p.x, p.z, p.psi, p.y];
@@ -85,12 +85,21 @@ export class RoamSession extends Session {
     for (let i = 0; i < others.length; i++) for (let j = i + 1; j < others.length; j++) if (!others[i].away && !others[j].away && Math.abs(others[i].land.y - others[j].land.y) < 1.6) collide(others[i].car, others[j].car); this.jobs?.tick(DT); for (const o of others) { if (o.car.hit > 3 && Math.hypot(o.car.x - c.x, o.car.z - c.z) < 60) this.fx.sparks(o.car.hitX, o.q.y + 0.4, o.car.hitZ, o.car.wx, o.car.wz, 6); o.car.hit = 0; }
     this.traffic?.tick(DT); if (c.hit > 0.8) this.bump(c); if (this.bike) this.tales(c); this.score.update(DT, c, me.q, c.hit); for (const e of this.score.ev) this.event(e); this.score.ev.length = 0; c.hit = 0; c.rub = c.touch ? c.speed : c.rub * 0.93; c.touch = 0; this.T += DT;
   }
-  // With driving help on, the car follows the bends of the road by itself as long as nobody steers. In a street race it also slows for corners it could not make.
+  // With driving help on, the car follows the bends of the road, as it does in a race. With full help it also keeps its line once nobody has steered for a moment. In a street race it slows for corners it could not make instead.
   help(c, R) {
-    const k = c.opt.assist, v = c.speed, I = this.inp; if (!k || !I || v < 6 || (I.hand && !this.bike) || this.me.land.air || c.down > 0) return; const Ld = 4 + v * 0.42, t = (this._h ??= {}); let e, q;
-    if (R) { q = this.me.rq; R.t.fill(t, q.fi + Ld / R.t.step); e = clamp(wrapPi(Math.atan2(t.tx, t.tz) - Math.atan2(c.wx, c.wz)), -1, 1); } else { q = this.road; if (!q) return; const d = q.tx * c.wx + q.tz * c.wz >= 0 ? 1 : -1, i = q.fi + d * Ld / q.e.step; if (i < 3 || i > q.e.n - 4) return; this.map.fill(t, q.e, i); e = wrapPi(Math.atan2(d * t.tx, d * t.tz) - Math.atan2(c.wx, c.wz)); if (Math.abs(e) > 0.6) return; }
-    let a = c.ask(v * v * e / Ld, c.surf, 0.94) * (R ? 0.8 : 0.62) * k; if (a * I.steer < 0) a *= 1 - Math.abs(I.steer); c.in.steer = clamp(I.steer + a * (1 - 0.45 * Math.abs(I.steer)), -1, 1);
+    const k = c.opt.assist, v = c.speed, I = this.inp; if (!k || !I || v < 6 || (I.hand && !this.bike) || this.me.land.air || c.down > 0) return; const Ld = 4 + v * 0.42, t = (this._h ??= {}); let e, q, w = 0;
+    if (R) { q = this.me.rq; R.t.fill(t, q.fi + Ld / R.t.step); e = clamp(wrapPi(Math.atan2(t.tx, t.tz) - Math.atan2(c.wx, c.wz)), -1, 1); } else {
+      const H = (this.kept ??= { e: null, lat: 0, t: 0, h: 0, fi: 0 }); q = this.follow1(c, H); if (!q) { H.e = null; return; } const d = q.tx * c.wx + q.tz * c.wz >= 0 ? 1 : -1, i = q.fi + d * Ld / q.e.step; if (H.e !== q.e || Math.abs(I.steer) > 0.04) H.t = H.h = 0; H.e = q.e; H.fi = q.fi; H.t += DT;
+      if (i < 3 || i > q.e.n - 4) return; this.map.fill(t, q.e, i); e = wrapPi(Math.atan2(d * t.tx, d * t.tz) - Math.atan2(c.wx, c.wz)); if (Math.abs(e) > 0.6) return;
+      // The line to keep is the one the car is on when it runs along the road again, so a change of lanes is not undone.
+      if (k === 1) { w = Math.min(1, H.t * 2); if (!H.h && (H.t < 0.3 || Math.abs(c.wx * q.tz - c.wz * q.tx) > v * 0.03)) H.lat = clamp(q.lat, 1.1 - q.hw, q.hw - 1.1); else { H.h = Math.min(1, H.h + DT * 2); e += H.h * clamp(d * (H.lat - q.lat) / Ld * 0.5, -0.12, 0.12); } }
+    }
+    let a = c.ask(v * v * e / Ld, c.surf, 0.94) * (0.8 + 0.2 * w) * k; if (a * I.steer < 0) a *= 1 - Math.abs(I.steer); c.in.steer = clamp(I.steer + a * (1 - 0.45 * Math.abs(I.steer)), -1, 1);
     if (!R || k < 1 || I.hand) return; R.vA ??= new Racer(c, R.t, { skill: 1 }).v; const over = v / (R.vA[R.t.idx(Math.round(q.fi + (2 + v * 0.14) / R.t.step))] * 1.05) - 1; c.in.gas = over > 0 ? Math.min(I.gas, clamp(1 - over * 14, 0, 1)) : I.gas; c.in.brake = over > 0.03 ? Math.max(I.brake, clamp((over - 0.03) * 6, 0, 0.9)) : I.brake;
+  }
+  // The road being followed. A slip road that begins beside the car does not count until the car is on it.
+  follow1(c, H) {
+    const q = this.road; if (!H.e || q?.e === H.e) return q; const p = this.map.on(H.e, Math.round(H.fi), c.x, c.z, this._f ??= {}); return Math.abs(p.lat) < p.hw && p.fi > 3 && p.fi < H.e.n - 4 && Math.abs(p.y - this.me.land.y) < 2 ? p : q;
   }
   settle(e) {
     const L = e.land, c = e.car; L.step(DT, false, this.wetGrip ??= { rain: 0.84, mist: 0.96 }[this.set.sky] ?? 1); L.solid(); if (c.d.bike) c.fly = L.air > 0.05; else if (L.air > 0.05) c.slipF = c.slipR = 0;
