@@ -6,6 +6,7 @@ import { rng } from './util.js';
 
 // say: when you walk up, when you show respect, when you ask for a race.
 const boss = (id) => SERIES.find((s) => s.id === id).boss.look, plain = (color, rim, o = {}) => ({ design: 'none', colors: [color, '#111214', '#ffffff', '#ffd400'], finish: 'metallic', rim: ['stock', rim], wing: undefined, clean: 1, ...o });
+const biker = (id) => SERIES.find((s) => s.bike).ev.find((e) => e.who?.car === id).who.look;
 const RICH = [
   { name: 'Vivienne', car: 'phantom', look: plain('#101114', '#d3d6da', { finish: 'gloss' }), say: ['You may look. You may not lean on it.', 'Taste. How rare.', 'The Phantom does not race. But I do.'] },
   { name: 'Sterling', car: 'wraith', look: plain('#2b1240', '#d3d6da'), say: ['It does not accelerate. It wafts.', 'You are very kind.', 'Six hundred horses under all that leather. Try me.'] },
@@ -33,6 +34,9 @@ const LOCAL = [
   { name: 'Marlene', car: 'mustang', look: SERIES.find((s) => s.id === 'drag').ev[2].who.look, say: ['Best noodles are at the far end.', 'Aw, thanks!', 'Loser buys dinner.'] },
   { name: 'Rico', car: 'huracan', look: SERIES.find((s) => s.id === 'drag').ev[7].who.look, say: ['Loud paint, louder engine.', 'You get it. You get it.', 'Ten cylinders say no.'] },
   { name: 'Freja', car: 'gt3', look: boss('snow'), say: ['Warm out tonight. Only two degrees.', 'You have good eyes.', 'I will not brake. I am telling you now.'] },
+  { name: 'Suki', car: 'ssport', look: biker('ssport'), say: ['It leans further than your car does.', 'She heard that. She is blushing.', 'Watch my knee. That is your braking marker.'] },
+  { name: 'Hana', car: 'mt09', look: biker('mt09'), say: ['Front wheel? Optional.', 'Ha! Thank you.', 'Two wheels against you. Unfair, I know.'] },
+  { name: 'Uncle Taro', car: 'vespa', look: { colors: ['#c8102e', '#f2f2ee', '#f2f2ee', '#f2f2ee'], rim: ['stock', '#d9dadd'], suit: '#5b3a22' }, say: ['A hundred and fifty cubes of pure menace.', 'Good manners. Your mother did well.', 'A race? Let me finish my coffee.'] },
 ].filter((p) => CAR[p.car]);
 // The order bays fill up in. Every other one is left free for visitors.
 const SPOTS = ['A5', 'A7', 'B2', 'A9', 'C3', 'A11', 'B5', 'A3', 'C6', 'A13', 'B8', 'D5', 'C9', 'A15', 'D8', 'B10'];

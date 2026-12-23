@@ -98,7 +98,7 @@ const LAMP = { v: 'attribute float size; attribute vec3 color; varying vec3 vC; 
 export class LampGlow {
   constructor(view, lamp = '#fff4dc') {
     const p = [], c = [], s = [], find = (name, col, size) => { const h = name === 'head', D = view.def, X = D.W * 0.36, Y = D.H * 0.44, a = view.d.lamps[name] ?? D.lamp?.[name] ?? (view.bike ? null : [X, Y, h ? view.pr.nose(X, Y) : view.pr.tail(X, Y)]); if (!a) return; for (const k of a[0] < 0.045 ? [0] : [1, -1]) { p.push(k * a[0], a[1], a[2] + (h ? 0.12 : -0.1)); c.push(...col); s.push(size); } };
-    const B = view.bike; find('head', new THREE.Color(lamp).multiplyScalar(B ? 0.8 : 1).toArray(), B ? 0.85 : 1.5); find('tail', [1, 0.05, 0.03], B ? 0.6 : 0.8);
+    const B = view.bike; find('head', new THREE.Color(lamp).multiplyScalar(B ? 0.62 : 1).toArray(), B ? 0.7 : 1.5); find('tail', [1, 0.05, 0.03], B ? 0.6 : 0.8);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(s, 1));
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { H: { value: 800 }, lv: { value: new THREE.Vector2(1, 1) } }, vertexShader: LAMP.v, fragmentShader: LAMP.f }); this.mesh = new THREE.Points(g, this.m); this.mesh.renderOrder = 6; this.mesh.frustumCulled = false; this.mesh.userData.free = () => { g.dispose(); this.m.dispose(); }; view.body.add(this.mesh);
   }

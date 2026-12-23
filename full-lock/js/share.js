@@ -3,7 +3,7 @@ import { CAR } from './cars.js';
 import { stockSetup } from './carview.js';
 import { DESIGNS, FINISHES, FONTS, SHAPES, SPONSORS, defaultLivery } from './livery.js';
 import { KITS, RIMS, WINGS } from './carparts.js';
-import { PARTS, SWAPS } from './physics.js';
+import { SWAPS, partsOf } from './physics.js';
 import { clamp } from './util.js';
 
 export const MAX = 80, copy = (o) => JSON.parse(JSON.stringify(o));
@@ -28,20 +28,23 @@ export function clean(o) {
 }
 
 // ---------- whole cars ----------
-const LV = Object.keys(PARTS), KIT = ['front', 'sides', 'rear', 'hood', 'wide'], KIND = ['shape', 'spon', 'num', 'text'], SIDE = ['side', 'top', 'front', 'rear', 'wing'], k3 = (v) => Math.round((v ?? 0) * 1000);
+const LV = (id) => Object.keys(partsOf(CAR[id])), WEAR = ['suit', 'trim', 'helmet'], KIT = ['front', 'sides', 'rear', 'hood', 'wide'], KIND = ['shape', 'spon', 'num', 'text'], SIDE = ['side', 'top', 'front', 'rear', 'wing'], k3 = (v) => Math.round((v ?? 0) * 1000);
 const small = (d) => { const a = [KIND.indexOf(d.k), d.id === d.k ? 0 : d.id, SIDE.indexOf(d.p), (d.on ?? 0) | (d.m ? 4 : 0) | (d.fx ? 8 : 0), k3(d.x), k3(d.y), k3(d.s), k3(d.r), k3(d.w ?? 1), k3(d.o ?? 1), d.c ?? 0, d.t ?? 0, d.f ?? 0, d.ol ?? 0, d.bg ?? 0]; while (a.length > 10 && !a[a.length - 1]) a.pop(); return a; };
 const big = (a) => (Array.isArray(a) ? { k: KIND[a[0]], id: a[1] || KIND[a[0]], p: SIDE[a[2]], on: a[3] & 3, m: a[3] & 4, fx: a[3] & 8, x: a[4] / 1000, y: a[5] / 1000, s: a[6] / 1000, r: a[7] / 1000, w: a[8] / 1000, o: a[9] / 1000, c: a[10], t: a[11] || '', f: a[12], ol: a[13], bg: a[14] } : null);
 // The text stays under max characters: the smallest stickers are left out first. Picture stickers never leave the device.
 export async function packCar(id, s, max = 3000) {
   const L = s.livery; let D = L.decals.filter((d) => d.k !== 'img'); for (;;) {
-    const t = await squash([id, LV.map((k) => s.parts[k] ?? 0).join(''), s.swap ?? 0, [...KIT.map((k) => s.kit[k]), s.kit.wing, s.kit.roof], [s.rim.style, s.rim.color], s.caliper, [s.stance.height, s.stance.camber, s.stance.offset].map(k3), s.tint, s.lamp, s.smoke, s.glow ?? 0, [L.design, L.colors, L.finish, L.wing ?? 0, L.plate], D.map(small)]);
+    const t = await squash([id, LV(id).map((k) => s.parts[k] ?? 0).join(''), s.swap ?? 0, [...KIT.map((k) => s.kit[k]), s.kit.wing, s.kit.roof], [s.rim.style, s.rim.color], s.caliper, [s.stance.height, s.stance.camber, s.stance.offset].map(k3), s.tint, s.lamp, s.smoke, s.glow ?? 0, [L.design, L.colors, L.finish, L.wing ?? 0, L.plate], D.map(small), ...(s.rider ? [WEAR.map((k) => s.rider[k] ?? 0)] : [])]);
     if (t.length <= max || !D.length) return t; const by = D.map((d) => d.s * d.s * (d.w ?? 1)).sort((a, b) => a - b), cut = by[Math.floor(D.length * 0.2)]; D = D.filter((d) => d.s * d.s * (d.w ?? 1) > cut);
   }
 }
 // open: the car of a stranger, so words they wrote themselves are left out.
 export async function readCar(code, open) {
-  const o = await unsquash(code, 9000); if (!Array.isArray(o) || !has(CAR, o[0])) return null; const s = stockSetup(CAR[o[0]]), a = (v) => (Array.isArray(v) ? v : []), K = a(o[3]), R = a(o[4]), T = a(o[6]), P = a(o[11]);
-  LV.forEach((k, i) => { const v = +String(o[1])[i]; if (v > 0) s.parts[k] = Math.min(v, PARTS[k].lv.length - 1); }); if (has(SWAPS, o[2])) s.swap = o[2]; KIT.forEach((k, i) => { if (has(KITS[k], K[i])) s.kit[k] = K[i]; }); if (has(WINGS, K[5]) && (K[5] !== 'stock' || CAR[o[0]].stockWing)) s.kit.wing = K[5]; if (K[6] === 'carbon') s.kit.roof = 'carbon';
+  const o = await unsquash(code, 9000); if (!Array.isArray(o) || !has(CAR, o[0])) return null; const def = CAR[o[0]], PT = partsOf(def), s = stockSetup(def), a = (v) => (Array.isArray(v) ? v : []), K = a(o[3]), R = a(o[4]), T = a(o[6]), P = a(o[11]);
+  LV(o[0]).forEach((k, i) => { const v = +String(o[1])[i]; if (v > 0) s.parts[k] = Math.min(v, PT[k].lv.length - 1); });
+  // a motorcycle has no kits or rims to choose, but a rider with leathers and a helmet
+  if (def.bike) { s.rider = {}; WEAR.forEach((k, i) => { const c = hex(a(o[13])[i], null); if (c) s.rider[k] = c; }); s.rim.color = hex(R[1], s.rim.color); s.lamp = hex(o[8], s.lamp); s.smoke = hex(o[9], s.smoke); s.glow = hex(o[10], null); s.livery = clean({ design: 'none', colors: a(P[1]), finish: P[2] }); return { id: o[0], setup: s }; }
+  if (has(SWAPS, o[2])) s.swap = o[2]; KIT.forEach((k, i) => { if (has(KITS[k], K[i])) s.kit[k] = K[i]; }); if (has(WINGS, K[5]) && (K[5] !== 'stock' || CAR[o[0]].stockWing)) s.kit.wing = K[5]; if (K[6] === 'carbon') s.kit.roof = 'carbon';
   if (has(RIMS, R[0])) s.rim.style = R[0]; s.rim.color = hex(R[1], s.rim.color); s.caliper = hex(o[5], s.caliper); s.stance = { height: num(T[0] / 1000, 0, 0.07, 0), camber: num(T[1] / 1000, 0, 8, 1), offset: num(T[2] / 1000, 0, 0.05, 0) }; s.tint = num(o[7], 0, 1, 0.55); s.lamp = hex(o[8], s.lamp); s.smoke = hex(o[9], s.smoke); s.glow = hex(o[10], null);
   s.livery = clean({ design: P[0], colors: a(P[1]), finish: P[2], wing: P[3], plate: String(P[4] ?? '').replace(/[^\p{L}\p{N} .-]/gu, ''), decals: a(o[12]).map(big) }); s.livery.decals = s.livery.decals.filter((d) => d.k !== 'img' && !(open && d.k === 'text')); for (const d of s.livery.decals) if (d.k === 'num') d.t = d.t.replace(/[^\d]/g, ''); return { id: o[0], setup: s };
 }

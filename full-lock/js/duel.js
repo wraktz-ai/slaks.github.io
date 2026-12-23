@@ -6,7 +6,7 @@ import { MARKS } from './drag.js';
 import { Racer } from './ai.js';
 import { HZ } from './net.js';
 import { how } from './wire.js';
-import { FLAG, GEAR, numbers, ride } from './ride.js';
+import { FLAG, GEAR, numbers, poseOf, readPose, ride, tip } from './ride.js';
 import { DT } from './physics.js';
 import { clamp, damp, wrapPi } from './util.js';
 
@@ -44,9 +44,10 @@ export class RaceDuel extends Online(Session) {
   }
 
   // ---------- the other car ----------
-  packet() { const f = this.net.state(this); f[0] = 1; f[1] = R(this.now); f.push(this.me.lap); return f; }
+  // The first number is never 0: that is how the lot tells a race from driving about.
+  packet() { const f = this.net.state(this).slice(0, 12); f[0] = poseOf(this.me.car) || 1; f[1] = R(this.now); f.push(this.me.lap); return f; }
   feed(f, now) {
-    if (!numbers(f, 13, 13)) return; const F0 = this.far, t = f[1]; if (F0 && t <= F0.t) return; this.heard = now; const F = { t, x: clamp(f[2] / 100, -5000, 5000), z: clamp(f[3] / 100, -5000, 5000), psi: f[4] / 1000, vx: clamp(f[5] / 100, -60, 130), vy: clamp(f[6] / 100, -60, 60), r: clamp(f[7] / 1000, -9, 9), d: clamp(f[8] / 100, -1.2, 1.2), rpm: clamp(f[9] * 20, 0, 12000), slip: clamp(f[10] / 10, 0, 40), f: f[11], lap: clamp(R(f[12]), -2, 99), ax: 0 };
+    if (!numbers(f, 13, 13)) return; const F0 = this.far, t = f[1]; if (F0 && t <= F0.t) return; this.heard = now; const F = { t, x: clamp(f[2] / 100, -5000, 5000), z: clamp(f[3] / 100, -5000, 5000), psi: f[4] / 1000, vx: clamp(f[5] / 100, -60, 130), vy: clamp(f[6] / 100, -60, 60), r: clamp(f[7] / 1000, -9, 9), d: clamp(f[8] / 100, -1.2, 1.2), rpm: clamp(f[9] * 20, 0, 12000), slip: clamp(f[10] / 10, 0, 40), f: f[11], lap: clamp(R(f[12]), -2, 99), ax: 0, ...readPose(f[0]) };
     if (F0 && t - F0.t > 20 && t - F0.t < 400) F.ax = clamp((F.vx - F0.vx) / (t - F0.t) * 1000, -14, 12); this.far = F; if (!F0) return; const at = this.now, a = this.guess(F0, at), b = this.guess(F, at), e = this.err, d = [a[0] + e[0] - b[0], a[1] + e[1] - b[1], wrapPi(a[2] + e[2] - b[2])]; this.err = Math.hypot(d[0], d[1]) < 9 ? d : [0, 0, 0];
   }
   // Where it is at this moment of the race, going on (or back a little) from its last message.
@@ -75,15 +76,15 @@ export class DragDuel extends Online(DragSession) {
   lane(L, me, tap) { if (!me) { this.shadow(L); return; } super.lane(L, me, tap); if (L.ph === 'line' && this.green != null && this.clock - this.green > 9) this.leave(L, true); }
 
   // ---------- the other lane ----------
-  packet() { const L = this.me.L, c = L.c; return [1, this.now, PH.indexOf(L.ph), R((c.z - L.z0) * 100), R(c.vx * 100), R(c.rpm / 20), (c.in.gas > 0.2 ? FLAG.gas : 0) | (c.in.brake > 0.1 ? FLAG.brake : 0) | (c.nosOn ? FLAG.nos : 0) | (c.gear << GEAR), R(L.spin * 100), R(L.heat), R(c.slipR * 10)]; }
+  packet() { const L = this.me.L, c = L.c; return [poseOf(c) || 1, this.now, PH.indexOf(L.ph), R((c.z - L.z0) * 100), R(c.vx * 100), R(c.rpm / 20), (c.in.gas > 0.2 ? FLAG.gas : 0) | (c.in.brake > 0.1 ? FLAG.brake : 0) | (c.nosOn ? FLAG.nos : 0) | (c.gear << GEAR), R(L.spin * 100), R(L.heat), R(c.slipR * 10)]; }
   feed(f, now) {
-    if (!numbers(f, 10, 10)) return; const F0 = this.far, t = f[1], F = { t, ph: clamp(R(f[2]), 0, 4), z: clamp(f[3] / 100, -40, 2400), v: clamp(f[4] / 100, 0, 200), rpm: clamp(f[5] * 20, 0, 12000), f: f[6] | 0, spin: clamp(f[7] / 100, 0, 1), heat: clamp(f[8], 0, 130), slip: clamp(f[9] / 10, 0, 40), a: 0 }; if (F0 && (F.ph < F0.ph || (t >= 0 && t <= F0.t))) return; this.heard = now;
+    if (!numbers(f, 10, 10)) return; const F0 = this.far, t = f[1], F = { t, ph: clamp(R(f[2]), 0, 4), z: clamp(f[3] / 100, -40, 2400), v: clamp(f[4] / 100, 0, 200), rpm: clamp(f[5] * 20, 0, 12000), f: f[6] | 0, spin: clamp(f[7] / 100, 0, 1), heat: clamp(f[8], 0, 130), slip: clamp(f[9] / 10, 0, 40), a: 0, ...readPose(f[0]) }; if (F0 && (F.ph < F0.ph || (t >= 0 && t <= F0.t))) return; this.heard = now;
     if (F0 && F.ph > 2 && F0.ph > 2 && t - F0.t > 20 && t - F0.t < 400) F.a = clamp((F.v - F0.v) / (t - F0.t) * 1000, -12, 26); this.far = F; if (!F0) return; const d = this.guess(F0)[0] + this.ez - this.guess(F)[0]; this.ez = Math.abs(d) < 14 ? d : 0;
   }
   guess(F) { const s = F.ph > 2 ? clamp((this.now - F.t) / 1000, -0.3, LATE) : 0, z = F.z + F.v * s + F.a * s * s / 2; return [s < 0 ? Math.max(Math.min(0, F.z), z) : z, Math.max(0, F.v + F.a * s)]; }
   shadow(L) {
     const F = this.far, { c } = L, W = c.def.tyre; if (!F) { c.rpm = c.d.idle; c.wr = c.wf = c.slipR = 0; return; } const [z, v] = this.guess(F), run = F.ph > 2; this.ez *= 1 - 7 * DT; L.ph = !this.tree && run ? 'line' : PH[F.ph]; L.spin = F.spin; L.heat = F.heat; c.z = run ? Math.max(c.z, L.z0 + z + this.ez) : damp(c.z, L.z0 + z, 9, DT); c.x = L.lane; c.vx = v; c.gear = clamp(F.f >> GEAR, 0, c.d.vg.length - 1); c.rpm = damp(c.rpm, F.rpm, 16, DT);
-    c.in.gas = F.f & FLAG.gas ? 1 : 0; c.in.brake = F.f & FLAG.brake; c.nosOn = !!(F.f & FLAG.nos); c.wf = v; c.slipR = F.ph ? F.slip : 14 * F.spin; c.wr = F.ph ? v + F.slip : 17 * F.spin; c.slipF = 0; c.angF += v / W.rF * DT; c.angR += c.wr / W.rR * DT; c.dist += v * DT; c.boost = damp(c.boost, c.in.gas * 0.7, 3, DT); c.pitch = damp(c.pitch, clamp(-F.a * 0.0018, -0.035, 0.03), 6, DT); c.psi = 0;
+    c.in.gas = F.f & FLAG.gas ? 1 : 0; c.in.brake = F.f & FLAG.brake; c.nosOn = !!(F.f & FLAG.nos); c.wf = v; c.slipR = F.ph ? F.slip : 14 * F.spin; c.wr = F.ph ? v + F.slip : 17 * F.spin; c.slipF = 0; c.angF += v / W.rF * DT; c.angR += c.wr / W.rR * DT; c.dist += v * DT; c.boost = damp(c.boost, c.in.gas * 0.7, 3, DT); c.pitch = damp(c.pitch, clamp(-F.a * 0.0018, -0.035, 0.03), 6, DT); c.psi = c.r = 0; if (c.d.bike) tip(c, F, F.a, DT);
   }
 
   // ---------- who won ----------
