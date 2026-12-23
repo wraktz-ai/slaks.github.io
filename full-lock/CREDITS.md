@@ -150,6 +150,16 @@ Cut into short loops at steady revs, filtered and mixed.
 | [ferrari355underhood4.mp3](https://freesound.org/s/43484/) | enginemusic | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | [nascar24chevyrev2.mp3](https://freesound.org/s/43485/) | enginemusic | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | [aston pull away.wav](https://freesound.org/s/73748/) | tall.alex | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| [Single Cylinder Motorcycle](https://freesound.org/s/361407/) | richwise | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [hayabusa1.aif](https://freesound.org/s/49326/) | Heigh-hoo | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [hayabusa2.aif](https://freesound.org/s/49327/) | Heigh-hoo | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Kawasaki Ninja Burnout](https://freesound.org/s/428191/) | Hurry_Joe33 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [ducati_696_monster.wav](https://freesound.org/s/210532/) | Sclolex | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Harley Davidson Sportster - Idling with Engine Revs](https://freesound.org/s/502690/) | demodave | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Harley_01.wav](https://freesound.org/s/81068/) | allencote | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [motorbike crm 250 cc onboard ride pullaway.wav](https://freesound.org/s/148868/) | martian | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [S22-11 2-Stroke dirt bike; small motorcycle.wav](https://freesound.org/s/675214/) | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Vespa Driving](https://freesound.org/s/448130/) | derjuli | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 ## Tyres, crashes, crowd and tools
 
