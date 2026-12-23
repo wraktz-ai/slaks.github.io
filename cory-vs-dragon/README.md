@@ -11,7 +11,7 @@ On death you can Continue (same phase, full HP and items); continued runs do not
 - **Boss music:** replace `js/music.js` (base64 audio plus BPM and loop points).
 
 ## Code
-`core.js` canvas, font, input · `audio.js` music and synthesized SFX · `art.js` pixel art and arena · `attacks.js` bullet-hell engine · `cinema.js` the two ending cinematics (WebGL) · `game.js` states, turns, UI.
+`core.js` canvas, font, input · `audio.js` music and synthesized SFX · `art.js` pixel art and arena · `attacks.js` bullet-hell engine · `cinema.js` the two ending cinematics (WebGL: baked textures, volumetric fire and dust, bloom and light shafts) · `game.js` states, turns, UI.
 
 The boss theme was supplied by the project owner. All other art and sound is generated in code.
 

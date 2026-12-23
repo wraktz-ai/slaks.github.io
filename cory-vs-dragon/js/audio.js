@@ -140,8 +140,80 @@ const Sound = (() => {
     return Math.pow(1 - clamp(frac, 0, 1), 3);
   }
 
+  // Cinematic effects: layered synthesis through a long generated reverb.
+  let hall = null, wind = null;
+  function room() {
+    if (hall) return hall;
+    hall = ac.createGain();
+    const verb = ac.createConvolver(), len = ac.sampleRate * 3, ir = ac.createBuffer(2, len, ac.sampleRate), wet = ac.createGain();
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+    verb.buffer = ir; wet.gain.value = 0.45;
+    hall.connect(master); hall.connect(verb); verb.connect(wet); wet.connect(master);
+    return hall;
+  }
+  // one shaped, filtered noise burst or oscillator: {f: [from, to], d, v, a: attack, w: delay, type, q, osc, wob, pan}
+  function layer(o) {
+    const t = ac.currentTime + (o.w || 0), g = ac.createGain(), pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    let src, freq;
+    if (o.osc) { src = ac.createOscillator(); src.type = o.osc; freq = src.frequency; src.connect(g); }
+    else {
+      src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const f = ac.createBiquadFilter(); f.type = o.type || 'lowpass'; f.Q.value = o.q || 0.8; freq = f.frequency; src.connect(f); f.connect(g);
+    }
+    freq.setValueAtTime(o.f[0], t); freq.exponentialRampToValueAtTime(o.f[1], t + o.d);
+    if (o.wob) { // flutter in pitch: growls and flames
+      const l = ac.createOscillator(), lg = ac.createGain();
+      l.frequency.value = o.wob[0]; lg.gain.value = o.wob[1]; l.connect(lg); lg.connect(freq); l.start(t); l.stop(t + o.d);
+    }
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(o.v, t + (o.a || 0.01));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + o.d);
+    if (pan) { pan.pan.value = o.pan || 0; g.connect(pan); pan.connect(room()); } else g.connect(room());
+    src.start(t); src.stop(t + o.d + 0.05);
+  }
+  const CINE = {
+    reveal: [{ f: [200, 9000], d: 1.6, v: 0.5, a: 1.4 }, { osc: 'sine', f: [90, 28], d: 2.4, v: 0.8, w: 1.4 }, { type: 'highpass', f: [6000, 2000], d: 1.5, v: 0.25, w: 1.4 }],
+    riser: [{ type: 'bandpass', f: [150, 5000], q: 3, d: 2.4, v: 0.5, a: 2.3 }, { osc: 'sawtooth', f: [55, 440], d: 2.4, v: 0.08, a: 2.2 }],
+    roar: [{ osc: 'sawtooth', f: [95, 48], wob: [31, 22], d: 2.8, v: 0.3, a: 0.2 }, { osc: 'sawtooth', f: [143, 66], wob: [23, 30], d: 2.4, v: 0.18, a: 0.3 },
+      { type: 'bandpass', f: [700, 240], wob: [27, 180], q: 2, d: 3, v: 0.9, a: 0.25 }, { f: [260, 80], d: 3.2, v: 0.6, a: 0.1 }],
+    blast: [{ f: [500, 2600], wob: [13, 220], d: 3.2, v: 0.7, a: 0.5 }, { type: 'highpass', f: [3500, 5000], d: 3, v: 0.12, a: 0.6 }, { f: [140, 90], wob: [9, 40], d: 3.4, v: 0.7, a: 0.4 }],
+    wing: [{ f: [120, 650], d: 0.75, v: 0.9, a: 0.4, pan: -0.3 }, { f: [600, 90], d: 0.7, v: 0.7, w: 0.38, a: 0.05, pan: 0.3 }],
+    thud: [{ osc: 'sine', f: [95, 30], d: 0.8, v: 0.9 }, { f: [900, 90], d: 1.2, v: 0.6 }],
+    crash: [{ osc: 'sine', f: [70, 22], d: 2.6, v: 1 }, { f: [1400, 50], d: 2.8, v: 1 }, { type: 'bandpass', f: [2200, 500], d: 0.5, v: 0.35 },
+      ...[0.25, 0.4, 0.62, 0.95, 1.3].map((w, i) => ({ type: 'bandpass', f: [900 + i * 300, 300], q: 4, d: 0.25, v: 0.3, w, pan: i % 2 ? 0.6 : -0.6 }))],
+    purr: [{ osc: 'sawtooth', f: [52, 46], wob: [21, 9], d: 2.6, v: 0.13, a: 0.8 }, { f: [180, 130], wob: [21, 80], d: 2.6, v: 0.35, a: 0.8 }],
+    groan: [{ osc: 'sawtooth', f: [110, 38], wob: [7, 9], d: 3, v: 0.17, a: 0.5 }, { type: 'bandpass', f: [420, 160], q: 5, d: 3, v: 0.5, a: 0.6 }],
+    breathe: [{ type: 'bandpass', f: [380, 800], q: 1.5, d: 1.4, v: 0.35, a: 0.8 }, { type: 'bandpass', f: [700, 250], q: 1.5, d: 1.8, v: 0.3, w: 1.4, a: 0.3 }],
+    heart: [{ osc: 'sine', f: [62, 38], d: 0.22, v: 0.9 }, { osc: 'sine', f: [55, 34], d: 0.28, v: 0.65, w: 0.3 }],
+    sword: [{ osc: 'sine', f: [2350, 2300], d: 1.6, v: 0.16 }, { osc: 'sine', f: [3710, 3660], d: 1.1, v: 0.09 }, { type: 'highpass', f: [5000, 3000], d: 0.12, v: 0.4 },
+      { osc: 'sine', f: [2350, 2300], d: 0.9, v: 0.07, w: 0.22 }],
+    shimmer: [1319, 1760, 2093, 2637, 3136].map((f, i) => ({ osc: 'sine', f: [f, f * 1.004], d: 2.4, v: 0.055, a: 0.4, w: i * 0.16, pan: i / 2 - 1 })),
+    title: [{ osc: 'sine', f: [58, 29], d: 3, v: 0.9 }, { f: [300, 60], d: 2.5, v: 0.5 }, { osc: 'triangle', f: [146.8, 146.8], d: 4, v: 0.2, a: 0.1 }, { osc: 'triangle', f: [220, 220], d: 4, v: 0.14, a: 0.2 }]
+  };
+  function stopWind() {
+    if (!wind) return;
+    const w = wind; wind = null;
+    w.g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.3);
+    w.src.stop(ac.currentTime + 1.5); w.lfo.stop(ac.currentTime + 1.5);
+  }
+  function cine(name) {
+    if (!ac) return;
+    if (name === 'stop') return stopWind();
+    if (name === 'windOn') {
+      stopWind();
+      const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), depth = ac.createGain();
+      src.buffer = noiseBuf; src.loop = true; f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.7;
+      lfo.frequency.value = 0.17; depth.gain.value = 210; lfo.connect(depth); depth.connect(f.frequency);
+      g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.setTargetAtTime(0.22, ac.currentTime, 1);
+      src.connect(f); f.connect(g); g.connect(room()); src.start(); lfo.start();
+      wind = { src, g, lfo };
+      return;
+    }
+    for (const o of CINE[name] || []) layer(o);
+  }
+
   const api = {
-    paused: false, init, play, music, beat,
+    paused: false, init, play, music, beat, cine,
     pause(p) { api.paused = p; if (ac) p ? ac.suspend() : ac.resume(); },
     get volume() { return volume; },
     set volume(v) { volume = clamp(Math.round(v * 10) / 10, 0, 1); if (master) master.gain.value = muted ? 0 : volume; },
