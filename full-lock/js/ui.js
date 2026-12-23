@@ -3,7 +3,7 @@ import { h, icon, paint, set } from './dom.js';
 import { btn, iconBtn, trackMap } from './widgets.js';
 import { trackById } from './tracks.js';
 import { KINDS, EVENT } from './career.js';
-import { store } from './store.js';
+import { store, CAR } from './store.js';
 import { money } from './util.js';
 import * as MAIN from './screens.js';
 import { tuneScreen } from './tune.js';
@@ -11,13 +11,15 @@ import { paintScreen } from './editor.js';
 import { arrange } from './arrange.js';
 import { meet } from './lobby.js';
 import { roam, map } from './roampage.js';
+import { moto } from './moto.js';
 
-const SCREENS = { ...MAIN, tune: tuneScreen, paint: paintScreen, arrange, meet, roam, map };
+const SCREENS = { ...MAIN, tune: tuneScreen, paint: paintScreen, arrange, meet, roam, map, moto };
 const TIPS = ['Best tune in the tuning shop sets up your car at one press.', 'Tap the handbrake as you turn in. It kicks the tail out.', 'Steer into the slide and stay on the gas. The car will hold the angle.', 'Long slides build the chain. Links between corners keep it alive.', 'Brush the yellow poles for clipping points.', 'Swing from one side to the other for a switch bonus.', 'Riding close to the wall pays. Hitting it does not.', 'In a tandem chase, copy the angle of the car ahead and stay on its door.', 'Drag anywhere on the road view to look around the car.', 'A steering angle kit is the cheapest way to hold bigger slides.', 'Two or three laps of the park pay for your first set of tyres.', 'Lift off the gas to tighten your line. Add gas to widen it.', 'A diff makes the rear wheels spin together. Slides start sooner.'];
 
 const MEETTIPS = ['Park tidily in a free bay and people come to look at your car.', 'Hold the brake and floor it to light up the tyres on the spot.', 'Handbrake up and gas: the whole lot hears your engine.', 'Stop next to a car to look at it, give respect or ask for a race.', 'The skid pad at the far end is there to be used.', 'The crowd gets tired of the same trick. Park up for a while and come back.', 'Regulars never turn down a race.'];
 const ROAMTIPS = ['Tap the little map to open the big one. Pick a place and follow the blue line.', 'Traffic can be turned off, or up to rush hour, on the pause page.', 'Grip or Drift: one button changes how the car handles, even while you drive.', 'Pass close to other cars at speed for near-miss points.', 'Speed traps, drift zones, jumps and street races each pay for three stars.', 'Twenty-four red dolls are hidden around the bay. Some hang in the air.', 'Stop in a red ring to start a street race. The traffic clears off for it.', 'Take a ramp straight and level. Sideways landings end the jump.', 'Swimming is not a good idea, but the car comes back dry.', 'The reset button puts you back on the nearest road.'];
 const DRAGTIPS = ['Warm tyres grip best between 84 and 106 degrees.', 'Too many revs on the line and the tyres spin. Too few and the engine bogs down.', 'Watch the last amber. The green comes half a second later.', 'On a pro tree all three ambers light at once. Green follows in four tenths.', 'The needle climbs fastest in first gear. Be ready early.', 'Save the nitro for second gear, when the tyres can take it.', 'Tyres and weight win the first 60 feet. Power wins the rest.'];
+const BIKETIPS = ['Hold the arrow button and the gas for a wheelie. Ease off before you go over.', 'The arrow button and the brake lift the back wheel for a stoppie.', 'In the air the arrow button turns you over. Land with both wheels down.', 'A motorcycle needs a moment to tip in. Start the bend a little early.', 'Brake upright, then lean. A leaning tyre has little grip left for the brakes.', 'Better tyres let you lean further, and that is worth more than power.', 'Gas in the middle of a bend pushes you wide. Wait until you see the way out.', 'Fallen off? The rider is back on after a moment.', 'Knee down in a long bend builds the stunt chain as well as any wheelie.', 'A motocrosser hardly slows down on dirt and grass.'];
 export class UI {
   constructor(app) {
     this.app = app; this.root = document.getElementById('ui'); this.cur = null; this.stack = []; this.live = h('div.toasts', { role: 'status', 'aria-live': 'polite' }); document.body.append(this.live);
@@ -58,7 +60,7 @@ export class UI {
   pauseButtons() { const a = this.app, b = (n, l, f) => { const e = iconBtn(n, l, f); e.addEventListener('pointerdown', (x) => x.stopPropagation()); return e; }; return h('div.h-tr', a.session?.cfg.mode === 'drag' ? null : b('reset', 'Put the car back on the road', () => a.input.on.reset()), b('cam', 'Change camera', () => a.camera()), b('pause', 'Pause', () => a.pause())); }
   loader(cfg) {
     const t = trackById[cfg.track], e = cfg.event ? EVENT[cfg.event] : null, bar = h('i'), msg = h('p.ld-m'), k = KINDS[cfg.mode], line = cfg.rivals?.find((r) => r.line)?.line, foot = h('div.ld-b', h('div.ld-bar', bar), msg); let late = 0, quit; this.cur = { solid: true, el: h('div'), name: 'load' }; this.root.className = 'solid';
-    this.root.replaceChildren(h('div.ld', h('div.ld-map', trackMap(cfg.track, cfg.rev)), h('div.ld-t', h('p.ld-k', e ? `${e.series.name}: ${e.name}` : k.name), h('h1', t.name, h('i', { lang: 'ja' }, t.jp)), h('p.ld-p', `${t.place}${cfg.rev ? ', reversed' : ''}`), h('p.ld-tip', line ? `“${line}”` : ((T) => T[Math.floor(Math.random() * T.length)])(cfg.mode === 'drag' ? DRAGTIPS : cfg.mode === 'meet' ? MEETTIPS : cfg.mode === 'roam' ? ROAMTIPS : TIPS), line ? h('small', cfg.rivals.find((r) => r.line).name) : null)), foot));
+    this.root.replaceChildren(h('div.ld', h('div.ld-map', trackMap(cfg.track, cfg.rev)), h('div.ld-t', h('p.ld-k', e ? `${e.series.name}: ${e.name}` : k.name), h('h1', t.name, h('i', { lang: 'ja' }, t.jp)), h('p.ld-p', `${t.place}${cfg.rev ? ', reversed' : ''}`), h('p.ld-tip', line ? `“${line}”` : ((T) => T[Math.floor(Math.random() * T.length)])(cfg.mode === 'drag' ? DRAGTIPS : cfg.mode === 'meet' ? MEETTIPS : CAR[cfg.car ?? store.d.cur].bike && (cfg.mode !== 'roam' || Math.random() < 0.5) ? BIKETIPS : cfg.mode === 'roam' ? ROAMTIPS : TIPS), line ? h('small', cfg.rivals.find((r) => r.line).name) : null)), foot));
     // On a poor connection the page says so and offers a way out; the back button always works.
     const step = async (p, m) => { if (step.off) throw new Error('stopped'); clearTimeout(late); late = setTimeout(() => { set(msg, 'Slow connection. Still trying.'); if (foot.children.length < 3) foot.append(btn('Go back', quit, { kind: 'line', icon: 'back' })); }, 10000); bar.style.transform = `scaleX(${p})`; if (m) set(msg, m); await paint(); };
     step.gone = new Promise((_, no) => { step.quit = quit = () => { step.off = true; no(new Error('stopped')); }; }); step.gone.catch(() => {}); step.end = () => clearTimeout(late); return step;

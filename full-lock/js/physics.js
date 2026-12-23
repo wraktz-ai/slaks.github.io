@@ -88,16 +88,21 @@ export function derive(def, setup = {}, drift = false) {
   };
 }
 
+// Motorcycles have a scale of their own, fitted to laps of the simulation: the quicker one round a track has the higher number.
+const bikePace = (def, d) => { const g = Math.log(d.mu), pw = d.hp / d.kg * 1000; return 124 + 554 * g + 383 * g * g + 443 * pw / (pw + 50) + 88 * Math.log(d.top / 60) + (d.brake - 0.74 - def.tier * 0.022) * 80 + (0.22 - d.shift) * 50 + d.nosHp * 0.4; };
+// Seconds for a lap, the mean of the two test courses, straight from that number.
+export const bikeLap = (def, setup) => { const r = bikePace(def, derive(def, setup)) / 1000; return (Math.exp(4.1605 - 0.9948 * r + 0.2933 * r * r) + Math.exp(4.5325 - 1.2008 * r + 0.4288 * r * r)) / 2; };
 // One number for how quick a car is, used for matchmaking and the class badge.
 export function rating(def, setup) {
   const d = derive(def, setup), pw = d.hp / d.kg * 1000;
+  if (def.bike) return Math.round(clamp(bikePace(def, d), 100, 999));
   return Math.round(clamp(100 + 260 * Math.log(1 + pw / 130) + (d.mu - 1) * 520 + (d.brake - 1.1) * 90 + (d.downF + d.downR - 0.55) * 28 + (d.drive === 'AWD' ? 18 : 0) + d.nosHp * 0.12, 100, 999));
 }
 export const CLASSES = [['D', 0], ['C', 360], ['B', 440], ['A', 530], ['S', 640], ['X', 780]];
 export const klass = (r) => { let c = 'D'; for (const [k, v] of CLASSES) if (r >= v) c = k; return c; };
 export function stats(def, setup) {
   const d = derive(def, setup);
-  return { power: d.hp, weight: d.kg - 75, top: d.top * 3.6, zero: sprint(def, setup), grip: d.mu, lock: d.lock * 180 / Math.PI, rating: rating(def, setup), brake: d.brake, nm: d.nm, drift: clamp((d.lock / rad(62)) * 55 + clamp(d.hp / d.kg / 0.35, 0, 1) * 30 + d.diff * 5 + (d.drive === 'AWD' ? -12 : 0) + (d.bal > 0.48 ? 5 : 0), 5, 100) };
+  return { power: d.hp, weight: d.kg - 75, top: d.top * 3.6, zero: sprint(def, setup), grip: d.mu, lock: d.lock * 180 / Math.PI, rating: rating(def, setup), brake: d.brake, nm: d.nm, lean: (d.lean ?? 0) * 180 / Math.PI, quick: d.quick ?? 0, drift: clamp((d.lock / rad(62)) * 55 + clamp(d.hp / d.kg / 0.35, 0, 1) * 30 + d.diff * 5 + (d.drive === 'AWD' ? -12 : 0) + (d.bal > 0.48 ? 5 : 0), 5, 100) };
 }
 // Tyre force from slip, as a share of load. Peaks at a normalised slip of 1 and falls away gently so slides can be held.
 const grip = (s, fall) => (s < 1 ? s * (2 - s) : 1 - fall * (1 - 1 / (1 + (s - 1) * 0.4)));

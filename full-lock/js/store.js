@@ -7,7 +7,7 @@ import { FINISHES } from './livery.js';
 
 const KEY = 'fulllock.v1';
 export const OPT = { steer: 'pads', side: 0, assist: 1, autogas: false, manual: false, autotune: false, goal: 'drift', unit: 'kmh', cam: 0, master: 0.9, engine: 0.8, fx: 0.8, music: 0.5, quality: 'auto', shake: true, buzz: true, size: 1, see: 0.5, lay: {}, fps: 60, wide: true, sandbox: false, tilt: 1, name: 'DRIVER', vrv: 0, vrq: 1, vrc: 1, vrs: 1, vrh: 0 };
-export const newSetup = (def) => ({ ...stockSetup(def), tune: defaultTune(), own: { items: [], parts: {}, swaps: [] } });
+export const newSetup = (def) => ({ ...stockSetup(def), ...(def.bike ? { rider: {} } : {}), tune: defaultTune(), own: { items: [], parts: {}, swaps: [] } });
 const fresh = () => ({ v: 1, cash: 5000, cars: { ae86: newSetup(CAR.ae86) }, cur: 'ae86', stars: {}, lost: {}, best: {}, saved: [], opt: { ...OPT }, seen: {}, runs: 0, earned: 0 });
 
 // The first version drew its own wheels and wings. Those saves move to the nearest real wheel, and get the car's own wing back.
@@ -19,8 +19,8 @@ const modern = (def, m, b, now) => {
 // Fills gaps left by older saves so new fields always exist.
 const heal = (d) => {
   const f = fresh(), o = { ...f, ...d, opt: { ...OPT, ...d.opt } }; o.cars = {}; if (!o.opt.lay || typeof o.opt.lay !== 'object') o.opt.lay = {}; if (!o.lost || typeof o.lost !== 'object') o.lost = {};
-  for (const [id, s] of Object.entries(d.cars ?? {})) { if (!CAR[id]) continue; const b = newSetup(CAR[id]), m = { ...b, ...s }; for (const k of ['kit', 'rim', 'stance', 'tune', 'livery']) m[k] = { ...b[k], ...s[k] }; m.own = { items: s.own?.items ?? [], parts: s.own?.parts ?? { ...s.parts }, swaps: s.own?.swaps ?? [] }; m.livery.colors = b.livery.colors.map((c, i) => s.livery?.colors?.[i] ?? c); m.livery.decals = Array.isArray(m.livery.decals) ? m.livery.decals : []; modern(CAR[id], m, b, !!RIMS[s.rim?.style] || !s.rim); o.cars[id] = m; }
-  if (!Object.keys(o.cars).length) o.cars = f.cars; if (!o.cars[o.cur]) o.cur = Object.keys(o.cars)[0]; if (!isFinite(o.cash)) o.cash = 5000; return o;
+  for (const [id, s] of Object.entries(d.cars ?? {})) { if (!CAR[id]) continue; const b = newSetup(CAR[id]), m = { ...b, ...s }; for (const k of ['kit', 'rim', 'stance', 'tune', 'livery']) m[k] = { ...b[k], ...s[k] }; m.own = { items: s.own?.items ?? [], parts: s.own?.parts ?? { ...s.parts }, swaps: s.own?.swaps ?? [] }; m.livery.colors = b.livery.colors.map((c, i) => s.livery?.colors?.[i] ?? c); m.livery.decals = Array.isArray(m.livery.decals) ? m.livery.decals : []; if (b.rider) m.rider = { ...s.rider }; modern(CAR[id], m, b, !!RIMS[s.rim?.style] || !s.rim); o.cars[id] = m; }
+  if (!Object.keys(o.cars).some((k) => !CAR[k].bike)) o.cars = { ...f.cars, ...o.cars }; if (!o.cars[o.cur]) o.cur = Object.keys(o.cars)[0]; if (!isFinite(o.cash)) o.cash = 5000; return o;
 };
 
 class Store {
@@ -42,6 +42,8 @@ class Store {
     this.save();
   }
   get opt() { return this.d.opt; } get cash() { return this.d.cash; } get def() { return CAR[this.d.cur]; } get setup() { return this.d.cars[this.d.cur]; }
+  // The car and the motorcycle used last. There is always a car; the other one is null until the first motorcycle is bought.
+  kind(bike) { const own = Object.keys(this.d.cars).filter((k) => !!CAR[k].bike === !!bike), last = !!this.def?.bike === !!bike ? this.d.cur : this.d[bike ? 'lastBike' : 'lastCar']; return own.includes(last) ? last : own[0] ?? null; }
   owned(id) { return !!this.d.cars[id]; }
   // Money. In sandbox mode everything is free.
   can(n) { return this.opt.sandbox || this.d.cash >= n; }
@@ -49,10 +51,13 @@ class Store {
   earn(n) { this.d.cash += Math.round(n); this.d.earned += Math.round(n); this.save(); }
   buyCar(id, setup) { if (this.owned(id) || !this.spend(CAR[id].price)) return false; this.addCar(id, setup); return true; }
   // A car won with parts on it keeps them.
-  addCar(id, setup, use = true) { this.d.cars[id] = setup ? { ...newSetup(CAR[id]), ...structuredClone(setup), own: { items: [...Object.entries(setup.kit).map(([g, k]) => `${g}:${k}`), `rim:${setup.rim.style}`, `finish:${setup.livery.finish}`, ...(setup.glow ? ['glow:on'] : [])], parts: { ...setup.parts }, swaps: [] } } : newSetup(CAR[id]); if (use) this.d.cur = id; this.save(); }
-  pick(id) { if (this.owned(id)) { this.d.cur = id; this.save(); } }
+  addCar(id, setup, use = true) { this.d.cars[id] = setup ? { ...newSetup(CAR[id]), ...structuredClone(setup), ...(CAR[id].bike ? { rider: {} } : {}), own: { items: [...Object.entries(setup.kit).map(([g, k]) => `${g}:${k}`), `rim:${setup.rim.style}`, `finish:${setup.livery.finish}`, ...(setup.glow ? ['glow:on'] : [])], parts: { ...setup.parts }, swaps: [] } } : newSetup(CAR[id]); if (use) this.use(id); this.save(); }
+  use(id) { this.d.cur = id; this.d[CAR[id].bike ? 'lastBike' : 'lastCar'] = id; }
+  pick(id) { if (this.owned(id)) { this.use(id); this.save(); } }
   sellPrice(id) { const s = this.d.cars[id]; if (!s) return 0; let v = CAR[id].price * 0.6; for (const [k, l] of Object.entries(s.own.parts)) for (let i = 1; i <= l; i++) v += partPrice(CAR[id], k, i) * 0.4; return Math.round(v / 50) * 50; }
-  sell(id) { if (Object.keys(this.d.cars).length < 2 || !this.owned(id)) return 0; const v = this.sellPrice(id); delete this.d.cars[id]; if (this.d.cur === id) this.d.cur = Object.keys(this.d.cars)[0]; this.earn(v); return v; }
+  // The last car stays, so there is always something with a roof. Motorcycles can all go.
+  canSell(id) { return this.owned(id) && (!!CAR[id].bike || Object.keys(this.d.cars).filter((k) => !CAR[k].bike).length > 1); }
+  sell(id) { if (!this.canSell(id)) return 0; const v = this.sellPrice(id), b = !!CAR[id].bike; delete this.d.cars[id]; if (this.d.cur === id) this.use(this.kind(b) ?? this.kind(false)); this.earn(v); return v; }
   // Parts stay in the garage once bought, so levels can be swapped freely.
   partLevel(k) { return this.setup.parts[k] ?? 0; } partOwned(k) { return this.setup.own.parts[k] ?? 0; }
   partCost(k, lv) { let c = 0; for (let l = this.partOwned(k) + 1; l <= lv; l++) c += partPrice(this.def, k, l); return c; }
@@ -60,6 +65,8 @@ class Store {
   itemCost(key) { const i = key.indexOf(':'), g = key.slice(0, i), k = key.slice(i + 1), s = this.setup, st = stockSetup(this.def); if (s.own.items.includes(key)) return 0; if (g === 'rim') return st.rim.style === k ? 0 : RIMS[k].price; if (g === 'wing') return st.kit.wing === k ? 0 : WINGS[k].price; if (g === 'swap') return k === 'stock' ? 0 : SWAPS[k]; if (g === 'finish') return FINISHES[k].price; if (g === 'glow') return 1200; if (g === 'roof') return k === 'carbon' ? 1800 : 0; return KITS[g]?.[k]?.price ?? 0; }
   buyItem(key) { const c = this.itemCost(key); if (!this.spend(c)) return false; if (c || !this.setup.own.items.includes(key)) this.setup.own.items.push(key); this.save(); return true; }
   rating(id = this.d.cur) { return rating(CAR[id], this.d.cars[id]); }
+  // Records of cars and of motorcycles are kept apart.
+  key(mode, what, rev, bike = this.def.bike) { return `${mode}:${what}${rev ? 'r' : ''}${bike && mode !== 'stunt' ? '/b' : ''}`; }
   // Records: lower is better for times, higher for scores. Returns true for a new best.
   record(key, val, low, extra) { const b = this.d.best[key]; if (b && (low ? b.v <= val : b.v >= val)) return false; this.d.best[key] = { v: val, car: this.d.cur, ...extra }; this.save(); return true; }
 }

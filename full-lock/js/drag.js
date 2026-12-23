@@ -10,7 +10,7 @@ const flag = () => ({ rl: 0, clutch: 0, spin: 0, bog: 0, pw: 1 });
 
 // Engine speed for the best start, as a share of the redline. Big power on two wheels wants a gentle hand, small engines need every rev.
 export function launchPoint(d) {
-  const k = d.red * Math.PI / 30 / d.vg[0], push = d.nm * 1.06 * k * 0.88 / d.kg / 9.81, hold = d.muR * GRIP * (d.awdF ? 0.98 : 0.66), x = push / hold;
+  const k = d.red * Math.PI / 30 / d.vg[0], push = d.nm * 1.06 * k * 0.88 / d.kg / 9.81, hold = d.bike ? d.hook / 9.81 : d.muR * GRIP * (d.awdF ? 0.98 : 0.66), x = push / hold;
   return clamp(0.8 - 0.3 * smooth(0.75, 2.4, x) + (d.turbo > 0.2 ? 0.03 : 0), 0.46, 0.8);
 }
 // Where the next gear starts to pull harder than this one.

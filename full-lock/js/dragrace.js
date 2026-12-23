@@ -15,7 +15,7 @@ export class DragSession extends Session {
   // Works out the perfect run for this car, and how strong the other car has to be to meet its target time.
   prepare() {
     const { me, others, cfg, dist: D } = this; this.best = shiftPoints(me.car.d); this.lp = launchPoint(me.car.d); this.ideal = run(me.def, this.std, D).et; if (!others.length) cfg.times = SOLO.map((k) => Math.round(this.ideal * k * 1000) / 1000); this.wide = [1, 1.2, 1.45][Math.round(this.app.opt.assist * 2)] ?? 1;
-    for (const o of others) { const s = o.skill ?? 0.5, slack = 1 - s; o.lq = -0.12 * slack; o.off = -0.07 * slack; const want = cfg.par ?? this.ideal * (cfg.edge ?? 1.02), et = (pw) => run(o.def, o.setup, D, { pw, lq: o.lq, miss: () => o.off }).et; let a = 0.35, b = 3; for (let k = 0; k < 11; k++) { const m = Math.sqrt(a * b); if (et(m) > want) a = m; else b = m; } o.pw = Math.sqrt(a * b); }
+    for (const o of others) { const s = o.skill ?? 0.5, slack = 1 - s; o.lq = -0.12 * slack; o.off = -0.07 * slack; const near = this.ideal * (cfg.edge ?? 1.02), want = cfg.par == null ? near : cfg.give ? clamp(near, cfg.par, cfg.par * cfg.give) : cfg.par, et = (pw) => run(o.def, o.setup, D, { pw, lq: o.lq, miss: () => o.off }).et; let a = 0.35, b = 3; for (let k = 0; k < 11; k++) { const m = Math.sqrt(a * b); if (et(m) > want) a = m; else b = m; } o.pw = Math.sqrt(a * b); }
   }
 
   reset() {
@@ -96,7 +96,7 @@ export class DragSession extends Session {
   // The time slip.
   slip() {
     const { me, others, cfg, dist } = this, L = me.L, o = others[0], O = o?.L; if (O && O.et == null) { const left = Math.max(0, dist - (O.c.z - O.z0)), est = (left / Math.max(12, O.c.vx * 1.08)) || 0; O.et = (O.t0 != null ? this.clock - O.t0 : 0) + est; O.v = O.c.vx * 1.02; O.end = this.clock + est; }
-    const side = (x) => ({ rt: x.rt, et: x.foul ? null : x.et, v: x.v, at: { ...x.at }, foul: x.foul }), win = !L.foul && (!O || L.end < O.end), gap = O && !L.foul ? O.end - L.end : null; return { mode: 'drag', cfg, dist, me: side(L), ot: O ? { ...side(O), name: o.name, id: o.id } : null, win, gap, lengths: gap == null ? 0 : gap * (gap > 0 ? O.v : L.v) / 4.5, perfect: this.perfect, shifts: Math.max(1, me.car.gear), how: L.how, ideal: this.ideal };
+    const side = (x) => ({ rt: x.rt, et: x.foul ? null : x.et, v: x.v, at: { ...x.at }, foul: x.foul }), win = !L.foul && (!O || L.end < O.end), gap = O && !L.foul ? O.end - L.end : null; return { mode: 'drag', cfg, dist, me: side(L), ot: O ? { ...side(O), name: o.name, id: o.id } : null, win, gap, bike: !!me.def.bike, lengths: gap == null ? 0 : gap * (gap > 0 ? O.v : L.v) / (me.def.bike ? 2.2 : 4.5), perfect: this.perfect, shifts: Math.max(1, me.car.gear), how: L.how, ideal: this.ideal };
   }
 
   // ---------- each frame ----------

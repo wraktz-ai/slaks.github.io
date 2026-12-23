@@ -49,28 +49,32 @@ export const bikeClass = (Car) => class Bike extends Car {
     // feet push it backwards at a walking pace
     if (this.reverse) { if (gas > 0.1 || brk < 0.1) this.reverse = false; else { back = brk; brk = 0; } } else if (brk > 0.2 && gas < 0.1 && Math.abs(this.vx) < 0.3 && !fly) { this.rev += dt; if (this.rev > 0.3) this.reverse = true; } else this.rev = 0;
     // ---- tipping over ----
+    const S = this.strip; let hang = 0; // S: a standing start on the drag strip, see drag.js
+    if (S && S.clutch > 0) { hang = S.rl * S.clutch; S.clutch = Math.max(0, S.clutch - dt / 1.05); }
     this.s = clamp(u.steer, -1, 1); const surf = this.off ? lerp(this.surf, Math.max(this.surf, 0.85), d.dirt * 0.85) : this.surf, grip = d.mu * surf, hug = d.rubber * surf, most = this.pull(v, surf), pushed = clamp(Math.abs(this.ax) / Math.max(1, hug * G * 1.1), 0, 0.98), room = Math.sqrt(1 - pushed * pushed * 0.8), lifted = clamp(Math.abs(this.up) / 0.25, 0, 1);
     const want = fly ? 0 : this.s * most * room * lerp(1, 0.3, lifted), tip = fly ? this.s * 0.55 + this.lean * 0 : Math.atan(want / G) * WIDE * smooth(1.2, 4.5, v), w0 = 7.4 * d.quick * lerp(1, 0.72, smooth(18, 75, v)) * (fly ? 0.45 : 1), wb = this.wob > 0.01 ? Math.sin(this.dist * 0.9 + (this.wt = (this.wt ?? 0) + dt * 34)) * this.wob * 0.09 : 0; this.wob *= 1 - 2.6 * dt;
     this.leanV += ((tip + wb - this.lean) * w0 * w0 - this.leanV * 1.9 * w0) * dt; this.lean = clamp(this.lean + this.leanV * dt, -1.35, 1.35);
     // ---- engine and gearbox ----
-    if (this.shiftT > 0) this.shiftT -= dt; const vg = d.vg[this.gear], x = Math.abs(this.wr) / vg, free = this.shiftT > 0, target = free ? d.idle + (d.red - d.idle) * gas * 0.8 : clamp(Math.max(x * d.red, d.idle + gas * (d.red * 0.36) * (1 - smooth(0, 9, Math.abs(this.wr)))), d.idle, d.red * 1.03);
+    if (this.shiftT > 0) this.shiftT -= dt; const vg = d.vg[this.gear], x = Math.abs(this.wr) / vg, free = this.shiftT > 0, target = free ? d.idle + (d.red - d.idle) * gas * 0.8 : clamp(Math.max(x * d.red, hang, d.idle + gas * (d.red * 0.36) * (1 - smooth(0, 9, Math.abs(this.wr)))), d.idle, d.red * 1.03);
     this.rpm = damp(this.rpm, target, free ? 11 : 40, dt); const xr = this.rpm / d.red; this.limiter = xr > 0.985 && !free; if (this.limiter) this.cut = 0.03; else if (this.cut > 0) this.cut -= dt; this.boost = 0; this.lastGas = gas;
-    let T = d.torque(Math.max(xr, 0.12)) * gas; this.nosOn = false; if (u.nos > 0.3 && d.nitro && this.nos > 0 && gas > 0.3 && !fly) { this.nosOn = true; this.nos = Math.max(0, this.nos - dt / (2.6 + d.nitro)); T += d.nosHp * 745.7 / Math.max(this.rpm * Math.PI / 30, 350); } if (this.cut > 0 || this.shiftT > 0) T = 0;
+    let T = d.torque(Math.max(xr, 0.12)) * gas; this.nosOn = false; if (u.nos > 0.3 && d.nitro && this.nos > 0 && gas > 0.3 && !fly) { this.nosOn = true; this.nos = Math.max(0, this.nos - dt / (2.6 + d.nitro)); T += d.nosHp * 745.7 / Math.max(this.rpm * Math.PI / 30, 350); } if (S) T *= S.pw * (1 - S.bog); if (this.cut > 0 || this.shiftT > 0) T = 0;
     const k = (d.red * Math.PI / 30) / vg, eb = gas < 0.05 && !free ? d.nm * 0.07 * xr * k : 0; let F = T * k * 0.9;
     // ---- what the rear tyre can take while the bike is leaned over ----
     const ayN = Math.abs(this.ay) / Math.max(1, grip * G), left = Math.sqrt(Math.max(0.06, 1 - Math.min(1, ayN) ** 2)), cu = Math.cos(this.up), su = Math.sin(this.up), xg = d.b * cu - d.h * su, yg = d.h * cu + d.b * su; // where the weight is, seen from the rear wheel
     const hold = m * hug * G * left * clamp(d.a / d.WB + Math.max(0, this.ax) * d.h / (G * d.WB), 0.4, 1) * (this.up > 0.03 ? 1.15 : 1), raw = F; let spin = 0; if (F > hold) { spin = (F - hold) / m; F = this.opt.tcs ? hold : hold * 0.86; } if (this.opt.tcs) spin *= 0.12;
     // the front wheel comes up when the push is stronger than the weight; the rider's aid keeps it on the road unless the button is held
     const level = m * G * Math.max(0.05, xg) / yg, pop = trick && gas > 0.12 && v > 1.2 && !fly, nose = trick && brk > 0.25 && gas < 0.3 && (v > 4 || this.up < -0.08) && !fly; if (!pop && this.up < 0.02 && A > 0) F = Math.min(F, lerp(F, level * 0.99, Math.min(1, A * 1.6)));
+    // on the strip the rider keeps the front wheel just off the ground; too many revs and it climbs
+    if (S) { F = Math.min(F, level * (0.99 - 0.04 * Math.min(3, S.spin))); this.up = damp(this.up, v > 0.5 ? clamp((S.spin - 0.3) * 0.055, 0, 0.42) + (gas > 0.5 && raw > level ? 0.03 : 0) : 0, 7, dt); this.upV = 0; }
     // ---- wheelie and stoppie ----
     if (fly) { const roll = trick ? (gas - brk) * 7.2 : (gas - brk) * 0.8; this.flipV = damp(this.flipV, trick ? roll : roll - wrapPi(this.flip) * 3.2, trick ? 7 : 5, dt); this.flip += this.flipV * dt; this.up = damp(this.up, 0, 3, dt); this.upV = 0; this.flown += dt; }
     else {
       if (this.flown > 0) { const e = wrapPi(this.flip), n = Math.round((this.flip - e) / (Math.PI * 2)); if (this.flown > 0.35 && (Math.abs(e) > rad(58) || Math.abs(this.lean) > 0.95)) { this.fall(e > 0 ? 'back' : 'front', 3); } else if (n) this.tale = { t: 'flip', n: Math.abs(n), back: n > 0 }; if (this.flown > 0.3) this.up = clamp(e, -0.3, 0.9); this.flip = this.flipV = this.flown = 0; if (this.down > 0) return; }
-      const I = d.arm * d.arm + 0.16; let acc = 0; if (pop || this.up > 0.001) { const free0 = (F / m * yg - G * xg) / I + (pop ? 9 * gas * (1 - smooth(0.05, 0.5, this.up)) : 0), aim = pop ? lerp(rad(14), d.even - rad(2.5) + Math.sin(this.dist * 0.05) * rad(2.5), Math.sqrt(gas)) : 0, held = (aim - this.up) * (pop ? 20 : 34) - this.upV * (pop ? 8 : 11); acc = lerp(free0 - this.upV * 1.6, held, clamp(A * (brk > 0.2 ? 0.8 : 1), 0, 1)) - brk * 9; }
+      const I = d.arm * d.arm + 0.16; let acc = 0; if (S) acc = 0; else if (pop || this.up > 0.001) { const free0 = (F / m * yg - G * xg) / I + (pop ? 9 * gas * (1 - smooth(0.05, 0.5, this.up)) : 0), aim = pop ? lerp(rad(14), d.even - rad(2.5) + Math.sin(this.dist * 0.05) * rad(2.5), Math.sqrt(gas)) : 0, held = (aim - this.up) * (pop ? 20 : 34) - this.upV * (pop ? 8 : 11); acc = lerp(free0 - this.upV * 1.6, held, clamp(A * (brk > 0.2 ? 0.8 : 1), 0, 1)) - brk * 9; }
       else if (nose || this.up < -0.001) { const goal = nose ? -rad(30) * Math.min(1, brk * 1.15) * smooth(1.5, 6, v) : 0, free1 = (-brk * d.stop * 1.12 * d.h + G * d.a) / I * -1 * -1; acc = lerp(-(brk * d.stop * 1.15 * d.h - G * d.a) / I * (nose ? 1.5 : 1), (goal - this.up) * 26 - this.upV * 9, clamp(A, 0.35, 1)) + free1 * 0; }
-      const was = this.up; this.upV += acc * dt; this.up += this.upV * dt; if (was > 0 && this.up <= 0 || was < 0 && this.up >= 0 || (!pop && !nose && Math.abs(this.up) < 0.004)) { if (Math.abs(this.upV) > 1.1) this.thud = Math.abs(this.upV); this.up = this.upV = 0; }
+      const was = this.up; this.upV += acc * dt; this.up += this.upV * dt; if (S) this.upV = 0; else if (was > 0 && this.up <= 0 || was < 0 && this.up >= 0 || (!pop && !nose && Math.abs(this.up) < 0.004)) { if (Math.abs(this.upV) > 1.1) this.thud = Math.abs(this.upV); this.up = this.upV = 0; }
       if (this.up > rad(82)) { this.fall('loop', 2); return; } if (this.up < -rad(62)) { this.fall('over', 4); return; }
-      if (this.up > 0.06) { const calm = G * Math.max(-0.1, xg) / yg + 1.2; F = Math.min(F, m * calm); }
+      if (this.up > 0.06 && !S) { const calm = G * Math.max(-0.1, xg) / yg + 1.2; F = Math.min(F, m * calm); }
     }
     this.held = this.up > rad(9) ? this.held + dt : this.up < -rad(7) ? this.held - dt : 0;
     // ---- brakes ----

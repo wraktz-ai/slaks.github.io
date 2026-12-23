@@ -6,7 +6,7 @@ import { defaultTune, partsOf, rating } from './physics.js';
 import { DESIGNS, SPONSORS } from './livery.js';
 import { clamp, lerp, rng } from './util.js';
 
-// kind: race | drift | tandem | time. r: recommended rating. pay: prize for three stars the first time. pace: how hard the field pushes.
+// kind: race | drift | tandem | time | drag | stunt. r: recommended rating. pay: prize for three stars the first time. pace: how hard the field pushes.
 export const SERIES = [
   { id: 'lot', pace: 0.8, name: 'Lot Rats', jp: '駐車場', track: 'park', blurb: 'Cones, cheap tyres and no witnesses.', boss: { name: 'Daiki', car: 'ae86', line: 'You park here now? Prove it.', look: { design: 'panda', colors: ['#f4f4f1', '#141518', '#e0102c', '#ffd400'], rim: ['m:ae86', '#e8e3d2'] } }, ev: [
     { name: 'First Smoke', kind: 'drift', r: 264, pay: 5000 }, { name: 'Trolley Dash', kind: 'race', laps: 3, n: 3, r: 270, pace: 0.78, pay: 6000 }, { name: 'Wrong Way Round', kind: 'drift', rev: 1, r: 285, pay: 7000 }, { name: 'Daiki’s Lot', kind: 'tandem', boss: 1, r: 295, skill: 0.25, pay: 10000 }] },
@@ -36,6 +36,21 @@ export const SERIES = [
     { name: 'Number Three', kind: 'drag', pro: 1, d: 804.67, r: 650, skill: 0.75, pay: 64000, who: { name: 'Rico', car: 'huracan', line: 'Half a mile. Now it gets honest.', look: { design: 'spine', colors: ['#9acd1e', '#14151a', '#ffffff', '#ff7a00'], wing: 'gt' } } },
     { name: 'Number Two', kind: 'drag', pro: 1, d: 402.34, r: 730, skill: 0.84, pay: 90000, who: { name: 'Vesper', car: 'p720', line: 'You will be racing my tail lights.', look: { design: 'camo', colors: ['#14151a', '#5b3df5', '#39d5ff', '#ffffff'], wing: 'mega', finish: 'satin' } } },
     { name: 'Kaminari', kind: 'drag', boss: 1, pro: 1, d: 804.67, r: 830, skill: 0.92, pay: 180000 }] },
+  // Two wheels: a ladder of its own for motorcycles, open from the first day too. lv: how far up it is, which sets how good the field is. par: the rival's time on the strip.
+  { id: 'moto', side: 1, bike: 1, pace: 0.855, name: 'Two Wheels', jp: '単車', track: 'sakura', blurb: 'Leathers on, visor down. The same roads look narrower from up here.', boss: { name: 'Kaze', car: 'panigale' }, ev: [
+    { name: 'Learner Plates', kind: 'stunt', track: 'park', r: 400, pay: 4000, who: { name: 'Uncle Taro', car: 'vespa', line: 'Front wheel up, head down. Then we talk about racing.' } },
+    { name: 'Ton-Up Club', kind: 'race', track: 'minami', laps: 2, n: 3, r: 420, lv: 0, pace: 0.83, pay: 6000 },
+    { name: 'Morning Post', kind: 'time', track: 'sakura', laps: 2, r: 440, pay: 8000 },
+    { name: 'Container Hop', kind: 'stunt', track: 'harbor', r: 470, pay: 10000 },
+    { name: 'Knee Down', kind: 'race', track: 'sakura', rev: 1, laps: 2, n: 4, r: 500, lv: 2, pay: 13000 },
+    { name: 'Green Means Go', kind: 'drag', track: 'strip', d: 402.34, r: 535, par: 11.5, skill: 0.4, pay: 16000, who: { name: 'Hana', car: 'mt09', line: 'Three cylinders. Two wheels, sometimes one.', look: { colors: ['#ffd400', '#111214', '#ffffff', '#ffd400'], rim: ['stock', '#1a1b1e'], suit: '#23262c' } } },
+    { name: 'Suki', kind: 'race', boss: 1, track: 'harbor', laps: 3, n: 1, r: 570, lv: 3, skill: 0.66, pace: 0.89, pay: 22000, who: { name: 'Suki', car: 'ssport', line: 'Beat me and she is yours. I will want her back.', look: { colors: ['#f2f2ee', '#111214', '#c8102e', '#e23a7a'], rim: ['stock', '#e23a7a'], suit: '#e8e9ec', finish: 'pearl' } } },
+    { name: 'Sky Over Mojave', kind: 'stunt', track: 'canyon', r: 610, pay: 26000 },
+    { name: 'Night Flight', kind: 'race', track: 'neon', laps: 2, n: 5, r: 650, lv: 5, pay: 32000 },
+    { name: 'Desert Clock', kind: 'time', track: 'canyon', rev: 1, laps: 2, r: 690, pay: 36000 },
+    { name: 'Half a Mile', kind: 'drag', pro: 1, track: 'strip', d: 804.67, r: 720, par: 15.5, skill: 0.7, pay: 42000, who: { name: 'Mateo', car: 'h2r', line: 'It has a blower. You have courage. Let us see which is quicker.', look: { colors: ['#c9ccd0', '#161616', '#2f7a00', '#37b400'], suit: '#101114' } } },
+    { name: 'Full House', kind: 'race', track: 'canyon', laps: 2, n: 5, r: 750, lv: 6, pay: 50000 },
+    { name: 'Kaze', kind: 'race', boss: 1, track: 'sakura', laps: 3, n: 1, r: 800, lv: 7, skill: 0.92, pay: 100000, who: { name: 'Kaze', car: 'panigale', line: 'Forty years they told me this road belongs to cars.', look: { colors: ['#14151a', '#c9a24a', '#c9a24a', '#c9a24a'], rim: ['stock', '#c9a24a'], suit: '#101114', finish: 'satin' } } }] },
 ];
 export const EVENTS = SERIES.flatMap((s, si) => s.ev.map((e, i) => ({ ...e, id: `${s.id}${i + 1}`, series: s, si, i, track: e.track ?? s.track, rev: !!e.rev })));
 export const EVENT = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
@@ -51,25 +66,29 @@ export const payout = (e, got, had) => { const f = [0, 0.5, 0.75, 1], first = Ma
 // Points for one, two and three stars, per lap, and how many laps a drift event runs.
 const GOALS = { park: [5, 12, 25], minami: [9, 22, 44], sakura: [12, 28, 55], harbor: [11, 26, 50], neon: [10, 22, 40], canyon: [18, 40, 70], snow: [20, 45, 80] }, DLAPS = { park: 3, minami: 2, harbor: 2, snow: 2 };
 export const driftLaps = (id) => DLAPS[id] ?? 1;
+// The same for tricks on a motorcycle, measured with test riders who use a third, two thirds and nearly all of the straights.
+const TRICKS = { park: [1000, 2500, 4500], minami: [3000, 7500, 14000], sakura: [4500, 10000, 17000], harbor: [3500, 9000, 18000], neon: [5000, 11000, 18000], canyon: [12000, 30000, 60000], snow: [2000, 4500, 7500] };
+export const stuntGoals = (id, laps) => TRICKS[id].map((g) => Math.round(g * laps / 500) * 500);
 export const driftGoals = (id, laps, k = 1) => GOALS[id].map((g) => Math.round(g * laps * k * 2) * 500);
-export const KINDS = { race: { name: 'Race', jp: '勝負', icon: 'flag' }, drift: { name: 'Drift Run', jp: '単走', icon: 'wheel' }, tandem: { name: 'Tandem', jp: '追走', icon: 'swap' }, time: { name: 'Time Attack', jp: '計時', icon: 'clock' }, stunt: { name: 'Stunt Run', jp: '曲乗', icon: 'wheel' }, drag: { name: 'Drag', jp: 'ゼロヨン', icon: 'bolt' }, free: { name: 'Free Run', jp: '自由', icon: 'car' }, meet: { name: 'Car meet', jp: '集会', icon: 'car' }, roam: { name: 'Free roam', jp: '自由', icon: 'map' } };
+export const KINDS = { race: { name: 'Race', jp: '勝負', icon: 'flag' }, drift: { name: 'Drift Run', jp: '単走', icon: 'wheel' }, tandem: { name: 'Tandem', jp: '追走', icon: 'swap' }, time: { name: 'Time Attack', jp: '計時', icon: 'clock' }, stunt: { name: 'Stunt Run', jp: '曲乗', icon: 'up' }, drag: { name: 'Drag', jp: 'ゼロヨン', icon: 'bolt' }, free: { name: 'Free Run', jp: '自由', icon: 'car' }, meet: { name: 'Car meet', jp: '集会', icon: 'car' }, roam: { name: 'Free roam', jp: '自由', icon: 'map' } };
 
 // Turns a career event into the settings for one outing. Every loss in a row makes it a little kinder: rivals ease off, or the one-star mark comes closer.
 export function eventCfg(e, lost = 0) {
   const n = EVENTS.indexOf(e), c = { mode: e.kind, track: e.track, rev: e.rev, event: e.id, seed: n + 1, ease: Math.min(5, lost) };
-  if (e.kind === 'race') { c.laps = e.laps; c.rivals = rivals(e.boss ? 0 : e.n, e.r, n + 1, 0.34 + 0.075 * e.si); c.band = lerp(0.26, 0.16, e.si / 7); c.pace = e.pace ?? e.series.pace - (e.boss ? 0.015 : 0); if (e.boss) c.rivals.push(bossRival(e)); }
+  if (e.kind === 'race') { c.laps = e.laps; const lv = e.lv ?? e.si; c.rivals = rivals(e.boss ? 0 : e.n, e.r, n + 1, 0.34 + 0.075 * lv, e.series.bike); c.band = lerp(0.26, 0.16, lv / 7); c.pace = e.pace ?? e.series.pace - (e.boss ? 0.015 : 0); if (e.boss) c.rivals.push(bossRival(e)); }
   if (e.kind === 'time') c.laps = e.laps;
-  if (e.kind === 'drift') { c.laps = driftLaps(e.track); c.goals = driftGoals(e.track, c.laps); c.goals[0] = Math.round(c.goals[0] * (1 - 0.1 * c.ease) / 500) * 500; }
+  if (e.kind === 'drift' || e.kind === 'stunt') { c.laps = driftLaps(e.track); c.goals = (e.kind === 'stunt' ? stuntGoals : driftGoals)(e.track, c.laps); c.goals[0] = Math.round(c.goals[0] * (1 - 0.1 * c.ease) / 500) * 500; }
   if (e.kind === 'tandem') c.rivals = [bossRival(e)];
-  if (e.kind === 'drag') { c.dist = e.d; c.pro = !!e.pro; c.par = parTime(e.r, e.d) * lerp(1.045, 1.012, e.skill); c.boss = !!e.boss; const o = bossRival(e); o.boss = !!e.boss; c.rivals = [o]; }
+  // Motorcycles of one rating differ a lot on the strip, so there the rival waits a little for a slower one.
+  if (e.kind === 'drag') { c.dist = e.d; c.pro = !!e.pro; c.par = e.par ?? parTime(e.r, e.d) * lerp(1.045, 1.012, e.skill); if (e.series.bike) { c.edge = lerp(1.045, 1.012, e.skill); c.give = 1.2; } c.boss = !!e.boss; const o = bossRival(e); o.boss = !!e.boss; c.rivals = [o]; }
   return c;
 }
 // Stars for a finished outing.
 export function starsFor(r) {
   const c = r.cfg; if (c.mode === 'race') { const n = r.table.length; return n === 2 ? (r.place === 1 ? 3 : 0) : [3, 2, 1][r.place - 1] ?? 0; }
-  if (c.mode === 'drift') return c.goals.filter((g) => r.score >= g).length;
+  if (c.mode === 'drift' || c.mode === 'stunt') return c.goals.filter((g) => r.score >= g).length;
   if (c.mode === 'tandem') return r.win ? (r.sumMe - r.sumOt > 12 * (r.me.length / 2) ? 3 : 2) : 0;
-  if (c.mode === 'drag') { if (r.me.foul) return 0; if (!r.ot) return c.times.filter((t) => r.me.et <= t).length; return !r.win ? 0 : c.boss || r.lengths >= 4 ? 3 : r.lengths >= 2 ? 2 : 1; }
+  if (c.mode === 'drag') { if (r.me.foul) return 0; if (!r.ot) return c.times.filter((t) => r.me.et <= t).length; const L = r.lengths / (r.bike ? 2 : 1); return !r.win ? 0 : c.boss || L >= 4 ? 3 : L >= 2 ? 2 : 1; }
   if (c.mode === 'time') return r.best ? c.times.filter((t) => r.best <= t).length : 0; return 0;
 }
 
