@@ -1,6 +1,7 @@
 // How a car drives. Planar rigid body on two axles with combined-slip tyres, engine, gearbox and driver aids.
 // Body frame: vx forward, vy left, r = yaw rate (left positive). Runs at a fixed 120 steps a second and needs no DOM.
 import { clamp, lerp, smooth, damp, curve, rad, wrapPi } from './util.js';
+import { BIKE_ENGINES, BIKE_PARTS, bikeClass, deriveBike } from './bike.js';
 
 export const G = 9.81, DT = 1 / 120;
 
@@ -35,7 +36,7 @@ export const ENGINES = {
   M158: { name: '6.0 Twin Turbo V12', cyl: 12, hp: 720, nm: 1000, red: 6600, turbo: 0.32, kg: 260, voice: 'V12' },
   F140: { name: '6.3 V12 Hybrid', cyl: 12, hp: 950, nm: 900, red: 9200, turbo: 0, kg: 265, voice: 'V12' },
 };
-for (const k in ENGINES) { ENGINES[k].id = k; ENGINES[k].voice ??= k; }
+Object.assign(ENGINES, BIKE_ENGINES); for (const k in ENGINES) { ENGINES[k].id = k; ENGINES[k].voice ??= k; }
 // Engines that can be fitted to any car, with the crate price.
 export const SWAPS = { SR20: 9000, '13B': 14000, '2JZ': 24000, RB26: 26000, COYOTE: 28000, HEMI: 60000, N74: 95000, V10: 110000, V12: 160000 };
 
@@ -52,13 +53,16 @@ export const PARTS = {
   diff: { name: 'Differential', jp: 'デフ', fx: 'Traction, easier slides', cost: 0.025, base: 600, lv: ['Stock', '1.5-way', '2-way', 'Welded'] },
   nitro: { name: 'Nitro', jp: 'ニトロ', fx: 'Boost button', cost: 0.03, base: 900, lv: ['None', '50 Shot', '100 Shot', '200 Shot'] },
 };
-export const partPrice = (def, key, lv) => { const p = PARTS[key]; return Math.round((p.base + p.cost * Math.min(def.price, 400000)) * [0, 1, 2.1, 3.8, 6.2][lv] / 50) * 50; };
+// The parts that fit a car or a motorcycle.
+export const partsOf = (def) => (def.bike ? BIKE_PARTS : PARTS);
+export const partPrice = (def, key, lv) => { const p = partsOf(def)[key]; if (!p) return 0; return Math.round((p.base + p.cost * Math.min(def.price, 400000)) * [0, 1, 2.1, 3.8, 6.2][lv] / 50) * 50; };
 export const defaultTune = () => ({ gear: 0, bal: 0, bias: 0, steer: 0.5, boost: 0.5 });
 
 const HP = [1, 1.12, 1.26, 1.42, 1.62], TB = [1, 1.12, 1.27, 1.46], EC = [1, 1.04, 1.085, 1.14], KG = [1, 0.95, 0.9, 0.84];
 
 // Turns a car and its setup into the numbers the simulation runs on.
 export function derive(def, setup = {}, drift = false) {
+  if (def.bike) return deriveBike(def, setup, { ...defaultTune(), ...(setup.tune ?? {}) }, ENGINES);
   const p = setup.parts ?? {}, t = { ...defaultTune(), ...(setup.tune ?? {}) }, lv = (k) => p[k] ?? 0, sp = def.spec, st = setup.stance ?? {};
   const eng = ENGINES[setup.swap ?? sp.engine], base = setup.swap ? eng : sp, stockE = ENGINES[sp.engine];
   const mul = HP[lv('engine')] * TB[lv('turbo')] * EC[lv('ecu')] * lerp(0.96, 1.04, lv('turbo') || eng.turbo ? t.boost : 0.5);
@@ -102,7 +106,7 @@ const grip = (s, fall) => (s < 1 ? s * (2 - s) : 1 - fall * (1 - 1 / (1 + (s - 1
 const runs = new Map();
 export function sprint(def, setup = {}) {
   const key = JSON.stringify([def.id, setup.parts, setup.swap, setup.tune, setup.kit?.wing, setup.kit?.wide]); if (runs.has(key)) return runs.get(key);
-  const c = new Car(def, setup); let t = 0; c.in.gas = 1; while (c.kmh < 100 && t < 25) { c.step(); t += DT; } if (runs.size > 200) runs.clear(); runs.set(key, t); return t;
+  const c = make(def, setup); let t = 0; c.in.gas = 1; while (c.kmh < 100 && t < 25) { c.step(); t += DT; } if (runs.size > 200) runs.clear(); runs.set(key, t); return t;
 }
 
 let ID = 0;
@@ -252,6 +256,8 @@ export class Car {
     this.rollV += ((rT - this.roll) * kS - this.rollV * cS) * dt; this.roll += this.rollV * dt;
     this.pitchV += ((pT - this.pitch) * kS - this.pitchV * cS) * dt; this.pitch += this.pitchV * dt;
   }
+  // Steering that gives a wanted pull to the side: used by the computer drivers and the steering help.
+  ask(ay, grip = 1) { const x = clamp(ay / (this.d.muF * grip * G), -1, 1); return Math.sign(x) * (1 - Math.sqrt(1 - Math.abs(x))) * 0.98; }
   shift(n) { const g = clamp(this.gear + n, 0, this.d.vg.length - 1); if (g === this.gear || (n < 0 && Math.abs(this.vx) > this.d.vg[g] * 1.02)) return false; this.gear = g; this.shiftT = this.d.shift * (n > 0 ? 1 : 0.6); this.shifted = n; return true; }
 
   // Impulse at a world point. n points away from the obstacle; other is a second car or null for a wall.
@@ -277,6 +283,10 @@ export class Car {
     }
   }
 }
+
+export const Bike = bikeClass(Car);
+// Whatever a definition stands for: a car, or a motorcycle.
+export const make = (def, setup, drift, opt) => new (def.bike ? Bike : Car)(def, setup, drift, opt);
 
 // Boxes seen from above: centre, forward and left directions, half length and half width.
 export const block = (x, z, psi, hl, hw) => { const s = Math.sin(psi), k = Math.cos(psi); return { cx: x, cz: z, f: [s, k], l: [k, -s], hl, hw }; };

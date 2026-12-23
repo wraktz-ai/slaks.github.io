@@ -1,6 +1,7 @@
 // The garage: a photographed workshop with the current car in the middle and an orbiting camera.
 import * as THREE from '../vendor/three.module.min.js';
-import { CarView, loadCar } from './carview.js';
+import { loadCar } from './carview.js';
+import { viewOf } from './bikeview.js';
 import { panelUv, SCALE } from './carmesh.js';
 import { groundShadow, underglow } from './fx.js';
 import { hitPanel } from './livery.js';
@@ -24,7 +25,7 @@ export class Stage {
   async show(def, setup) {
     if (this.view?.def === def) { this.next = null; this.apply(setup); return; } const N = this.next = { def, setup }, slow = setTimeout(() => this.busy?.(true), 180);
     try { await loadCar(def.id, setup); } catch { if (this.next === N) { this.next = null; this.fail?.(def); } return; } finally { clearTimeout(slow); if (!this.next || this.next === N) this.busy?.(false); } if (this.next !== N) return; this.next = null; setup = N.setup;
-    if (this.view) { this.view.dispose(); this.scene.remove(this.view.group); } const { q } = this.app; this.view = new CarView(def, setup, { tex: q.stageTex, cheap: q.cheap, driver: false }); this.view.group.add(this.shade = groundShadow(this.app.r, this.view, q.world.shadows ? 0.86 : 0.92)); this.settle(); this.scene.add(this.view.group); this.gk = null; this.glow(setup); this.pop = 1; this.lights = -1; this.app.dirty = true;
+    if (this.view) { this.view.dispose(); this.scene.remove(this.view.group); } const { q } = this.app; this.view = viewOf(def, setup, { tex: q.stageTex, cheap: q.cheap, driver: false }); this.view.group.add(this.shade = groundShadow(this.app.r, this.view, q.world.shadows ? 0.86 : 0.92)); this.settle(); this.scene.add(this.view.group); this.gk = null; this.glow(setup); this.pop = 1; this.lights = -1; this.app.dirty = true;
   }
   apply(setup, fast) { if (this.next) { this.next.setup = setup; return; } if (!this.view) return; this.view.apply(setup, fast); if (!fast) this.glow(setup); }
   // On its own spot, straight. In a headset the car is turned and moved instead of the camera.
@@ -42,7 +43,7 @@ export class Stage {
   }
   // What part of the car is under a screen point? In a headset `aim` holds the ray of the hand that points.
   pick(x, y, W, H) {
-    const v = this.view; if (!v) return null; if (this.aim) this.ray.set(this.aim.o, this.aim.d); else this.ray.setFromCamera(new THREE.Vector2(x / W * 2 - 1, 1 - y / H * 2), this.cam); const hits = this.ray.intersectObjects([...v.body.children.filter((o) => o.name === 'skin'), ...v.bolts.children.filter((o) => o.name === 'paint')], false), g = v.d.geo.paint;
+    const v = this.view; if (!v || v.bike) return null; if (this.aim) this.ray.set(this.aim.o, this.aim.d); else this.ray.setFromCamera(new THREE.Vector2(x / W * 2 - 1, 1 - y / H * 2), this.cam); const hits = this.ray.intersectObjects([...v.body.children.filter((o) => o.name === 'skin'), ...v.bolts.children.filter((o) => o.name === 'paint')], false), g = v.d.geo.paint;
     for (const h of hits) { if (h.object.name === 'skin') { const m = g.attributes.aM, wing = m.getW(h.face.a) > 0.5; if (wing && v.skins.u.uWing.value < 0.5) continue; const n = h.normal ?? h.face.normal, p = h.object.worldToLocal(h.point.clone()).multiplyScalar(SCALE); if (n.clone().transformDirection(h.object.matrixWorld).dot(this.ray.ray.direction) > 0.05) continue; return { panel: hitPanel(panelUv(p, n, wing, v.d, v.def), v.def) }; } if (!h.uv || !h.face || h.face.normal.clone().transformDirection(h.object.matrixWorld).dot(this.ray.ray.direction) > 0) continue; return { panel: hitPanel(h.uv, v.def) }; } return null;
   }
 }

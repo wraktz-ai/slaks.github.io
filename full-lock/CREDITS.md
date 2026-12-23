@@ -38,6 +38,36 @@ Fitted to the real wheelbase and size, split into parts and made lighter for pho
 | [LaFerrari 2013](https://sketchfab.com/3d-models/f94a48ce9200403f9b0d56a29a0661bf) | Ciasny | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [2020 Lamborghini Sian FKP37 [Texture Reupload]](https://sketchfab.com/3d-models/f59fafa2f66841988cd35a089c3067ca) | Hari | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
+## Motorcycles
+
+Fitted to size, split into frame, steering, fork and wheels, repaired where parts were missing, repainted, and made lighter for phones.
+
+| Title | By | Licence |
+| --- | --- | --- |
+| [VESPA](https://sketchfab.com/3d-models/bf3699774a564ecb9671146281859b41) | Stéphane Agullo | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Yz250](https://sketchfab.com/3d-models/127c9d767260468f821da3cba9d7db7e) | e-restrepo1114 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Honda CB500f Scrambler (Custom)](https://sketchfab.com/3d-models/a50d882468854f05bd559fe878914d54) | DenisM | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [yamaha yzf-r3 2017](https://sketchfab.com/3d-models/e346487f74504cc780a4aa6b92c5ee24) | e-restrepo1114 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Honda VFR 400](https://sketchfab.com/3d-models/2c5b7dfb22e94b3cbdd6abcba9aea222) | ROY | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Harley Davidson Iron 883 2018](https://sketchfab.com/3d-models/94c9d48a23a1407190e973001da63e50) | e-restrepo1114 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Three Cylinder Naked Street Bike](https://sketchfab.com/3d-models/0897a975845647919728095d117a6255) | Jamie Hamel-Smith | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Z1000 2014](https://sketchfab.com/3d-models/70cecfa5568347428c5ad72e9a156be9) | e-restrepo1114 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Suzuki Motorcycle](https://sketchfab.com/3d-models/f1ac66f82029492b9f1cb72e34787b6c) | 3d.tech | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Motorcycle [Ducati Super Sports]](https://sketchfab.com/3d-models/ee644039cc634ae88be57e68a83c4aeb) | Noah | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Yamaha R1](https://sketchfab.com/3d-models/0f70ad09622b427f81c3f3d2b7ab9755) | BOSTJAN | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [2016 Ducati XDiavel S](https://sketchfab.com/3d-models/46978b70448942bcaacfd4dd243ac98d) | everhard | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Ducati Panigale V4](https://sketchfab.com/3d-models/47f87e3d70f644289e34cbff91255d0c) | ROY | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [imola 750 for download](https://sketchfab.com/3d-models/432dbc519e0e4a5db5100fe71664ceaa) | anohito | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Kawasaki H2R](https://sketchfab.com/3d-models/6dde401e539c47be8ecd0faabb798df3) | BOSTJAN | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+## The rider
+
+Reshaped into a rider in padded leathers with new colours, boots and gloves, and given joints that can sit on every motorcycle.
+
+| Title | By | Licence |
+| --- | --- | --- |
+| [Racer Girl](https://sketchfab.com/3d-models/c64ba6f76a804c7f99563bfcef225f06) | Peter_D | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
 ## Traffic
 
 Fitted to size, made lighter, and given new paint. The city bus wears a livery made for this game.

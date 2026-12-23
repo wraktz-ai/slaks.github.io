@@ -1,3 +1,5 @@
+import { BIKES } from './bikes.js';
+
 // The garage: real cars at their real size. All lengths in metres; `s` runs from the front bumper back.
 //
 // L W H WB FO: length, width, height, wheelbase, front overhang. tyre: radius and width front/rear. out: how far out the tyres stand.
@@ -124,4 +126,5 @@ export const CARS = [
     hood: [[0.12, 0], [0.12, 0.4], [0.45, 0.6], [0.74, 0.5], [0.76, 0]], plate: { y: 0.32, back: 0.01 }, exhaust: [[0.38, 0.51, 0.06], [-0.38, 0.51, 0.06]], deck: 4.42, sit: [0.36, 0.86, 0.0] },
 ];
 for (const c of CARS) { c.tyre.r = c.tyre.rR; c.L = +c.L.toFixed(3); }
-export const CAR = Object.fromEntries(CARS.map((c) => [c.id, c]));
+// Everything that can be driven or ridden, by id. CARS stays cars only; motorcycles live in bikes.js.
+export const CAR = Object.fromEntries([...CARS, ...BIKES].map((c) => [c.id, c]));
