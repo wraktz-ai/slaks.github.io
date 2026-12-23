@@ -42,7 +42,7 @@ export function map(ui, a = {}) {
   }
   // ---- what is under the finger ----
   const route = (p) => { s.wayTo({ x: p.x, z: p.z, y: p.y, name: p.name, r: p.j?.kind === 'race' ? 7 : 16 }); draw(); }, jump = (p) => { const t = p.kind === 'job' ? s.jobs.spot(p.j) : (() => { const q = M.spot(p.x, p.z, p.psi ?? null, p.y ?? null); return [q.x, q.z, q.psi, q.y]; })(); s.travel(...t); go(); };
-  const enter = (p) => { const id = p.d.id; s.keep(); m.from = 'last'; store.save(); app.leave(id === 'strip' ? 'quick' : id, {}); };
+  const enter = (p) => { const id = p.d.id; s.keep(); m.from = 'last'; if (id === 'strip') (store.d.quick ??= {})[s.bike ? 'bmode' : 'mode'] = 'drag'; store.save(); app.leave(id === 'strip' ? 'quick' : id, {}); };
   const show = (p) => {
     sel = p; side.hidden = !p; draw(); if (!p) return; const j = p.j, hot = s.police?.hot, b = j && store.d.best['roam:' + j.id], shut = iconBtn('x', 'Close', () => show(null));
     side.replaceChildren(...[h('div.r-sh', h('small', j ? SORTS[j.kind].name : p.kind === 'door' ? 'Place' : p.kind === 'start' ? 'Part of the bay' : 'Your pin'), h('b', p.name), shut), j ? h('div.r-st', stars(m.stars[j.id] ?? 0, 3), h('span', b ? `Best ${value(j, b.v)}` : 'Not tried yet')) : null, h('p', j ? SORTS[j.kind].tip : p.d?.tip ?? 'Set off from here, or follow the line to it.'), j ? h('ol.r-goals', goalText(j).map((t, i, L) => h('li', stars(i + 1 + 3 - L.length, 3), t))) : null, j?.kind === 'race' ? h('p.r-pay', [j.loop ? `${j.laps} laps` : 'Sprint', j.n > 1 ? `${j.n} rivals` : 'One on one', `${money(j.pay)} for the win`].join(' · ')) : null,

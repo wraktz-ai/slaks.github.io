@@ -4,7 +4,7 @@ import { badge, btn, carPic, colours, seg } from './widgets.js';
 import { store, CAR } from './store.js';
 import { BIKES } from './bikes.js';
 import { EVENTS, SERIES, nextEvent } from './career.js';
-import { bars, heading } from './screens.js';
+import { bars, garage, heading } from './screens.js';
 import { FINISHES } from './livery.js';
 import { money } from './util.js';
 
@@ -22,6 +22,7 @@ export function bikeThumb(def, s) {
 
 // ---------- the page motorcycle mode starts from ----------
 export function moto(ui, a) {
+  if (!store.kind(true)) return garage(ui, { tab: 'moto', sel: 'cb500' }); // none in the garage yet
   const { app } = ui, mine = BIKES.filter((b) => store.owned(b.id)), si = SERIES.findIndex((s) => s.bike), ev = EVENTS.filter((e) => e.si === si), got = ev.reduce((n, e) => n + (store.d.stars[e.id] ?? 0), 0), nx = nextEvent(store.d.stars, ev), all = ev.every((e) => store.d.stars[e.id] > 0);
   let id = mine.some((b) => b.id === a.id) ? a.id : store.kind(true); const info = h('div.info'), row = h('div.mo-b', { role: 'radiogroup', 'aria-label': 'Your motorcycles' });
   // Looking around changes nothing: the motorcycle is taken once something is chosen.

@@ -52,7 +52,7 @@ class Store {
   buyCar(id, setup) { if (this.owned(id) || !this.spend(CAR[id].price)) return false; this.addCar(id, setup); return true; }
   // A car won with parts on it keeps them.
   addCar(id, setup, use = true) { this.d.cars[id] = setup ? { ...newSetup(CAR[id]), ...structuredClone(setup), ...(CAR[id].bike ? { rider: {} } : {}), own: { items: [...Object.entries(setup.kit).map(([g, k]) => `${g}:${k}`), `rim:${setup.rim.style}`, `finish:${setup.livery.finish}`, ...(setup.glow ? ['glow:on'] : [])], parts: { ...setup.parts }, swaps: [] } } : newSetup(CAR[id]); if (use) this.use(id); this.save(); }
-  use(id) { this.d.cur = id; this.d[CAR[id].bike ? 'lastBike' : 'lastCar'] = id; }
+  use(id) { for (const k of [this.d.cur, id]) if (CAR[k]) this.d[CAR[k].bike ? 'lastBike' : 'lastCar'] = k; this.d.cur = id; }
   pick(id) { if (this.owned(id)) { this.use(id); this.save(); } }
   sellPrice(id) { const s = this.d.cars[id]; if (!s) return 0; let v = CAR[id].price * 0.6; for (const [k, l] of Object.entries(s.own.parts)) for (let i = 1; i <= l; i++) v += partPrice(CAR[id], k, i) * 0.4; return Math.round(v / 50) * 50; }
   // The last car stays, so there is always something with a roof. Motorcycles can all go.
