@@ -90,7 +90,7 @@ function even(P, gap, s0 = 0, s1 = 0) {
 
 const CELL = 24, key = (i, j) => (i + 512) * 4096 + (j + 512);
 class Hash { constructor(c = CELL) { this.c = c; this.m = new Map(); } put(x, z, v) { const k = key(Math.floor(x / this.c), Math.floor(z / this.c)), a = this.m.get(k); if (a) a.push(v); else this.m.set(k, [v]); } at(x, z) { return this.m.get(key(Math.floor(x / this.c), Math.floor(z / this.c))); } each(x, z, r, f) { const a = Math.floor((x - r) / this.c), b = Math.floor((x + r) / this.c), c = Math.floor((z - r) / this.c), d = Math.floor((z + r) / this.c); for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const l = this.m.get(key(i, j)); if (l) for (const v of l) f(v); } } box(x0, z0, x1, z1, v) { for (let i = Math.floor(x0 / this.c); i <= Math.floor(x1 / this.c); i++) for (let j = Math.floor(z0 / this.c); j <= Math.floor(z1 / this.c); j++) { const k = key(i, j), a = this.m.get(k); if (a) a.push(v); else this.m.set(k, [v]); } } }
-const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [d, e] = P[j]; if ((b > z) !== (e > z) && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
+export const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [d, e] = P[j]; if ((b > z) !== (e > z) && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
 
 export class CityMap {
   constructor() { this.roads(); this.corners(); this.lines(); this.index(); this.slopes(); this.verges(); this.ground(); this.rails(); this.plots(); this.wood(); }
@@ -209,6 +209,18 @@ export class CityMap {
     }
     if (this.corner(x, z, o)) return this.bump(x, z, o); return this.bump(x, z, this.floor(x, z, o));
   }
+  // Is there a bridge or slip road under something at height y? Decks further overhead do not count.
+  over(x, z, y, o) {
+    o.n = null; o.kind = 'road'; o.grip = 1; const N = this.hN.at(x, z); if (N) for (const n of N) if (n.deck && n.y < y + 1.1 && n.y > y - 9 && (x - n.x) ** 2 + (z - n.z) ** 2 < n.rad * n.rad && inPoly(n.out, x, z)) { o.n = n; o.h = n.y; o.has = false; return true; }
+    let bd = 1e12, be = null, bi = 0; this.hE.each(x, z, 13, (v) => { const e = v[0], i = v[1], Y = e.Y[i]; if (!e.deck || Y > y + 1.1 || Y < y - 9) return; const dx = e.X[i] - x, dz = e.Z[i] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; be = e; bi = i; } }); if (!be) return false;
+    const q = this.on(be, bi, x, z, o.q ??= {}); if (Math.abs(q.lat) > be.hw + 0.6 || ((q.fi < 0.02 || q.fi > be.n - 1.02) && Math.abs(q.al) > 0.3)) return false; o.has = true; o.h = q.y; return true;
+  }
+  // What a wheel at height y rests on. Same answer as `under`, but it never jumps up to a deck overhead or falls through one.
+  stand(x, z, y, o = {}) { return this.over(x, z, y, o) ? this.bump(x, z, o) : this.under(x, z, null, o); }
+  // The nearest spot in a lane, facing along it: { x, z, y, psi, e }. psi picks the direction, y the level.
+  spot(x, z, psi = null, y = null, r = 60) {
+    let q = null; for (let k = r; k < 1600 && !q; k *= 2) q = this.near(x, z, y, k, {}, (e) => e.kind === 'ramp'); if (!q) return null; const e = q.e; let d = psi === null || Math.sin(psi) * q.tx + Math.cos(psi) * q.tz >= 0 ? 1 : -1; this.fill(q, e, clamp(q.fi, 1.5, e.n - 2.5)); const lat = d * (e.R.lanes.at(-1) ?? 0); return { x: q.x + q.tz * lat, z: q.z - q.tx * lat, y: q.y, psi: Math.atan2(d * q.tx, d * q.tz), e, d, fi: q.fi };
+  }
   // The pavement or verge that wraps round a junction corner. False when the point is not on one.
   corner(x, z, o) {
     const L = this.hN.at(x, z); if (L) for (const N of L) if (!N.deck && (y => Math.abs(x - N.x) < y && Math.abs(z - N.z) < y)(N.rad + 9)) for (const g of N.gaps) for (let i = 0; i < g.pts.length - 1; i++) {
@@ -241,6 +253,8 @@ export class CityMap {
     for (const N of this.nodes) if (N.deck) for (const g of N.gaps) { g.nx = g.pts.map((p, i) => { const a = g.pts[Math.max(0, i - 1)], b = g.pts[Math.min(g.pts.length - 1, i + 1)], x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1; return [z / l, -x / l]; }); const m = g.pts.length >> 1; if (inPoly(N.out, g.pts[m][0] + g.nx[m][0], g.pts[m][1] + g.nx[m][1])) g.nx = g.nx.map(([a, b]) => [-a, -b]); g.rim = g.pts.map(([x, z], i) => [x + g.nx[i][0] * 0.3, z + g.nx[i][1] * 0.3]); for (let i = 0; i < g.rim.length - 1; i++) wall(g.rim[i], g.rim[i + 1], N.y, N.y, 1.05, 'deck'); }
     // slip roads meet the street without a wall across it
     for (const N of this.nodes) if (!N.deck && N.arms.some((a) => a.e.deck)) for (const w of this.walls) if (w.kind === 'deck' && !w.off && (w.x0 - N.x) ** 2 + (w.z0 - N.z) ** 2 < (N.rad + 10) ** 2) w.low = 1;
+    // loose ends: where no other piece carries on
+    const at = new Map(), id = (x, z, y) => `${Math.round(x * 20)},${Math.round(z * 20)},${Math.round(y)}`; for (const w of this.walls) if (!w.low) for (const k of [id(w.x0, w.z0, w.ya), id(w.x1, w.z1, w.yb)]) at.set(k, (at.get(k) ?? 0) + 1); for (const w of this.walls) { w.e0 = at.get(id(w.x0, w.z0, w.ya)) === 1; w.e1 = at.get(id(w.x1, w.z1, w.yb)) === 1; }
   }
   // ---------- plots ----------
   // Boxes that stop a car: { x, z, r (turn), w (across), d (deep), h, y, ... }.
@@ -272,7 +286,8 @@ export class CityMap {
     this.pillars = []; for (const e of this.edges) if (e.deck) { const st = Math.round(30 / e.step); for (let i = Math.round(st / 2); i < e.n; i += st) { const y = e.Y[i]; if (y < 7.5) continue; let k = -1; for (const o of [0, 2, -2, 4, -4]) { const j = clamp(i + o, 0, e.n - 1); if (this.free(e.X[j], e.Z[j], 2.6, 2.6, 1)) { k = j; break; } } if (k < 0) continue; const g = Math.min(land(-e.X[k], e.Z[k]), 3.6), p = { x: e.X[k], z: e.Z[k], r: Math.atan2(e.TX[k], e.TZ[k]), w: e.kind === 'exp' ? 3.2 : 2, d: 2, h: y - 1.6 - g, y: g, e, i: k }; this.pillars.push(p); if (land(-p.x, p.z) > 0) this.solid(p); } }
     // stunt ramps: x, z, heading, length, width, height
     const kick = (e, n, deg, len, w, h) => { const a = deg * Math.PI / 180, x = -e, z = n, o = this.under(x, z, land(e, n) + 1, {}); return { x, z, s: -Math.sin(a), c: Math.cos(a), psi: -a, len, w, h, y: o.h }; };
-    this.ramps = [kick(120, -385, 90, 13, 6, 2.3), kick(236, -385, -90, 13, 6, 2.3), kick(980, -20, 0, 14, 7, 1.9), kick(980, -250, 180, 14, 7, 1.9), kick(1040, -130, 0, 17, 8, 3.6), kick(560, 300, 60, 13, 6, 2.6), kick(-560, 300, -20, 13, 6, 2.8), kick(800, -260, 40, 13, 6, 2.6), kick(420, -455, -90, 12, 5, 1.8)];
+    this.ramps = [kick(120, -372, 90, 13, 6, 2.3), kick(236, -400, -90, 13, 6, 2.3), kick(980, -20, 0, 14, 7, 1.9), kick(980, -250, 180, 14, 7, 1.9), kick(1040, -130, 0, 17, 8, 3.6), kick(560, 300, 60, 13, 6, 2.6), kick(-560, 300, -20, 13, 6, 2.8), kick(800, -260, 40, 13, 6, 2.6), kick(420, -455, -90, 12, 5, 1.8)];
+    for (const k of this.ramps) { const P = (u, o) => [k.x + k.s * u * k.len + k.c * o, k.z + k.c * u * k.len - k.s * o], H = (u) => k.h * u * u * (1.6 - 0.6 * u), w = k.w / 2; for (const s of [1, -1]) for (let i = 2; i < 7; i++) this.wall(P(i / 7, w * s), P((i + 1) / 7, w * s), k.y, k.y, H((i + 0.5) / 7) - 0.12, 'ramp'); this.wall(P(1, w), P(1, -w), k.y, k.y, k.h - 0.2, 'ramp'); this.walls.at(-1).nook = 1; }
   }
   // Trees stand in a fixed order, so slower phones can leave out the end of the list. Trunks stop a car.
   wood() {
@@ -284,7 +299,7 @@ export class CityMap {
       if (!fits(x, z)) continue; const high = land(-x, z) > 24 || z > 560, a = r(); put(x, z, high ? (a < 0.5 ? 'firA' : 'firB') : a < 0.44 ? 'jac' : a < 0.8 ? 'isl1' : 'firB', r());
     }
     // the park, and trees along the avenues
-    const G = this.parks.find((p) => p.kind === 'green'); this.street = []; const row = (e, gap, from) => { for (let i = Math.round(from / e.step); i < e.n - 3; i += Math.round(gap / e.step)) for (const s of [1, -1]) { const o = (e.hw + 1.25) * s; this.street.push({ x: e.X[i] + e.TZ[i] * o, z: e.Z[i] - e.TX[i] * o, y: e.Y[i] + 0.13, s: r(), kind: 'jac' }); } }; for (const e of this.edges) if (e.kind === 'ave' && e.a.city && e.b.city) row(e, 25, 14);
+    const G = this.parks.find((p) => p.kind === 'green'); this.street = []; const row = (e, gap, from) => { for (let i = Math.round(from / e.step); i < e.n - 3; i += Math.round(gap / e.step)) for (const s of [1, -1]) { const o = (e.hw + 1.25) * s; this.street.push({ x: e.X[i] + e.TZ[i] * o, z: e.Z[i] - e.TX[i] * o, y: e.Y[i] + 0.13, s: r(), kind: 'jac' }); } }; for (const e of this.edges) if (e.kind === 'ave' && e.a.city && e.b.city) row(e, 25, 14); for (const t of this.street) { t.rad = 0.16; this.hP.put(t.x, t.z, t); }
     this.garden = []; for (let k = 0; k < 400 && this.garden.length < 46; k++) { const e = lerp(G.e0 + 5, G.e1 - 5, r()), n = lerp(G.n0 + 5, G.n1 - 5, r()), ce = (G.e0 + G.e1) / 2, cn = (G.n0 + G.n1) / 2; if (Math.hypot(e - ce, n - cn) < 25 || Math.abs(e - ce) < 5 || Math.abs(n - cn) < 5 || this.garden.some((p) => Math.hypot(p.x + e, p.z - n) < 6)) continue; const t = { x: -e, z: n, y: this.floor(-e, n, {}).h, s: r(), kind: r() < 0.7 ? 'jac' : 'isl1', rad: 0.36 }; this.garden.push(t); this.hP.put(t.x, t.z, t); }
   }
   // Is there room for something of radius r here? Keeps off roads, junctions and other boxes.

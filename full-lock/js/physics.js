@@ -109,10 +109,11 @@ let ID = 0;
 export class Car {
   constructor(def, setup, drift = false, opt = {}) {
     this.id = ++ID; this.def = def; this.opt = { assist: 1, tcs: true, abs: true, auto: true, ...opt };
-    this.d = derive(def, setup, drift); this.I = this.d.kg * this.d.a * this.d.b * (0.98 - this.d.stiff * 0.06) + 60;
-    this.in = { steer: 0, gas: 0, brake: 0, hand: 0, nos: 0 };
+    this.retune(def, setup, drift);
+    this.in = { steer: 0, gas: 0, brake: 0, hand: 0, nos: 0 }; this.mud = 1; // how much loose ground holds the car back
     this.reset(0, 0, 0);
   }
+  retune(def, setup, drift) { this.d = derive(def, setup, drift); this.I = this.d.kg * this.d.a * this.d.b * (0.98 - this.d.stiff * 0.06) + 60; }
   reset(x, z, psi, v = 0) {
     Object.assign(this, { x, z, psi, y: 0, vx: v, vy: 0, r: 0, wf: v, wr: v, delta: 0, s: 0, gear: 0, rpm: this.d.idle, shiftT: 0, boost: 0, nos: 1, nosOn: false, ax: 0, ay: 0, beta: 0, dbeta: 0, aF: 0, aR: 0, slipR: 0, slipF: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, surf: 1, off: false, hit: 0, hitX: 0, hitZ: 0, reverse: false, rev: 0, limiter: false, rub: 0, touch: 0, angF: 0, angR: 0, heave: 0, slope: 0, bank: 0, loadF: 0, scrub: 0, stall: 0, bov: 0, dist: 0, px: x, pz: z, ppsi: psi, cut: 0, guide: null, sliding: 0, strip: null });
     while (this.gear < this.d.vg.length - 1 && v > this.d.vg[this.gear] * 0.8) this.gear++;
@@ -215,7 +216,7 @@ export class Car {
     this.slipF = Math.hypot(this.wf - vlf, vtf); this.slipR = Math.hypot(this.wr - vlr, vtr); this.aF = o1[2]; this.aR = o2[2]; this.loadR = NR; this.loadF = NF;
 
     // ---- body ----
-    const dragF = d.drag * v + (this.off ? m * (d.drift ? 0.2 : 0.4) : 0) + (v < 0.5 ? m * 0.6 : 0), roll = 0.012 * wt * Math.sign(this.vx) * smooth(0, 1, Math.abs(this.vx));
+    const dragF = d.drag * v + (this.off ? m * (d.drift ? 0.2 : 0.4) * this.mud : 0) + (v < 0.5 ? m * 0.6 : 0), roll = 0.012 * wt * Math.sign(this.vx) * smooth(0, 1, Math.abs(this.vx));
     let gx = Fxf + Fxr, gy = Fyf + Fyr;
     if (d.drift && A > 0 && sliding > 0.05 && v > 5) {
       // Line control: in a slide, more steering into the bend tightens the arc and less lets the car float wide.

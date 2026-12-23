@@ -60,7 +60,7 @@ class Engine {
 }
 
 // Per track: how many people are watching, how much of the engine comes back off walls and hills, and after how long.
-const PLACE = { park: [0.5, 0.16, 0.14], minami: [1, 0.14, 0.17], sakura: [0.35, 0.16, 0.13], harbor: [0.35, 0.24, 0.15], neon: [0.4, 0.36, 0.085], canyon: [0.2, 0.3, 0.21], snow: [0.3, 0.07, 0.18], strip: [0.9, 0.15, 0.16], meet: [0.75, 0.3, 0.1] }, ambient = (id) => 'amb_' + (AMB[id]?.[2] ?? id);
+const PLACE = { park: [0.5, 0.16, 0.14], minami: [1, 0.14, 0.17], sakura: [0.35, 0.16, 0.13], harbor: [0.35, 0.24, 0.15], neon: [0.4, 0.36, 0.085], canyon: [0.2, 0.3, 0.21], snow: [0.3, 0.07, 0.18], strip: [0.9, 0.15, 0.16], meet: [0.75, 0.3, 0.1], 'roam-day': [0, 0.18, 0.12], 'roam-night': [0, 0.24, 0.1], 'roam-rain': [0, 0.14, 0.12] }, ambient = (id) => 'amb_' + (AMB[id]?.[2] ?? id);
 // How many takes there are of each hit.
 const TAKES = { pop: 8, crash: 3, bump: 3, shift: 4, chirp: 3, tap: 2, bov: 2, cheer: 2 };
 

@@ -51,7 +51,7 @@ export const payout = (e, got, had) => { const f = [0, 0.5, 0.75, 1], first = Ma
 const GOALS = { park: [5, 12, 25], minami: [9, 22, 44], sakura: [12, 28, 55], harbor: [11, 26, 50], neon: [10, 22, 40], canyon: [18, 40, 70], snow: [20, 45, 80] }, DLAPS = { park: 3, minami: 2, harbor: 2, snow: 2 };
 export const driftLaps = (id) => DLAPS[id] ?? 1;
 export const driftGoals = (id, laps, k = 1) => GOALS[id].map((g) => Math.round(g * laps * k * 2) * 500);
-export const KINDS = { race: { name: 'Race', jp: '勝負', icon: 'flag' }, drift: { name: 'Drift Run', jp: '単走', icon: 'wheel' }, tandem: { name: 'Tandem', jp: '追走', icon: 'swap' }, time: { name: 'Time Attack', jp: '計時', icon: 'clock' }, drag: { name: 'Drag', jp: 'ゼロヨン', icon: 'bolt' }, free: { name: 'Free Run', jp: '自由', icon: 'car' }, meet: { name: 'Car meet', jp: '集会', icon: 'car' } };
+export const KINDS = { race: { name: 'Race', jp: '勝負', icon: 'flag' }, drift: { name: 'Drift Run', jp: '単走', icon: 'wheel' }, tandem: { name: 'Tandem', jp: '追走', icon: 'swap' }, time: { name: 'Time Attack', jp: '計時', icon: 'clock' }, drag: { name: 'Drag', jp: 'ゼロヨン', icon: 'bolt' }, free: { name: 'Free Run', jp: '自由', icon: 'car' }, meet: { name: 'Car meet', jp: '集会', icon: 'car' }, roam: { name: 'Free roam', jp: '自由', icon: 'map' } };
 
 // Turns a career event into the settings for one outing. Every loss in a row makes it a little kinder: rivals ease off, or the one-star mark comes closer.
 export function eventCfg(e, lost = 0) {

@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, smooth, rng, TAU, hex2rgb, mix } from './util.js';
 import { canvas, lin, noise, Mesher, speckle } from './world.js';
 import { grow } from './plants.js';
-import { rockMat, boulders, mesas, crowd, containers, towers, shops, vending } from './props.js';
+import { rockMat, boulders, mesas, MESA, crowd, containers, towers, shops, vending } from './props.js';
 import { SPONSORS, drawDecal } from './livery.js';
 import { parkingArea } from './lot.js';
 
@@ -116,7 +116,8 @@ export const SCENES = {
   },
   canyon(w) {
     const t = w.track, r = w.rnd, rock = rockMat(w, 'cliff_c', 0.16, { strata: 0.55 }); boulders(w, w.scatter(150, 2.2, 70), rockMat(w, 'cliff_c', 0.3, { tint: [1.05, 0.98, 0.92] }), () => 0.7 + Math.pow(r(), 3) * 6.5);
-    mesas(w, w.scatter(46, 46, 150, 1, 0.8).filter((q) => w.clear(q.x, q.z, 44)).map((q) => { const s = 15 + r() * 26; return [q.x, q.y - 3, q.z, r() * 6, [s, 16 + r() * 34, s * (0.75 + r() * 0.6)]]; }), rock);
+    // table mountains: the foot of each one stays clear of the road, and it stands on the lowest ground under it
+    mesas(w, w.scatter(64, 34, 150, 1, 0.7).map((q) => { const k = 0.75 + r() * 0.6, s = Math.min(15 + r() * 26, (w.gap(q.x, q.z) - 6) / (MESA * Math.max(1, k))), a = r() * 6; if (s < 9) return null; let y = q.y; for (const f of [0.6, 0.85, 1]) for (let i = 0; i < 18; i++) y = Math.min(y, w.heightAt(q.x + Math.cos(i * TAU / 18) * s * MESA * f * Math.max(1, k), q.z + Math.sin(i * TAU / 18) * s * MESA * f * Math.max(1, k))); return [q.x, y - 1.2, q.z, a, [s, 12 + s * 0.55 + r() * 24 + (q.y - y) * 0.6, s * k]]; }).filter(Boolean), rock);
     grow(w, w.scatter(110 * w.q.trees, 4, 80), [['quiver1', 0.6, 1.5, 2.4], ['quiver2', 0.4, 1.2, 2.4]]); grow(w, w.scatter(620 * w.q.trees, 1.2, 70), [['bur', 0.4, 0.4, 0.85], ['roo', 0.35, 1.2, 2.6], ['oth', 0.25, 0.5, 1]], { chunk: 90 });
     // telegraph poles
     const W = lin('#5a4334'); for (let i = 0; i < t.n; i += Math.round(46 / t.step)) { const [x, , z] = w.P(i, -(t.WR[i] + 9)); if (!w.clear(x, z, 6)) continue; const y = w.heightAt(x, z), ry = Math.atan2(t.TX[i], t.TZ[i]); w.solid.box(x, y - 0.5, z, 0.26, 9, 0.26, ry, W); w.solid.box(x, y + 7.4, z, 2.6, 0.18, 0.18, ry, W, true); }
