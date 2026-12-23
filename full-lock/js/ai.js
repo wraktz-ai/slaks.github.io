@@ -22,7 +22,7 @@ export class Racer {
   }
   plan() {
     const { d } = this.car, mu = Math.min(d.muF, d.muR) * this.track.grip, sk = this.skill;
-    const acc = (v) => Math.min(mu * G * (d.awdF ? 0.9 : 0.55), Math.max(0.3, (d.hp * 745.7 * 0.8 / Math.max(v, 6) - d.drag * v * v) / d.kg));
+    const acc = (v) => Math.min(mu * G * (d.awdF === 1 ? 0.5 : d.awdF ? 0.9 : 0.55), Math.max(0.3, (d.hp * 745.7 * 0.8 / Math.max(v, 6) - d.drag * v * v) / d.kg));
     this.v = this.track.speedProfile(this.line.k, { ay: mu * G * lerp(0.58, d.bike ? 0.84 : 0.88, sk) * (this.track.grip < 0.8 ? 0.9 : 1), brake: (d.bike ? d.stop * d.brake : mu * G) * lerp(0.55, 0.82, sk), acc, top: d.top });
   }
   // cars: everything on track, player: for keeping races close

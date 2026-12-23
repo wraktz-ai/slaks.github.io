@@ -37,6 +37,22 @@ Fitted to the real wheelbase and size, split into parts and made lighter for pho
 | [Pagani Huaryra](https://sketchfab.com/3d-models/9459144183d84434aabb592e540be03d) | unleasharun | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [LaFerrari 2013](https://sketchfab.com/3d-models/f94a48ce9200403f9b0d56a29a0661bf) | Ciasny | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [2020 Lamborghini Sian FKP37 [Texture Reupload]](https://sketchfab.com/3d-models/f59fafa2f66841988cd35a089c3067ca) | Hari | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Honda NSX 1990](https://sketchfab.com/3d-models/1cc15628a00a4739a6b6c01128927c8d) | Lexyc16 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Mazda Miata MX-5 NA](https://sketchfab.com/3d-models/d51fcd44b74f4daf8012c41e0400c041) | Lexyc16 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Nissan Fairlady Z S30(240Z) 1978](https://sketchfab.com/3d-models/0d9286ebb8cc426e993e1d398b874a34) | Lexyc16 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [BMW M3 Coupe (E30) 1986](https://sketchfab.com/3d-models/8fa21fe97a6042a2a09e0b09fd546b91) | Lexyc16 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [FREE Lancia Delta HF Integrale evo 2](https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7) | TARANTULA | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Honda Civic Type R -98 (Free Asset)](https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a) | tiedtke | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [1970 Chevrolet Camaro Pro Touring](https://sketchfab.com/3d-models/dfad2dbf7db0401bb4cad60f657ff765) | everhard | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Mitsubishi Lancer Evolution IX](https://sketchfab.com/3d-models/ee88ad9414884bdabaf0658943ac339b) | Benit Kibabu | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Nissan Skyline R32 GT-R](https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4) | Lexyc16 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Audi RS5](https://sketchfab.com/3d-models/75d636ab26b1423ca61ffd0fd758fd0a) | WillisChiejina | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Nissan GT-R 2008 red](https://sketchfab.com/3d-models/c8cd27c3c8cf4e2d86da031f1e98f8c8) | TGRRRR | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Ferrari Testarossa](https://sketchfab.com/3d-models/82b38bec977044be82822ce598abafc6) | Lexyc16 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Porsche 911 GT3](https://sketchfab.com/3d-models/78d5c47ab2554c2592b7e499179a0792) | ChevroletSS | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Lamborghini Diablo SV -95 (Free Asset)](https://sketchfab.com/3d-models/2b332bf284534c35b4ed39f31039accd) | tiedtke | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Lamborghini Aventador LP750-4 SV](https://sketchfab.com/3d-models/fec3fec276d240f6b8a660e2a7874435) | Hari | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [McLaren P1](https://sketchfab.com/3d-models/e791b5aee5c6497c83994f4e5f1db84b) | hartwelkisaka | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 ## Motorcycles
 

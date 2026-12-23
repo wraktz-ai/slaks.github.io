@@ -42,7 +42,7 @@ export class Ground {
   // Straight pieces of barrier. A car is stopped from whichever side it comes, unless it is flying over or driving underneath. Every corner counts at its own height, so a nose that is over the lip of a ramp is free.
   walls() {
     const { c, y } = this, f = c.d.WB / 2 + c.d.FO, b = c.d.L - f, hw = c.d.W / 2; this.map.hW.each(c.x, c.z, 3.2, (w) => {
-      if (w.low) return; const lo = Math.min(w.ya, w.yb), top = Math.max(w.ya, w.yb) + w.h - 0.12; if (y > top + 2.6 || y + 1.25 < lo - (w.kind === 'deck' ? 1.4 : 0.5)) return;
+      const lo = Math.min(w.ya, w.yb), top = Math.max(w.ya, w.yb) + w.h - 0.12; if (y > top + 2.6 || y + 1.25 < lo - (w.kind === 'deck' ? 1.4 : 0.5)) return;
       // where a barrier begins or stops it is a post: the car goes round it on one side or the other
       if ((w.e0 && this.post(w.x0, w.z0, 0.06, 0.12, top) !== null) || (w.e1 && this.post(w.x1, w.z1, 0.06, 0.12, top) !== null)) return;
       const dx = w.x1 - w.x0, dz = w.z1 - w.z0, L = Math.hypot(dx, dz); if (L < 0.05) return; let nx = dz / L, nz = -dx / L; const d = (c.x - w.x0) * nx + (c.z - w.z0) * nz; if (Math.abs(d) > 3.4) return; if (d < 0) { nx = -nx; nz = -nz; }

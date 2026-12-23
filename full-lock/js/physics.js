@@ -35,6 +35,21 @@ export const ENGINES = {
   M198: { name: '3.0 Straight Six', cyl: 6, hp: 212, nm: 275, red: 6200, turbo: 0, kg: 250, voice: 'S54', hush: 0.1 },
   M158: { name: '6.0 Twin Turbo V12', cyl: 12, hp: 720, nm: 1000, red: 6600, turbo: 0.32, kg: 260, voice: 'V12' },
   F140: { name: '6.3 V12 Hybrid', cyl: 12, hp: 950, nm: 900, red: 9200, turbo: 0, kg: 265, voice: 'V12' },
+  C30A: { name: 'C30A 3.0 VTEC V6', cyl: 6, hp: 270, nm: 284, red: 8000, turbo: 0, kg: 160, voice: 'S54' },
+  B6: { name: 'B6ZE 1.6', cyl: 4, hp: 115, nm: 135, red: 7200, turbo: 0, kg: 110, voice: '4AGE' },
+  L24: { name: 'L24 2.4 Straight Six', cyl: 6, hp: 151, nm: 198, red: 6800, turbo: 0, kg: 190, voice: 'S54', hush: 0.1 },
+  S14: { name: 'S14 2.3 Four', cyl: 4, hp: 195, nm: 240, red: 7300, turbo: 0, kg: 130, voice: '4AGE' },
+  F2L: { name: '2.0 16V Turbo', cyl: 4, hp: 210, nm: 298, red: 6700, turbo: 0.36, kg: 150, voice: 'SR20' },
+  B16B: { name: 'B16B 1.6 VTEC', cyl: 4, hp: 182, nm: 160, red: 8600, turbo: 0, kg: 120, voice: '4AGE' },
+  LT1: { name: 'LT-1 5.7 V8', cyl: 8, cross: 1, hp: 360, nm: 515, red: 6500, turbo: 0, kg: 240, voice: 'COYOTE' },
+  '4G63': { name: '4G63 2.0 Turbo', cyl: 4, hp: 286, nm: 392, red: 7200, turbo: 0.36, kg: 155, voice: 'SR20' },
+  EA839: { name: '2.9 Twin Turbo V6', cyl: 6, hp: 450, nm: 600, red: 6800, turbo: 0.26, kg: 182, voice: 'RB26', hush: 0.15 },
+  VR38: { name: 'VR38DETT 3.8 Twin Turbo V6', cyl: 6, hp: 545, nm: 632, red: 7100, turbo: 0.3, kg: 276, voice: 'RB26' },
+  F113: { name: '4.9 Flat Twelve', cyl: 12, hp: 385, nm: 490, red: 6900, turbo: 0, kg: 250, voice: 'V12' },
+  MA176: { name: '4.0 Flat Six', cyl: 6, flat: 1, hp: 493, nm: 460, red: 8800, turbo: 0, kg: 190, voice: 'FLAT6' },
+  L522: { name: '5.7 V12', cyl: 12, hp: 510, nm: 580, red: 7500, turbo: 0, kg: 262, voice: 'V12' },
+  L539: { name: '6.5 V12', cyl: 12, hp: 740, nm: 690, red: 8500, turbo: 0, kg: 235, voice: 'V12' },
+  M838: { name: '3.8 Twin Turbo V8 Hybrid', cyl: 8, hp: 903, nm: 900, red: 8300, turbo: 0.24, kg: 200, voice: 'M840' },
 };
 Object.assign(ENGINES, BIKE_ENGINES); for (const k in ENGINES) { ENGINES[k].id = k; ENGINES[k].voice ??= k; }
 // Engines that can be fitted to any car, with the crate price.
@@ -84,7 +99,7 @@ export function derive(def, setup = {}, drift = false) {
     a: def.WB * (1 - bal), b: def.WB * bal, WB: def.WB, h: 0.46 + (def.H - 1.2) * 0.3 - (st.height ?? 0) * 0.5, L: def.L, W: def.W, FO: def.FO,
     mu, muF: muF * (1 + t.bal * 0.03), muR: muR * (1 - t.bal * 0.03), lock: rad([40, 47, 54, 62][lv('angle')]), drag: hp * 745.7 * 0.86 / Math.pow(top, 3), downF: 0.25 + frontAero, downR: 0.3 + wing,
     shift: [0.26, 0.19, 0.12, 0.06][lv('gearbox')], brake: (drift ? 1.0 : 1.1) + lv('brakes') * 0.16, bias: 0.6 + t.bias * 0.08, diff: lv('diff'), susp: lv('susp'),
-    nitro: [0, 1, 1.5, 2.2][lv('nitro')], nosHp: [0, 70, 130, 230][lv('nitro')], steer: t.steer, drift, awdF: sp.drive === 'AWD' ? (drift ? 0.05 : 0.38) : 0, stiff: lv('susp') / 3, spin: 1.14 + 0.3 * clamp(hp / kg / 0.42, 0, 1) + 0.02 * lv('diff'),
+    nitro: [0, 1, 1.5, 2.2][lv('nitro')], nosHp: [0, 70, 130, 230][lv('nitro')], steer: t.steer, drift, awdF: sp.drive === 'AWD' ? (drift ? 0.05 : 0.38) : sp.drive === 'FWD' && !drift ? 1 : 0, stiff: lv('susp') / 3, spin: 1.14 + 0.3 * clamp(hp / kg / 0.42, 0, 1) + 0.02 * lv('diff'),
   };
 }
 
@@ -96,13 +111,13 @@ export const bikeLap = (def, setup) => { const r = bikePace(def, derive(def, set
 export function rating(def, setup) {
   const d = derive(def, setup), pw = d.hp / d.kg * 1000;
   if (def.bike) return Math.round(clamp(bikePace(def, d), 100, 999));
-  return Math.round(clamp(100 + 260 * Math.log(1 + pw / 130) + (d.mu - 1) * 520 + (d.brake - 1.1) * 90 + (d.downF + d.downR - 0.55) * 28 + (d.drive === 'AWD' ? 18 : 0) + d.nosHp * 0.12, 100, 999));
+  return Math.round(clamp((100 + 260 * Math.log(1 + pw / 130) + (d.mu - 1) * 520 + (d.brake - 1.1) * 90 + (d.downF + d.downR - 0.55) * 28 + (d.drive === 'AWD' ? 18 : 0) + d.nosHp * 0.12) * (d.drive === 'FWD' ? 0.9 : 1), 100, 999)); // laps of the simulation: pulling with the steered wheels costs two per cent
 }
 export const CLASSES = [['D', 0], ['C', 360], ['B', 440], ['A', 530], ['S', 640], ['X', 780]];
 export const klass = (r) => { let c = 'D'; for (const [k, v] of CLASSES) if (r >= v) c = k; return c; };
 export function stats(def, setup) {
   const d = derive(def, setup);
-  return { power: d.hp, weight: d.kg - 75, top: d.top * 3.6, zero: sprint(def, setup), grip: d.mu, lock: d.lock * 180 / Math.PI, rating: rating(def, setup), brake: d.brake, nm: d.nm, lean: (d.lean ?? 0) * 180 / Math.PI, quick: d.quick ?? 0, drift: clamp((d.lock / rad(62)) * 55 + clamp(d.hp / d.kg / 0.35, 0, 1) * 30 + d.diff * 5 + (d.drive === 'AWD' ? -12 : 0) + (d.bal > 0.48 ? 5 : 0), 5, 100) };
+  return { power: d.hp, weight: d.kg - 75, top: d.top * 3.6, zero: sprint(def, setup), grip: d.mu, lock: d.lock * 180 / Math.PI, rating: rating(def, setup), brake: d.brake, nm: d.nm, lean: (d.lean ?? 0) * 180 / Math.PI, quick: d.quick ?? 0, drift: clamp((d.lock / rad(62)) * 55 + clamp(d.hp / d.kg / 0.35, 0, 1) * 30 + d.diff * 5 + (d.drive === 'AWD' ? -12 : d.drive === 'FWD' ? -20 : 0) + (d.bal > 0.48 ? 5 : 0), 5, 100) };
 }
 // Tyre force from slip, as a share of load. Peaks at a normalised slip of 1 and falls away gently so slides can be held.
 const grip = (s, fall) => (s < 1 ? s * (2 - s) : 1 - fall * (1 - 1 / (1 + (s - 1) * 0.4)));
@@ -217,9 +232,9 @@ export class Car {
       return nw;
     };
     const brakeAmt = (sh) => brakeF * sh, absOn = o.abs;
-    this.wf = spin(this.wf, drive * d.awdF, brakeAmt(d.bias) + 30, vlf, vtf, NF, muF, kpF, apF, fallF, 30 + Me * d.awdF, !absOn);
-    this.wr = spin(this.wr, drive * (1 - d.awdF), brakeAmt(1 - d.bias) + engBrake + (hand ? m * 26 : 0) + 30, vlr, vtr, NR, muR, kpR, apR, fallR, 34 + Me * (1 - d.awdF), hand || !absOn);
-    if (d.awdF && !hand && !brk) { const c = (this.wr - this.wf) * dt * 6 * d.awdF; this.wf += c; this.wr -= c * 0.5; }
+    this.wf = spin(this.wf, drive * d.awdF, brakeAmt(d.bias) + (d.awdF === 1 ? engBrake : 0) + 30, vlf, vtf, NF, muF, kpF, apF, fallF, 30 + Me * d.awdF, !absOn);
+    this.wr = spin(this.wr, drive * (1 - d.awdF), brakeAmt(1 - d.bias) + (d.awdF === 1 ? 0 : engBrake) + (hand ? m * 26 : 0) + 30, vlr, vtr, NR, muR, kpR, apR, fallR, 34 + Me * (1 - d.awdF), hand || !absOn);
+    if (d.awdF && d.awdF < 1 && !hand && !brk) { const c = (this.wr - this.wf) * dt * 6 * d.awdF; this.wf += c; this.wr -= c * 0.5; }
     tyre(this.wf, vlf, vtf, NF, muF, kpF, apF, fallF, o1); tyre(this.wr, vlr, vtr, NR, muR, kpR, apR, fallR, o2);
     this.Fyr = o2[1]; const Fxf = o1[0] * cd - o1[1] * sd, Fyf = o1[0] * sd + o1[1] * cd, Fxr = o2[0], Fyr = o2[1];
     this.slipF = Math.hypot(this.wf - vlf, vtf); this.slipR = Math.hypot(this.wr - vlr, vtr); this.aF = o1[2]; this.aR = o2[2]; this.loadR = NR; this.loadF = NF;

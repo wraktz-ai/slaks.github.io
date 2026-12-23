@@ -54,7 +54,7 @@ export class BikeView {
     m.roughness = cheap && f.coat > 0.5 ? 0.16 + f.metal * 0.1 : f.rough; m.metalness = cheap ? f.metal * 0.7 : f.metal; if (!cheap) { m.clearcoat = f.coat; m.sheen = f.sheen ? 1 : 0; if (f.sheen) { m.sheenColor.set('#7fb4ff'); m.sheenRoughness = 0.35; } } m.needsUpdate = this.finish !== s.livery.finish; this.finish = s.livery.finish; this.rider?.dress(s); this.pose(0);
   }
   // Half the track: a motorcycle leaves one line.
-  get half() { return this.def.out; }
+  get half() { return this.def.out; } get noseY() { return 1.02; }
   // st: { steer, wF, wR (wheel angles), pitch, heave, car }. What makes it a motorcycle comes from car: lean, up (wheelie +, stoppie -), dive, rise.
   pose(dt, st = {}) {
     const { d } = this, c = st.car, P = this.st, up = c?.up ?? 0, k = Math.cos(up), s = Math.sin(up), flip = c?.flip ?? 0, lf = st.lift ? (st.lift[0] + st.lift[1]) / 2 : 0, lr = st.lift ? (st.lift[2] + st.lift[3]) / 2 : 0; this.tilt = (this.stop ?? 0) * 0.07; const lean = (c?.lean ?? 0) + this.tilt; // at a stop it rests on the rider's left foot

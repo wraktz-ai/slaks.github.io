@@ -32,7 +32,7 @@ export function fitted(s, goal, P = PARTS) {
 export function sliders(def, s, goal, help = 1) {
   if (def.bike) return { ...defaultTune(), ...s.tune, gear: 0, bal: goal === 'drag' ? 1 : -1, steer: 0.5 }; // weight on the front wheel turns in best; off the line it belongs at the back
   const t = { ...defaultTune(), ...s.tune }, boost = s.parts?.turbo || ENGINES[s.swap ?? def.spec.engine].turbo ? 1 : t.boost; if (goal === 'race') return { gear: 0, bal: -1, bias: 1, steer: help < 1 ? 0 : 1, boost }; if (goal === 'drift') return { gear: 0, bal: help < 1 ? 0.5 : 1, bias: 0, steer: 0.5, boost };
-  return { ...t, gear: 0, bal: def.spec.drive === 'AWD' ? 1 : -1, boost };
+  return { ...t, gear: 0, bal: def.spec.drive === 'RWD' ? -1 : 1, boost };
 }
 // As low as it goes corners best, and two degrees of camber grip best. On the strip some cars want their nose to lift, so there both ways are tried.
 export const LOW = 0.07;
@@ -86,7 +86,7 @@ export async function bestTune(def, own, goal, o = {}) {
 // ---------- what to buy ----------
 // A lap worked out from speed limits alone. Its constants were fitted to laps of the real simulation, and it ranks parts nearly the same way in a fraction of the time.
 export function paperLap(def, s, T) {
-  const d = derive(def, s), mu = d.mu * T.grip, pw = (d.hp + d.nosHp * (2.6 + d.nitro) / 90) * 745.7 * 0.73, gear = d.kg * 215 / pw, pull = pw * gear / (gear + d.shift), hook = mu * G * (d.awdF ? 0.825 : 0.503);
+  const d = derive(def, s), mu = d.mu * T.grip, pw = (d.hp + d.nosHp * (2.6 + d.nitro) / 90) * 745.7 * 0.73, gear = d.kg * 215 / pw, pull = pw * gear / (gear + d.shift), hook = mu * G * (d.awdF === 1 ? 0.46 : d.awdF ? 0.825 : 0.503);
   const v = T.speedProfile(lineFor(T).k, { ay: mu * G * 1.058, brake: G * Math.min(mu * 0.505, d.brake * 0.5), acc: (v) => Math.min(hook, Math.max(0.3, (pull / Math.max(v, 6) - d.drag * v * v * 2.33) / d.kg)), top: d.top }); let t = 0; for (let i = 0; i < T.n; i++) t += T.step / v[i]; return t;
 }
 // Drifting: per cent more points, measured with quick and clumsy test drivers. Power counts most in a weak car, then steering angle.
