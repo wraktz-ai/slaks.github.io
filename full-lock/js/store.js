@@ -16,10 +16,12 @@ const modern = (def, m, b, now) => {
   if (!now) { const old = m.rim.style; m.rim = m.own.items.includes(`rim:${old}`) && OLD[old] ? { style: OLD[old], color: m.rim.color } : { ...b.rim }; if (m.kit.wing === OLDWING[def.id] && !m.own.items.includes(`wing:${m.kit.wing}`)) m.kit.wing = b.kit.wing; }
   m.own.items = m.own.items.map((k) => (k.startsWith('rim:') && OLD[k.slice(4)] ? 'rim:' + OLD[k.slice(4)] : k)); if (!RIMS[m.rim.style]) m.rim = { ...b.rim }; if (!WINGS[m.kit.wing] || (m.kit.wing === 'stock' && !def.stockWing)) m.kit.wing = b.kit.wing; delete m.popup;
 };
+// Number plates the cars came with under their earlier names.
+const PLATE = { '13-954': 'SZ 16', 'RR 1': 'WB 1', 'RR 100': 'WB 100', 'RR 7': 'WB 7', 'RR 624': 'WB 624', 'LS 12': 'LX 12', 'S 600': 'KZ 600', 'G 63': 'ZGL 8', 'DB 11': 'PB 11', 'SL 1955': 'MV 1955', 'FKP 37': 'SA 19' };
 // Fills gaps left by older saves so new fields always exist.
 const heal = (d) => {
   const f = fresh(), o = { ...f, ...d, opt: { ...OPT, ...d.opt } }; o.cars = {}; if (!o.opt.lay || typeof o.opt.lay !== 'object') o.opt.lay = {}; if (!o.lost || typeof o.lost !== 'object') o.lost = {};
-  for (const [id, s] of Object.entries(d.cars ?? {})) { if (!CAR[id]) continue; const b = newSetup(CAR[id]), m = { ...b, ...s }; for (const k of ['kit', 'rim', 'stance', 'tune', 'livery']) m[k] = { ...b[k], ...s[k] }; m.own = { items: s.own?.items ?? [], parts: s.own?.parts ?? { ...s.parts }, swaps: s.own?.swaps ?? [] }; m.livery.colors = b.livery.colors.map((c, i) => s.livery?.colors?.[i] ?? c); m.livery.decals = Array.isArray(m.livery.decals) ? m.livery.decals : []; if (b.rider) m.rider = { ...s.rider }; modern(CAR[id], m, b, !!RIMS[s.rim?.style] || !s.rim); o.cars[id] = m; }
+  for (const [id, s] of Object.entries(d.cars ?? {})) { if (!CAR[id]) continue; const b = newSetup(CAR[id]), m = { ...b, ...s }; for (const k of ['kit', 'rim', 'stance', 'tune', 'livery']) m[k] = { ...b[k], ...s[k] }; m.own = { items: s.own?.items ?? [], parts: s.own?.parts ?? { ...s.parts }, swaps: s.own?.swaps ?? [] }; m.livery.colors = b.livery.colors.map((c, i) => s.livery?.colors?.[i] ?? c); m.livery.decals = Array.isArray(m.livery.decals) ? m.livery.decals : []; if (PLATE[m.livery.plate] && PLATE[m.livery.plate] === b.livery.plate) m.livery.plate = b.livery.plate; if (b.rider) m.rider = { ...s.rider }; modern(CAR[id], m, b, !!RIMS[s.rim?.style] || !s.rim); o.cars[id] = m; }
   if (!Object.keys(o.cars).some((k) => !CAR[k].bike)) o.cars = { ...f.cars, ...o.cars }; if (!o.cars[o.cur]) o.cur = Object.keys(o.cars)[0]; if (!isFinite(o.cash)) o.cash = 5000; return o;
 };
 

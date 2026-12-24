@@ -1,7 +1,7 @@
 // The driver's cabin, for sitting in the car: dash, dials, wheel, doors, seats, mirror and roof, built in code round the car's own windows.
 //
 // Space: the car body's own. x = car's left, y = up, z = forward. The glass of the model says where the windscreen starts and ends,
-// how high the doors are and how wide the cabin is, so one plan fits everything from a Countach to a G-Class.
+// how high the doors are and how wide the cabin is, so one plan fits everything from a wedge-shaped supercar to a square off-roader.
 import * as THREE from '../vendor/three.module.min.js';
 import { rgb } from './carbody.js';
 import { SCALE } from './carmesh.js';

@@ -25,9 +25,9 @@ export function grime(w, m, amt = 0.55) {
 let ROCKS = null;
 export async function loadRocks() { if (ROCKS) return ROCKS; const b = await mesh('tex/rocks'), h = new Uint16Array(b, 0, 9), out = []; let p = 18; for (let k = 0; k < h[0]; k++) { const nv = h[1 + k * 2], ni = h[2 + k * 2], P = new Int16Array(b.slice(p, p + nv * 6)); p += nv * 6; const I = new Uint16Array(b.slice(p, p + ni * 2)); p += ni * 2; out.push([Float32Array.from(P, (v) => v / 32000), I]); } return (ROCKS = out); }
 const rockGeo = (k) => { const [p, i] = ROCKS[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new F32(p, 3)); g.setIndex(new THREE.BufferAttribute(i, 1)); g.computeVertexNormals(); return g; };
-// The photograph is projected from three sides. snow: 0 to 1, how much lies on top. strata: layers in the rock.
-export function rockMat(w, tex, scale, { tint = [1, 1, 1], snow = 0, strata = 0 } = {}) {
-  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), U = { tR: { value: w.art[tex] }, tM: { value: w.art.macro_d }, tint: { value: v3(tint) } }; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
+// The photograph is projected from three sides. snow: 0 to 1, how much lies on top. strata: layers in the rock. shut: a closed shape, so its inside is never drawn.
+export function rockMat(w, tex, scale, { tint = [1, 1, 1], snow = 0, strata = 0, shut = false } = {}) {
+  const m = new THREE.MeshLambertMaterial({ side: shut ? THREE.FrontSide : THREE.DoubleSide }), U = { tR: { value: w.art[tex] }, tM: { value: w.art.macro_d }, tint: { value: v3(tint) } }; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
     s.vertexShader = 'varying vec3 vWq, vWn;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 gq = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n gq = instanceMatrix*gq;\n#endif\n vWq = (modelMatrix*gq).xyz; vWn = inverseTransformDirection(normalize(transformedNormal), viewMatrix);');
     s.fragmentShader = 'varying vec3 vWq, vWn; uniform sampler2D tR, tM; uniform vec3 tint;\n' + s.fragmentShader.replace('#include <map_fragment>', /* glsl */`
       vec3 bw = abs(vWn); bw = bw*bw*bw*bw; bw /= bw.x + bw.y + bw.z; vec3 q = vWq*${f1(scale)}, ca = texture2D(tR, q.zy).rgb*bw.x + texture2D(tR, q.xz).rgb*bw.y + texture2D(tR, q.xy).rgb*bw.z; float mm = texture2D(tM, (vWq.xz + vWq.y*.7)*.043).r*2.;
@@ -74,7 +74,11 @@ export function fenceMat(w) { const c = canvas(128, 128, (g) => { g.clearRect(0,
 
 // ---------- shipping containers ----------
 // list: [x, y, z, turn]
+// Leaves out every stack that would stand inside one placed before it. list: [x, y, z, facing]; the boxes of one stack share x and z.
+const apart = (list, hw = 1.22, hl = 6.1) => { const P = [], at = new Map(), hit = (a, b) => { const dx = b.x - a.x, dz = b.z - a.z; if (Math.hypot(dx, dz) > 2 * Math.hypot(hw, hl)) return false; for (const [ux, uz] of [[a.S, a.C], [a.C, -a.S], [b.S, b.C], [b.C, -b.S]]) { let r = 0; for (const q of [a, b]) r += hl * Math.abs(q.S * ux + q.C * uz) + hw * Math.abs(q.C * ux - q.S * uz); if (Math.abs(dx * ux + dz * uz) >= r) return false; } return true; };
+  return list.filter(([x, , z, r]) => { const id = `${x.toFixed(2)},${z.toFixed(2)}`; if (!at.has(id)) { const a = { x, z, S: Math.sin(r), C: Math.cos(r) }, ok = !P.some((q) => hit(a, q)); if (ok) P.push(a); at.set(id, ok); } return at.get(id); }); };
 export function containers(w, list, { cast = !w.night, chunk = 170 } = {}) {
+  list = apart(list);
   const COL = ['#a5301f', '#2a5a96', '#2f6f4c', '#a8662a', '#8b8f94', '#6e3a56', '#c9cac6', '#1f6272', '#7d2620', '#24406e'], NAMES = ['HOSHI LINE', 'KANSEI', 'OCTANE', 'NORDWIND'], t = w.tex(canvas(2048, 512, (g) => {
     g.fillStyle = 'rgb(255,0,0)'; g.fillRect(0, 0, 2048, 512); const r = rng(5), streak = (x, y, W, H, k) => { const q = g.createLinearGradient(0, y, 0, y + H); q.addColorStop(0, `rgba(120,0,160,${k})`); q.addColorStop(1, 'rgba(120,0,160,0)'); g.fillStyle = q; g.fillRect(x, y, W, H); };
     // red: brightness, green: white lettering, blue: rust. Two sides on the left, doors and plain end on the right.

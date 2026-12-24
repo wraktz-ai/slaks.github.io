@@ -51,13 +51,15 @@ export class CarView {
     for (const [k, soup] of Object.entries(S)) { if (soup.empty) continue; const m = new THREE.Mesh(soup.geometry(), this.mats[k] ?? this.mats.trim); m.name = k; m.castShadow = !!opt.shadow && k !== 'plate' && !(k === 'core' && opt.small); this.bolts.add(m); }
   }
 
+  // Some wheels have their spokes deep inside. How far out the brakes may reach behind those, in widths of the tyre.
+  static deep = { ae86: 0.03, diablo: 0.044, huracan: 0.055, s30: 0.06, rx7: 0.155, sarthe: 0.16, mx5: 0.165, sl300: 0.11 };
   buildWheels(s, key) {
     const { def, opt } = this, id = rimModel(def.id, s.rim.style) ?? def.id, w = peek('w_' + id); if (!w) { load('w_' + id).then(() => { if (this.setup && !this.dead) { this.apply(this.setup, true); } }, () => {}); if (this.rims) return; }
     this.rimKey = w ? key : null; for (const k of ['rims', 'tyres', 'hubs', 'cals']) if (this[k]) { this.group.remove(this[k]); if (k !== 'rims') this[k].geometry.dispose(); this[k].dispose(); this[k] = null; }
     // thin tyres get a little more rubber than the models give them
-    const t = def.tyre, r = t.rR, k = w ? Math.min(1, 0.85 / w.rim) : 1, Rr = r * (w ? w.rim * k : 0.76), W = this.ww = (t.wF + t.wR) / 2; this.rk = k; this.rimW = w;
+    const t = def.tyre, r = t.rR, k = w ? Math.min(1, 0.85 / w.rim) : 1, Rr = r * (w ? w.rim * k : 0.76), W = this.ww = (t.wF + t.wR) / 2; this.rk = k; this.rimW = w; const back = -Math.max(0, 0.043 - (w ? CarView.deep[id] ?? 1 : 1) * Math.min(t.wF, t.wR));
     const inst = (geo, mat, cast) => { const m = new THREE.InstancedMesh(geo, mat, 4); m.castShadow = !!opt.shadow && !!cast; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); return m; };
-    if (w) this.rims = inst(w.geo[opt.small ? 1 : 0], this.mats.rim); this.tyres = inst(buildTyre(r, Rr, W, opt.small ? 26 : 48), this.mats.tyre, true); this.hubs = inst(buildDisc(Rr * 0.76), this.mats.hub); this.cals = inst(buildCaliper(Rr * 0.76), this.mats.cal);
+    if (w) this.rims = inst(w.geo[opt.small ? 1 : 0], this.mats.rim); this.tyres = inst(buildTyre(r, Rr, W, opt.small ? 26 : 48), this.mats.tyre, true); this.hubs = inst(buildDisc(Rr * 0.76).translate(back, 0, 0), this.mats.hub); this.cals = inst(buildCaliper(Rr * 0.76).translate(back, 0, 0), this.mats.cal);
   }
 
   // Half the track width at each axle, out to the tread.
