@@ -1,6 +1,6 @@
 // Who made what in this game. Vehicles and most sounds go by what they are here, not by their first title; works under CC BY 3.0 keep it, as that licence asks. After changing it, run: node tools/credits.mjs (it writes CREDITS.md).
-export const LICENCE = { 0: ['CC0 1.0', 'creativecommons.org/publicdomain/zero/1.0/'], by4: ['CC BY 4.0', 'creativecommons.org/licenses/by/4.0/'], by3: ['CC BY 3.0', 'creativecommons.org/licenses/by/3.0/'], mit: ['MIT', 'opensource.org/license/mit'] };
-// [heading, what was changed, [[title, maker, licence, page]]]
+export const LICENCE = { 0: ['CC0 1.0', 'creativecommons.org/publicdomain/zero/1.0/'], by4: ['CC BY 4.0', 'creativecommons.org/licenses/by/4.0/'], by3: ['CC BY 3.0', 'creativecommons.org/licenses/by/3.0/'], mit: ['MIT', 'opensource.org/license/mit'], own: ['all rights reserved'] };
+// [heading, what was changed, [[title, maker, licence, page]]]. Work of our own has no page.
 export const CREDITS = [
   ['Cars', 'Listed by their names in this game. Changed: badges and lettering taken off, fitted to size, split into parts, repaired, and made lighter for phones.', [
     ['Tomoe Suzume 16', 'Martin Trafas', 'by4', 'sketchfab.com/3d-models/a5737bf3cc9b4179a6e5ebe173ff70d9'],
@@ -82,6 +82,7 @@ export const CREDITS = [
     ['City bus', 'own.guest', 'by4', 'sketchfab.com/3d-models/050e8acd0bbc4da0902a8a874ef10fca'],
   ]],
   ['Music', 'Trimmed, levelled and shortened where needed.', [
+    ['Numbers', 'The owner of this game', 'own'],
     ['Boulevard', 'Beat Mekanik', 'by4', 'freemusicarchive.org/music/beat-mekanik/single/boulevard-1/'],
     ['Midnight Cruiser', 'Zane Little Music', '0', 'opengameart.org/content/midnight-cruiser'],
     ['Night Owl', 'Broke For Free', 'by3', 'freemusicarchive.org/music/Broke_For_Free/Directionless_EP/Broke_For_Free_-_Directionless_EP_-_01_Night_Owl/'],
