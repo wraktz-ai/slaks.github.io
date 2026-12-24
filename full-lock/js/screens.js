@@ -156,7 +156,7 @@ function offline() {
 
 // Everyone whose work is in the game, with the page it came from.
 export function credits(ui) {
-  const el = h('div', ui.bar('Credits', null, { cash: false }), h('div.scroll.crd', CREDITS.map(([t, note, rows]) => h('section', h('h2', t), h('p.fine', note), h('ul', rows.map(([name, who, l, url]) => h('li', h('a', { href: 'https://' + url, target: '_blank', rel: 'noopener' }, name), h('small', `${who}, ${LICENCE[l][0]}`))))))));
+  const el = h('div', ui.bar('Credits', null, { cash: false }), h('div.scroll.crd', CREDITS.map(([t, note, rows]) => h('section', h('h2', t), h('p.fine', note), h('ul', rows.map(([name, who, l, url]) => h('li', url ? h('a', { href: 'https://' + url, target: '_blank', rel: 'noopener' }, name) : h('b', name), h('small', `${who}, ${LICENCE[l][0]}`))))))));
   return { el, solid: true };
 }
 

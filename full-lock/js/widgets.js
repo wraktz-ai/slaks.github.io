@@ -39,7 +39,7 @@ export function colours({ label, val, on, list = PAINTS, none }) {
 
 // The song that is playing, with a button for the next one. The game fills in every bar on the page when the song changes.
 export function songBar(app, kind = '') {
-  const t = h('span'), el = h('div.song' + (kind ? '.' + kind : ''), icon('note'), t, iconBtn('skip', 'Next song', () => app.snd.skip())); el.put = (s) => { el.hidden = !s; if (s) t.replaceChildren(h('b', s.title), h('small', s.artist)); }; el.put(app.snd.now); return el;
+  const t = h('span'), el = h('div.song' + (kind ? '.' + kind : ''), icon('note'), t, iconBtn('skip', 'Next song', () => app.snd.skip())); el.put = (s) => { el.hidden = !s; if (s) t.replaceChildren(h('b', s.title), ...(s.artist ? [h('small', s.artist)] : [])); }; el.put(app.snd.now); return el;
 }
 
 // ---------- badges and pictures ----------

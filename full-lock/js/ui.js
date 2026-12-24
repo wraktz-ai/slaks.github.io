@@ -55,7 +55,7 @@ export class UI {
   // A newer version has arrived. The title screen has the button for it, the other menu pages mention it.
   fresh() { const c = this.cur; if (c?.fresh) c.fresh(); else if (c && !this.app.session && !this.app.loading) this.toast('A new version is ready. Update on the title screen.', 'good'); }
   // A new song has started, or the radio has stopped.
-  song(s) { for (const e of document.querySelectorAll('.song')) e.put?.(s); const a = this.app; if (!s || !a.session || a.held || a.loading) return; this.air?.remove(); const e = this.air = h('div.h-song', icon('note'), h('span', h('b', s.title), h('small', s.artist))); a.hudRoot.append(e); setTimeout(() => e.remove(), 5000); }
+  song(s) { for (const e of document.querySelectorAll('.song')) e.put?.(s); const a = this.app; if (!s || !a.session || a.held || a.loading) return; this.air?.remove(); const e = this.air = h('div.h-song', icon('note'), h('span', h('b', s.title), s.artist ? h('small', s.artist) : null)); a.hudRoot.append(e); setTimeout(() => e.remove(), 5000); }
   broke(n) { this.app.snd.ui('no'); this.toast(`You need ${money(n - store.cash)} more. Race for it, or sell a car.`, 'bad'); }
 
   // ---------- on the road ----------

@@ -1,6 +1,6 @@
 # Credits
 
-Full Lock uses work by the people below. Each entry links to the original page and its licence.
+Full Lock uses work by the people below. Each entry links to the original page and its licence. Entries without a link were made for this game or belong to its owner, and may not be reused.
 
 ## Cars
 
@@ -107,6 +107,7 @@ Trimmed, levelled and shortened where needed.
 
 | Title | By | Licence |
 | --- | --- | --- |
+| Numbers | The owner of this game | all rights reserved |
 | [Boulevard](https://freemusicarchive.org/music/beat-mekanik/single/boulevard-1/) | Beat Mekanik | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Midnight Cruiser](https://opengameart.org/content/midnight-cruiser) | Zane Little Music | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [Night Owl](https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/Broke_For_Free_-_Directionless_EP_-_01_Night_Owl/) | Broke For Free | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |

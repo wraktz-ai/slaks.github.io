@@ -33,8 +33,9 @@ export const FX = {
 };
 // The background of each track.
 export const AMB = { park: [0.31, 11.813333], sakura: [0.31, 12.313333], minami: [0.31, 12.88], harbor: [0.31, 11.846667], neon: [0.31, 12.913333], canyon: [0.31, 14.113333], snow: [0.31, 11.946667], strip: [0.31, 13.513333], meet: [0.31, 12.913333, 'neon'], 'roam-day': [0.31, 11.813333, 'park'], 'roam-night': [0.31, 12.913333, 'neon'], 'roam-rain': [0.31, 12.313333, 'sakura'] };
-// The radio: what plays where, title and artist.
+// The radio: what plays where, title and artist. A song without an artist shows only its title.
 export const SONGS = {
+  numbers: ['Numbers', ''],
   boulevard: ['Boulevard', 'Beat Mekanik'],
   cruiser: ['Midnight Cruiser', 'Zane Little Music'],
   nightowl: ['Night Owl', 'Broke For Free'],
@@ -54,4 +55,4 @@ export const SONGS = {
   oversampling: ['256x Oversampling', 'sdacfn'],
   ultra: ['Hyper Ultra-Racing', 'cynicmusic'],
 };
-export const RADIO = { menu: 'boulevard cruiser nightowl soulrun tokyo nismo'.split(' '), drift: 'hardmode legends serial shogun'.split(' '), race: 'liveaction gt3 renegade pure bouncer'.split(' '), drag: 'seal oversampling ultra'.split(' '), meet: 'nightowl cruiser soulrun boulevard tokyo legends'.split(' ') };
+export const RADIO = { menu: 'numbers boulevard cruiser nightowl soulrun tokyo nismo'.split(' '), drift: 'numbers hardmode legends serial shogun'.split(' '), race: 'numbers liveaction gt3 renegade pure bouncer'.split(' '), drag: 'numbers seal oversampling ultra'.split(' '), meet: 'numbers nightowl cruiser soulrun boulevard tokyo legends'.split(' ') };
