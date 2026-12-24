@@ -52,6 +52,8 @@ export class UI {
   ask({ title, text, body, yes = 'OK', no = 'Cancel', kind = 'red' }) {
     return new Promise((res) => { const end = (v) => { d.close(); d.remove(); res(v); }, d = h('dialog.dlg', h('h2', title), text ? h('p', text) : null, body, h('div.dlg-b', no ? btn(no, () => end(null), { kind: 'line', snd: 'back' }) : null, btn(yes, () => end(true), { kind }))); d.addEventListener('cancel', (e) => { e.preventDefault(); end(null); }); d.addEventListener('click', (e) => { if (e.target === d) end(null); else if (e.target.closest('button')) this.app.snd.ui('tap'); }); document.body.append(d); d.showModal(); });
   }
+  // A newer version has arrived. The title screen has the button for it, the other menu pages mention it.
+  fresh() { const c = this.cur; if (c?.fresh) c.fresh(); else if (c && !this.app.session && !this.app.loading) this.toast('A new version is ready. Update on the title screen.', 'good'); }
   // A new song has started, or the radio has stopped.
   song(s) { for (const e of document.querySelectorAll('.song')) e.put?.(s); const a = this.app; if (!s || !a.session || a.held || a.loading) return; this.air?.remove(); const e = this.air = h('div.h-song', icon('note'), h('span', h('b', s.title), h('small', s.artist))); a.hudRoot.append(e); setTimeout(() => e.remove(), 5000); }
   broke(n) { this.app.snd.ui('no'); this.toast(`You need ${money(n - store.cash)} more. Race for it, or sell a car.`, 'bad'); }

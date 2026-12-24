@@ -1,10 +1,16 @@
-// Saves the whole game on the device through sw.js.
+// Saves the whole game on the device through sw.js, and knows when a newer version has arrived there.
 import { wait } from './dom.js';
 
-const ask = (msg) => new Promise((res) => { const w = navigator.serviceWorker?.controller; if (!w) { res(null); return; } const c = new MessageChannel(), t = setTimeout(res, 5000, null); c.port1.onmessage = (e) => { clearTimeout(t); res(e.data); }; w.postMessage(msg, [c.port2]); });
+// A page shown inside another one has no worker, and some browsers throw when asked for it. The site around the game has a worker of its own, which does not count.
+const sw = (() => { try { return (self === top && navigator.serviceWorker) || null; } catch { return null; } })(), mine = new URL('../sw.js', import.meta.url).href, ours = () => sw?.controller?.scriptURL === mine;
+const ask = (msg) => new Promise((res) => { const w = sw?.controller; if (!w) { res(null); return; } const c = new MessageChannel(), t = setTimeout(res, 5000, null); c.port1.onmessage = (e) => { clearTimeout(t); res(e.data); }; w.postMessage(msg, [c.port2]); });
 export const Offline = {
   busy: null,
-  get can() { return !!navigator.serviceWorker?.controller && self === top; },
+  get can() { return ours(); },
+  // True once a newer version than the one on screen is ready on this device; ready() is called at that moment.
+  fresh: false, ready: null, asked: 0,
+  // Asks for a newer version, at most every ten minutes. Left alone, browsers take their time over it, and a game on the home screen can stay open for days.
+  look() { if (this.fresh || !ours() || Date.now() - this.asked < 6e5) return; this.asked = Date.now(); sw.getRegistration().then((r) => r?.update()).catch(() => {}); },
   installed: () => navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches,
   // Files that are not stored yet: [name, kB]. Null when the browser cannot store any.
   missing: () => ask('missing'),
@@ -18,3 +24,5 @@ export const Offline = {
   // An installed game quietly fetches its cars and tracks. Songs wait until they are played, or until the player asks for everything.
   async auto() { await wait(25000); if (!this.can || !this.installed() || navigator.connection?.saveData) return; this.save(undefined, (f) => !f.startsWith('audio/m_'), 1); },
 };
+// A newer version is fetched in the background while the one on screen plays on. The very first visit fetches one too, but that is the one on screen.
+let had = ours(); sw?.addEventListener('controllerchange', () => { if (!ours()) return; if (had && !Offline.fresh) { Offline.fresh = true; Offline.ready?.(); } had = true; });
