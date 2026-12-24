@@ -32,6 +32,7 @@ class Cells {
   done(w, mat, o = {}) { w.within(o.far ?? 0, () => { for (const M of this.m.values()) if (M.i.length) w.add(M.geometry(), mat, o); }); this.m.clear(); }
 }
 const STYLE = { ave: 'ave', st: 'street', exp: 'exp', ramp: 'ramp', coast: 'touge', touge: 'touge', rural: 'touge', dock: 'dock', strip: 'air' };
+const ACROSS = (e) => (e.hw > 6 ? [-1, -0.72, -0.4, 0, 0.4, 0.72, 1] : [-1, -0.55, 0, 0.55, 1]); // points across a road, as shares of its half width
 const PAINT = [0.62, 0.62, 0.59], DARK = lin('#2f3136'), CONC = lin('#8f9294'), PALE = lin('#b4b5b2');
 // Where each road out of a junction leads: [small line, big line, green for the expressway].
 const TO = {
@@ -88,6 +89,10 @@ export class City extends World {
       for (let j = 0; j < prof.length - 1; j++) { const [o, h] = prof[j], [O, H] = prof[j + 1], A = [x0 + a0 * o, y0 + h, z0 + b0 * o], B = [x1 + a1 * o, y1 + h, z1 + b1 * o], D = [x0 + a0 * O, y0 + H, z0 + b0 * O], E = [x1 + a1 * O, y1 + H, z1 + b1 * O], c = Array.isArray(col) ? col : col(i, j), g = this.glow((A[0] + E[0]) / 2, (A[1] + E[1]) / 2, (A[2] + E[2]) / 2); if (left) M.quad(A, B, E, D, c, undefined, g); else M.quad(B, A, D, E, c, undefined, g); }
     }
   }
+  // Flat faces between neighbouring lines of points that run away from the road, like a kerb.
+  faces(C, L, col) {
+    const [P, Q] = L; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], left = (b[2] - a[2]) * (Q[i][0] - a[0]) - (b[0] - a[0]) * (Q[i][2] - a[2]) > 0, M = C.at((a[0] + b[0]) / 2, (a[2] + b[2]) / 2); for (let j = 0; j < L.length - 1; j++) { const A = L[j][i], B = L[j][i + 1], D = L[j + 1][i], E = L[j + 1][i + 1], g = this.glow((A[0] + E[0]) / 2, (A[1] + E[1]) / 2, (A[2] + E[2]) / 2); if (left) M.quad(A, B, E, D, col, undefined, g); else M.quad(B, A, D, E, col, undefined, g); } }
+  }
   // A square bar from p to q.
   bar(M, p, q, w, col, lamp) {
     const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...d) || 1, k = d.map((v) => v / l), u = Math.abs(k[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0], a = [k[1] * u[2] - k[2] * u[1], k[2] * u[0] - k[0] * u[2], k[0] * u[1] - k[1] * u[0]], al = Math.hypot(...a), A = a.map((v) => v / al * w / 2), b = [A[1] * k[2] - A[2] * k[1], A[2] * k[0] - A[0] * k[2], A[0] * k[1] - A[1] * k[0]], C = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => [A[0] * i + b[0] * j, A[1] * i + b[1] * j, A[2] * i + b[2] * j]), at = (o, c) => [o[0] + c[0], o[1] + c[1], o[2] + c[2]];
@@ -110,31 +115,31 @@ export class City extends World {
   }
   tarmac() {
     const { map } = this, tar = {}, style = (k, hw, open) => { if (tar[k]) return tar[k]; const t = roadPaint(k, hw); if (open) { t.wrapS = THREE.RepeatWrapping; this.crossMap = t; } this.texs.push(t); return (tar[k] = { C: this.cells(230), m: this.mat(roadMaterial(this, t, open)) }); };
-    for (const e of map.edges) { const T = style(STYLE[e.kind], e.hw), J = e.hw > 6 ? [-1, -0.72, -0.4, 0, 0.4, 0.72, 1] : [-1, -0.55, 0, 0.55, 1], tone = Array.from({ length: e.n }, (_, i) => (0.92 + noise(i * 0.05 * e.step / 2, e.k + 3) * 0.18) * (Math.abs(e.K[i]) > 1 / 120 ? 0.86 : 1)); this.sheet(T.C, J.map((k) => this.line(e, k * e.hw, (i) => e.Y[i])), (j, i) => [(J[j] + 1) / 2, (i * e.step + e.k * 7) / 24], (j, i) => [tone[i], tone[i], tone[i]]); }
+    for (const e of map.edges) { const T = style(STYLE[e.kind], e.hw), J = ACROSS(e), tone = Array.from({ length: e.n }, (_, i) => (0.92 + noise(i * 0.05 * e.step / 2, e.k + 3) * 0.18) * (Math.abs(e.K[i]) > 1 / 120 ? 0.86 : 1)); this.sheet(T.C, J.map((k) => this.line(e, k * e.hw, (i) => e.Y[i])), (j, i) => [(J[j] + 1) / 2, (i * e.step + e.k * 7) / 24], (j, i) => [tone[i], tone[i], tone[i]]); }
     const X = style('cross', 12, 1); for (const N of map.nodes) {
-      const M = X.C.at(N.x, N.z), pts = N.out.map(([x, z]) => new THREE.Vector2(x, z)), F = THREE.ShapeUtils.triangulateShape(pts, []), put = ([x, z]) => { const v = 0.95 + noise(x * 0.06, z * 0.06) * 0.14; return M.v(x, N.y, z, 0, 1, 0, x / 24, z / 24, [v, v, v], this.glow(x, N.y, z)); };
-      const tri = (a, b, c, d) => { const L = [[a, b, c], [b, c, a], [c, a, b]].map(([p, q, r]) => [Math.hypot(p[0] - q[0], p[1] - q[1]), p, q, r]).sort((p, q) => q[0] - p[0])[0]; if (this.night && L[0] > 7 && d < 6) { const [, p, q, r] = L, m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; tri(p, m, r, d + 1); tri(m, q, r, d + 1); return; } const s = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); M.i.push(put(a), ...(s < 0 ? [put(b), put(c)] : [put(c), put(b)])); };
+      const lead = N.arms.map(({ e, end }) => { const i = end ? e.n - 1 : 0; return ACROSS(e).map((k) => { const o = k * e.hw; return [e.X[i] + e.TZ[i] * o, e.Z[i] - e.TX[i] * o]; }); }), same = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1e-3, M = X.C.at(N.x, N.z), pts = N.out.map(([x, z]) => new THREE.Vector2(x, z)), F = THREE.ShapeUtils.triangulateShape(pts, []), put = ([x, z]) => { const v = 0.95 + noise(x * 0.06, z * 0.06) * 0.14; return M.v(x, N.y, z, 0, 1, 0, x / 24, z / 24, [v, v, v], this.glow(x, N.y, z)); };
+      const tri = (a, b, c, d) => { for (const [p, q, r] of d ? [] : [[a, b, c], [b, c, a], [c, a, b]]) for (const l of lead) { const w = same(l[0], p) && same(l.at(-1), q) ? l : same(l[0], q) && same(l.at(-1), p) ? [...l].reverse() : null; if (w) { for (let i = 0; i < w.length - 1; i++) tri(w[i], w[i + 1], r, 0); return; } } const L = [[a, b, c], [b, c, a], [c, a, b]].map(([p, q, r]) => [Math.hypot(p[0] - q[0], p[1] - q[1]), p, q, r]).sort((p, q) => q[0] - p[0])[0]; if (this.night && L[0] > 7 && d < 6) { const [, p, q, r] = L, m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; tri(p, m, r, d + 1); tri(m, q, r, d + 1); return; } const s = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); M.i.push(put(a), ...(s < 0 ? [put(b), put(c)] : [put(c), put(b)])); };
       for (const f of F) tri(...f.map((i) => N.out[i]), 0);
     }
     for (const { C, m } of Object.values(tar)) C.done(this, m, {});
   }
   edgings() {
-    const { map } = this, V = this.cells(230), D = this.cells(230), K = this.cells(230), R = this.cells(230), B = this.cells(230), PV = this.cells(230), kerb = lin('#a4a5a0'), J = map.J, m = J.length, n = (i, k) => 0.82 + noise(i * 0.3 + k * 7, k * 3) * 0.36, share = [0.75, 0.55, 0.3, 0.3, 0.35], KERB = [[0, -0.03], [0.02, 0.125], [0.2, 0.135]];
-    const flags = this.paving(), rail = lin('#c3c8cb'), railP = [[0.02, 0.4], [-0.07, 0.5], [0, 0.6], [-0.07, 0.7], [0.02, 0.8]], posts = [], wall = [[0.02, -0.03], [0.12, 0.34], [0.18, 1.02], [0.36, 1.02], [0.42, -1.5]], WC = [CONC, PALE, PALE, CONC];
+    const { map } = this, V = this.cells(230), D = this.cells(230), K = this.cells(230), R = this.cells(230), B = this.cells(230), PV = this.cells(230), kerb = lin('#a4a5a0'), J = map.J, m = J.length, n = (i, k) => 0.82 + noise(i * 0.3 + k * 7, k * 3) * 0.36, share = [0.75, 0.55, 0.3, 0.3, 0.35];
+    const flags = this.paving(), rail = lin('#c3c8cb'), railP = [[0.02, 0.4], [-0.07, 0.5], [0, 0.6], [-0.07, 0.7], [0.02, 0.8]], posts = [], wall = [[0, 0], [0.12, 0.34], [0.18, 1.02], [0.36, 1.02], [0.42, -1.5]], WC = [CONC, PALE, PALE, CONC];
     for (const e of map.edges) {
-      if (e.deck) { for (const s of [1, -1]) this.ribbon(B, this.edge(e, e.hw, s), wall, (i, j) => WC[j]); const o = e.hw + 0.42; this.under(B, this.line(e, o, (i) => e.Y[i] - 1.5), this.line(e, -o, (i) => e.Y[i] - 1.5)); continue; }
-      for (const { s, reach, H } of e.side) {
-        if (e.R.walk) { this.ribbon(K, this.edge(e, e.hw, s), KERB, kerb); this.sheet(PV, [0.2, e.R.walk * 0.5, e.R.walk].map((o) => this.line(e, (e.hw + o) * s, (i) => e.Y[i] + 0.133)), (j, i) => [[0.06, 0.5, 1][j], i * e.step / 3], (j, i) => { const v = n(i, 2); return [v, v, v]; }); continue; }
-        const dock = e.kind === 'dock', L = J.map((t, j) => this.line(e, (i) => (e.hw + reach[i] * t) * s, (i) => H[i * m + j])); this.sheet(dock ? D : V, L, (j, i) => (dock ? [smooth(0.45, 0.6, noise(L[j][i][0] * 0.03 + 5, L[j][i][2] * 0.03)), 0] : [clamp(share[j] + (noise(i * 0.11, j + s * 3) - 0.5) * 0.5, 0, 1), j < 2 ? 0.5 : 0]), (j, i) => { const v = n(i, j); return dock ? [v, v, v] : j < 2 ? [v * 1.12, v * 1.05, v * 0.92] : [v, v, v]; });
+      if (e.deck) { for (const s of [1, -1]) { const E = this.edge(e, e.hw, s); this.ribbon(B, E, wall, (i, j) => WC[j]); for (const end of [0, 1]) if (!(end ? e.b : e.a).deck) { const [x, y, z, a, b] = E[end ? e.n - 1 : 0], p = wall.map(([o, h]) => [x + a * o, y + h, z + b * o]), M = B.at(x, z), T = [[0, 4, 1], [1, 4, 3], [1, 3, 2]]; for (const [i, j, k] of T) { const t = [e.TX[end ? e.n - 1 : 0], e.TZ[end ? e.n - 1 : 0]].map((v) => (end ? v : -v)), I = [i, j, k].map((q) => M.v(...p[q], t[0], 0, t[1], 0, 0, CONC)); if ((s > 0) === !end) M.i.push(I[0], I[2], I[1]); else M.i.push(...I); } } } const o = e.hw + 0.42; this.under(B, this.line(e, o, (i) => e.Y[i] - 1.5), this.line(e, -o, (i) => e.Y[i] - 1.5)); continue; }
+      for (const { s, O, H } of e.side) {
+        const L = J.map((_, j) => this.line(e, (i) => (e.hw + O[i * m + j]) * s, (i) => H[i * m + j])); if (e.R.walk) { this.faces(K, L.slice(0, 3), kerb); this.sheet(PV, L.slice(2), (j, i) => [[0.06, 0.5, 1][j], i * e.step / 3], (j, i) => { const v = n(i, 2); return [v, v, v]; }); continue; }
+        const dock = e.kind === 'dock'; this.sheet(dock ? D : V, L, (j, i) => (dock ? [smooth(0.45, 0.6, noise(L[j][i][0] * 0.03 + 5, L[j][i][2] * 0.03)), 0] : [clamp(share[j] + (noise(i * 0.11, j + s * 3) - 0.5) * 0.5, 0, 1), j < 2 ? 0.5 : 0]), (j, i) => { const v = n(i, j); return dock ? [v, v, v] : j < 2 ? [v * 1.12, v * 1.05, v * 0.92] : [v, v, v]; });
       }
       e.rail.forEach((on, k) => { const s = k ? -1 : 1; for (let i = 0; i < e.n - 1;) { if (!on[i]) { i++; continue; } let j = i; while (j < e.n - 1 && on[j + 1]) j++; if (j > i) { this.ribbon(R, this.edge(e, e.hw + 0.85, s, i, j), railP, rail); for (let q = i; q <= j; q++) posts.push([e.X[q] + e.TZ[q] * (e.hw + 0.97) * s, e.Y[q] - 0.7, e.Z[q] - e.TX[q] * (e.hw + 0.97) * s, Math.atan2(e.TX[q], e.TZ[q]), 1]); } i = j + 1; } });
     }
     for (const N of map.nodes) {
       if (N.deck) { for (const g of N.gaps) this.ribbon(B, g.pts.map(([x, z], i) => [x, N.y, z, g.nx[i][0], g.nx[i][1]]), wall, (i, j) => WC[j]); const M = B.at(N.x, N.z), F = THREE.ShapeUtils.triangulateShape(N.out.map(([x, z]) => new THREE.Vector2(x, z)), []); for (const f of F) { const [a, b, c] = f.map((i) => N.out[i]), up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0, k = [a, b, c].map(([x, z]) => M.v(x, N.y - 1.5, z, 0, -1, 0, 0, 0, CONC)); M.i.push(k[0], ...(up ? [k[2], k[1]] : [k[1], k[2]])); } continue; }
       for (const g of N.gaps) {
-        const at = (t, h) => g.pts.map(([x, z], i) => { const w = typeof t === 'function' ? t(i) : t * g.w[i]; return [x + g.nx[i][0] * w, h(i, w), z + g.nx[i][1] * w]; }), run = [0]; for (let i = 1; i < g.pts.length; i++) run.push(run[i - 1] + Math.hypot(g.pts[i][0] - g.pts[i - 1][0], g.pts[i][1] - g.pts[i - 1][1]));
-        if (g.walk) { this.ribbon(K, g.pts.map(([x, z], i) => [x, N.y, z, g.nx[i][0], g.nx[i][1]]), KERB, kerb); this.sheet(PV, [at(() => 0.2, () => N.y + 0.133), at(1, () => N.y + 0.133)], (j, i) => [j ? 1 : 0.06, run[i] / 3], () => [1, 1, 1]); continue; }
-        const T = [0, 0.3, 0.65, 1], hard = map.hard(N.x, N.z - 1); this.sheet(hard ? D : V, T.map((t) => at(t, (i) => lerp(N.y - 0.02, g.h[i], t))), (j) => (hard ? [0.3, 0] : [share[j], j < 1 ? 0.4 : 0]), (j, i) => { const v = n(i + N.k * 9, j); return [v, v, v]; });
+        const L = g.L.map((r) => r.map(([x, h, z]) => [x, h, z])), run = [0]; for (let i = 1; i < g.pts.length; i++) run.push(run[i - 1] + Math.hypot(g.pts[i][0] - g.pts[i - 1][0], g.pts[i][1] - g.pts[i - 1][1]));
+        if (g.walk) { this.faces(K, L.slice(0, 3), kerb); this.sheet(PV, L.slice(2), (j, i) => [[0.06, 0.5, 1][j], run[i] / 3], () => [1, 1, 1]); continue; }
+        const hard = map.hard(N.x, N.z - 1); this.sheet(hard ? D : V, L, (j) => (hard ? [0.3, 0] : [share[j], j < 2 ? 0.4 : 0]), (j, i) => { const v = n(i + N.k * 9, j); return [v, v, v]; });
       }
     }
     V.done(this, this.grass); D.done(this, this.conc); K.done(this, this.plain, { far: 420 }); PV.done(this, flags); R.done(this, this.thin, { far: 520, cast: !this.night }); B.done(this, this.plain, { cast: !this.night });
@@ -260,7 +265,7 @@ export class City extends World {
   // ---------- trees ----------
   greenery() {
     const { map, q, rnd: r } = this, S = { jac: [0.34, 0.62], isl1: [1.3, 2.2], firA: [0.7, 1.15], firB: [0.8, 1.3] }, by = {}, put = (t, lo, hi) => { const k = this.plants[t.kind] ? t.kind : t.kind === 'isl1' ? 'jac' : 'firA'; if (k !== t.kind) [lo, hi] = S[k]; (by[k] ??= []).push([t.x, t.y - 0.1, t.z, lerp(lo, hi, t.s), 0.84 + r() * 0.3, 0.92 + r() * 0.18]); };
-    map.stand = Math.floor(map.trees.length * Math.min(1, q.trees * 0.9 + 0.1)); for (const t of map.trees) if (t.k < map.stand) put(t, ...S[t.kind]); for (const t of map.garden) put(t, t.kind === 'jac' ? 0.4 : 1.6, t.kind === 'jac' ? 0.62 : 2.2); for (const t of map.street) put(t, 0.23, 0.3);
+    map.grown = Math.floor(map.trees.length * Math.min(1, q.trees * 0.9 + 0.1)); for (const t of map.trees) if (t.k < map.grown) put(t, ...S[t.kind]); for (const t of map.garden) put(t, t.kind === 'jac' ? 0.4 : 1.6, t.kind === 'jac' ? 0.62 : 2.2); for (const t of map.street) put(t, 0.23, 0.3);
     this.within(1150, () => { for (const [k, L] of Object.entries(by)) addPlants(this, k, L, { chunk: 290, cast: q.std }); });
     // bushes, and rocks at the foot of slopes
     const L = [], B = [], E = map.edges.filter((e) => ['touge', 'coast', 'rural'].includes(e.kind)); for (let k = 0; k < 1500 * q.trees; k++) { const e = E[Math.floor(r() * E.length)], i = Math.floor(r() * e.n), s = r() < 0.5 ? 1 : -1, o = (e.hw + e.side[s > 0 ? 0 : 1].reach[i] * (0.55 + r() * 0.5) + r() * r() * 24) * s, x = e.X[i] + e.TZ[i] * o, z = e.Z[i] - e.TX[i] * o; if (map.inside(x, z, -2.2) || shore(-x, z) < 9) continue; const y = map.under(x, z, land(-x, z) + 1, {}).h; if (r() < 0.93) L.push([x, y, z, 0.45 + r() * 0.7, 0.84 + r() * 0.3, 1]); else B.push({ x, y, z }); }

@@ -4,7 +4,7 @@ import { connect, how } from './wire.js';
 import { cleanName, packCar, readCar } from './share.js';
 import { stockSetup } from './carview.js';
 import { LINES } from './meethud.js';
-import { FLAG, GEAR, numbers, ride } from './ride.js';
+import { FLAG, GEAR, numbers, poseOf, readPose, ride } from './ride.js';
 import { trackById } from './tracks.js';
 import { CAR, store } from './store.js';
 import { wait } from './dom.js';
@@ -52,10 +52,10 @@ export class Net {
   // ---------- what we tell the others ----------
   slow() { return { v: V, i: this.me, n: cleanName(store.opt.name), t: this.t0, p: this.where1, l: this.look, s: this.said, r: this.nods, d: this.duel?.mine ?? 0 }; }
   push() { if (this.pt || !this.w) return; this.pt = setTimeout(() => { this.pt = 0; this.w?.slow(this.slow()); }, 40); }
-  // Everything about the car's movement in twelve whole numbers.
+  // Everything about the car's movement in twelve whole numbers, and one more for a motorcycle.
   state(s, still) {
     const c = s.me.car, I = c.in, F = FLAG, k = still ? 0 : 1, f = (I.brake > 0.1 && !c.reverse ? F.brake : 0) | (I.gas > 0.2 ? F.gas : 0) | (s.me.horn ? F.horn : 0) | (s.flash ? F.flash : 0) | (c.reverse ? F.back : 0) | (c.nosOn ? F.nos : 0) | (c.gear << GEAR);
-    return [0, R(performance.now()), R(c.x * 100), R(c.z * 100), R(wrapPi(c.psi) * 1000), R(c.vx * 100) * k, R(c.vy * 100) * k, R(c.r * 1000) * k, R(c.delta * 100), R((still ? c.d.idle : c.rpm) / 20), R(c.slipR * 10) * k, still ? f & ~(63 - F.back) : f];
+    return [0, R(performance.now()), R(c.x * 100), R(c.z * 100), R(wrapPi(c.psi) * 1000), R(c.vx * 100) * k, R(c.vy * 100) * k, R(c.r * 1000) * k, R(c.delta * 100), R((still ? c.d.idle : c.rpm) / 20), R(c.slipR * 10) * k, still ? f & ~(63 - F.back) : f, ...(c.d.bike ? [poseOf(c)] : [])];
   }
   send(f) { this.w?.fast(f); this.sent = performance.now(); }
   // While the game is paused a sign of life goes out now and then.
@@ -77,7 +77,7 @@ export class Net {
     const p = this.P.get(id); if (!p || !numbers(f, 8, 24)) return; const now = performance.now(), t = f[1], B = p.buf, z = B[B.length - 1]; p.seen = now; if (f[0]) { if (this.duel?.p === p) this.duel.feed?.(f, now); return; } if (f.length < 12) return; if (z && t < z.t - 3000) { B.length = 0; p.off = null; } else if (z && t <= z.t) return;
     // The quickest message so far shows how far apart the two clocks are; the slower ones show how uneven the line is.
     const o = now - t; p.slow = p.off != null && o - p.off > 450 ? (p.slow ?? 0) + 1 : 0; p.off = p.off == null || p.slow > 14 ? o : Math.min(p.off + 0.5, o); if (p.slow > 14) p.slow = p.late = 0; p.late = Math.max(p.late * 0.996, Math.min(400, o - p.off)); const psi = f[4] / 1000, vx = clamp(f[5] / 100, -60, 130), vy = clamp(f[6] / 100, -60, 60), s = Math.sin(psi), c = Math.cos(psi);
-    B.push({ t, x: clamp(f[2] / 100, -60, 60), z: clamp(f[3] / 100, -90, 90), psi, vx, vy, wx: s * vx + c * vy, wz: c * vx - s * vy, r: clamp(f[7] / 1000, -9, 9), d: clamp(f[8] / 100, -1.2, 1.2), rpm: clamp(f[9] * 20, 0, 12000), slip: clamp(f[10] / 10, 0, 40), f: f[11] }); if (B.length > 40) B.shift();
+    B.push({ t, x: clamp(f[2] / 100, -60, 60), z: clamp(f[3] / 100, -90, 90), psi, vx, vy, wx: s * vx + c * vy, wz: c * vx - s * vy, r: clamp(f[7] / 1000, -9, 9), d: clamp(f[8] / 100, -1.2, 1.2), rpm: clamp(f[9] * 20, 0, 12000), slip: clamp(f[10] / 10, 0, 40), f: f[11], ...(f.length > 12 ? readPose(f[12]) : null) }); if (B.length > 40) B.shift();
   }
   lose(id, quiet) { const p = this.P.get(id); if (!p) return; this.P.delete(id); if (p.e) { this.s?.drop(p.e); p.e = null; if (!quiet && !this.muted.has(p.key)) this.s?.hud.say(`${p.name} drives off`, 2); } if (this.duel?.p === p) this.dropped(); this.s?.hud?.count(); }
 
@@ -92,7 +92,7 @@ export class Net {
   frame(s, dt) {
     const now = performance.now(); for (const p of this.P.values()) { const e = p.e; if (!e) continue; const away = p.where !== 0 || !p.buf.length || now - p.seen > 9000; if (away !== e.away) { e.away = away; e.trail.w = [{}, {}, {}, {}]; if (away) { s.quiet(e); if (s.eye?.e === e) s.look(null); } s.hud.count(); } if (!away) this.follow(p, e, now, dt); }
     while (this.owed.length) s.praise(this.owed.shift());
-    if (!this.w) return; const f = this.state(s), L = this.was, moved = !L || L[11] !== f[11] || Math.abs(L[9] - f[9]) > 12 || Math.abs(L[2] - f[2]) + Math.abs(L[3] - f[3]) + Math.abs(L[4] - f[4]) > 3 || Math.abs(L[8] - f[8]) > 6; if (moved) this.busy = now + 600; if (now - this.sent < (now < (this.busy ?? 0) ? 1000 / HZ[how()] - 4 : 1500)) return; this.was = f; this.send(f);
+    if (!this.w) return; const f = this.state(s), L = this.was, moved = !L || L[11] !== f[11] || L[12] !== f[12] || Math.abs(L[9] - f[9]) > 12 || Math.abs(L[2] - f[2]) + Math.abs(L[3] - f[3]) + Math.abs(L[4] - f[4]) > 3 || Math.abs(L[8] - f[8]) > 6; if (moved) this.busy = now + 600; if (now - this.sent < (now < (this.busy ?? 0) ? 1000 / HZ[how()] - 4 : 1500)) return; this.was = f; this.send(f);
   }
   // Puts a car where its driver was a moment ago, gliding between the last positions we were told. When a message is late the car
   // goes on as before, and then moves over to where it belongs without a jump.
@@ -104,7 +104,7 @@ export class Net {
     } else { late = true; const s = clamp(T - a.t, 0, 260) / 1000, k = T - a.t > 700 ? 0 : 1; x = a.x + a.wx * s; z = a.z + a.wz * s; psi = a.psi + a.r * s; vx = a.vx * k; vy = a.vy * k; r = a.r * k; b = null; }
     const q = b ?? a, mid = (k) => (b ? lerp(a[k], b[k], u) : a[k]), f = (u < 0.5 ? a : q).f | 0; const G = p.go, E = p.err ??= [0, 0, 0], on = late && T - a.t < 260;
     if (G?.late) { E[0] += G.x + G.wx * dt - x; E[1] += G.z + G.wz * dt - z; E[2] += wrapPi(G.psi + G.r * dt - psi); } if (cut || Math.hypot(E[0], E[1]) > 5) E.fill(0); p.go = { late, x, z, psi, wx: on ? a.wx : 0, wz: on ? a.wz : 0, r: on ? a.r : 0 }; const q8 = Math.exp(-7 * dt); for (let i = 0; i < 3; i++) E[i] *= q8; x += E[0]; z += E[1]; psi += E[2];
-    if (Math.hypot(x - c.x, z - c.z) > 3 + Math.abs(vx) * 0.3) e.trail.w = [{}, {}, {}, {}]; ride(c, x, z, psi, { vx, vy, r, d: mid('d'), rpm: mid('rpm'), slip: mid('slip'), f }, dt); e.flash = !!(f & FLAG.flash); this.s.toot(e, !!(f & FLAG.horn));
+    if (Math.hypot(x - c.x, z - c.z) > 3 + Math.abs(vx) * 0.3) e.trail.w = [{}, {}, {}, {}]; ride(c, x, z, psi, { vx, vy, r, d: mid('d'), rpm: mid('rpm'), slip: mid('slip'), f, ...(a.ln == null || q.ln == null ? null : { ln: mid('ln'), up: mid('up'), dn: (u < 0.5 ? a : q).dn }) }, dt); e.flash = !!(f & FLAG.flash); this.s.toot(e, !!(f & FLAG.horn));
   }
   // Whether somebody stands there, even if their car has not been built yet.
   taken(x, z, r) { for (const p of this.P.values()) { const b = p.buf[p.buf.length - 1]; if (b && p.where === 0 && Math.hypot(b.x - x, b.z - z) < r) return true; } return false; }

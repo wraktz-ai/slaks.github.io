@@ -60,7 +60,7 @@ class Engine {
 }
 
 // Per track: how many people are watching, how much of the engine comes back off walls and hills, and after how long.
-const PLACE = { park: [0.5, 0.16, 0.14], minami: [1, 0.14, 0.17], sakura: [0.35, 0.16, 0.13], harbor: [0.35, 0.24, 0.15], neon: [0.4, 0.36, 0.085], canyon: [0.2, 0.3, 0.21], snow: [0.3, 0.07, 0.18], strip: [0.9, 0.15, 0.16], meet: [0.75, 0.3, 0.1] }, ambient = (id) => 'amb_' + (AMB[id]?.[2] ?? id);
+const PLACE = { park: [0.5, 0.16, 0.14], minami: [1, 0.14, 0.17], sakura: [0.35, 0.16, 0.13], harbor: [0.35, 0.24, 0.15], neon: [0.4, 0.36, 0.085], canyon: [0.2, 0.3, 0.21], snow: [0.3, 0.07, 0.18], strip: [0.9, 0.15, 0.16], meet: [0.75, 0.3, 0.1], 'roam-day': [0, 0.18, 0.12], 'roam-night': [0, 0.24, 0.1], 'roam-rain': [0, 0.14, 0.12] }, ambient = (id) => 'amb_' + (AMB[id]?.[2] ?? id);
 // How many takes there are of each hit.
 const TAKES = { pop: 8, crash: 3, bump: 3, shift: 4, chirp: 3, tap: 2, bov: 2, cheer: 2 };
 
@@ -98,6 +98,8 @@ export class Sound {
     const c = this.ctx, F = this.ready.fx; if (!c || !F || gain < 0.004) return; let k = key; if (TAKES[key]) { let i; do i = 1 + Math.floor(Math.random() * TAKES[key]); while (i === this.last[key]); this.last[key] = i; k = key + i; } const [a, d] = FX[k], s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + at; s.buffer = F.buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g);
     if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(this.bus[bus]); } else g.connect(this.bus[bus]); s.start(t, F.off + a, d);
   }
+  // Something big going past close by.
+  whoosh(gain = 0.5, pan = 0, rate = 1.5) { const c = this.ctx, F = this.ready.fx; if (!c || !F) return; const [a, d] = FX.wind, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime; s.buffer = F.buf; s.playbackRate.setValueAtTime(rate, t); s.playbackRate.linearRampToValueAtTime(rate * 0.7, t + 0.5); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.13); g.gain.exponentialRampToValueAtTime(0.002, t + 0.55); s.connect(g); if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(this.bus.fx); } else g.connect(this.bus.fx); s.start(t, F.off + a + Math.random() * (d - 1.2), 0.6); }
   tone(f, d = 0.09, { type = 'sine', gain = 0.12, to = f, at = 0 } = {}) { const c = this.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); if (to !== f) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.004); g.gain.setValueAtTime(gain, t + d * 0.55); g.gain.exponentialRampToValueAtTime(0.0006, t + d); o.connect(g); g.connect(this.bus.fx); o.start(t); o.stop(t + d + 0.02); }
   beep(f, d) { this.tone(f, d, { gain: 0.16 }); this.tone(f * 2, d, { gain: 0.045 }); this.tone(f * 3, d * 0.8, { gain: 0.02 }); }
   ui(k = 'tap') {
@@ -117,6 +119,13 @@ export class Sound {
     const H = this.horns ??= new Map(), was = H.get(who), c = this.ctx; if (!c) return; const t = c.currentTime; if (!on) { if (was) { H.delete(who); was.g.gain.setTargetAtTime(0, t, 0.018); for (const o of was.o) o.stop(t + 0.2); } return; } if (was) { was.g.gain.setTargetAtTime(0.13 * gain, t, 0.05); return; }
     const g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), base = clamp(565 - (def.kg ?? 1500) * 0.085, 300, 480); f.type = 'bandpass'; f.frequency.value = base * 3.1; f.Q.value = 0.55; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13 * gain, t + 0.02); f.connect(g); g.connect(p); p.connect(this.bus.fx); if (p.pan) p.pan.value = clamp(pan, -1, 1);
     H.set(who, { g, o: [base, base * 1.26].flatMap((b) => [['sawtooth', b], ['square', b * 1.003]]).map(([type, b]) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(b * 0.97, t); o.frequency.linearRampToValueAtTime(b, t + 0.05); o.connect(f); o.start(t); return o; }) });
+  }
+  // The wail of a police car, one per car. pitch: higher while it comes closer.
+  siren(who, on, gain = 1, pan = 0, pitch = 1, k = 0) {
+    const H = this.sirens ??= new Map(), was = H.get(who), c = this.ctx; if (!c) return; const t = c.currentTime; if (!on) { if (was) { H.delete(who); was.g.gain.setTargetAtTime(0, t, 0.08); for (const o of was.o) o.stop(t + 0.5); } return; }
+    if (was) { was.g.gain.setTargetAtTime(0.085 * gain, t, 0.08); was.p.pan?.setTargetAtTime(clamp(pan, -1, 1), t, 0.08); for (const o of was.o) o.detune.setTargetAtTime(1200 * Math.log2(pitch), t, 0.1); return; }
+    const g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), l = c.createOscillator(), w = c.createGain(); l.type = 'sine'; l.frequency.value = 0.27 + k * 0.03; w.gain.value = 265; l.connect(w); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.6; g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(0.085 * gain, t, 0.15); f.connect(g); g.connect(p); p.connect(this.bus.fx); if (p.pan) p.pan.value = clamp(pan, -1, 1); l.start(t);
+    H.set(who, { g, p, o: [l, ...[['square', 700], ['sawtooth', 704]].map(([type, b]) => { const o = c.createOscillator(); o.type = type; o.frequency.value = b; w.connect(o.frequency); o.connect(f); o.start(t); return o; })] });
   }
   // p from 0 to 1. Small cheers are only a swell of the crowd.
   cheer(p = 1) { if (!this.ctx) return; this.joy = Math.max(this.joy ?? 0, p); const t = this.ctx.currentTime; if (p > 0.6 && t > (this.nextCheer ?? 0)) { this.nextCheer = t + 5; this.hit('cheer', 0.3 * p, 0.97 + Math.random() * 0.06); } }

@@ -19,10 +19,13 @@ It is a simulation: iOS does not allow real Windows or native shells, so everyth
 
 # Full Lock — drift, touge and drag racing game
 
-A 3D drift and racing game for phones, in [`full-lock/`](full-lock/). Open `full-lock/` on the site and add it to the Home Screen to play full-screen and offline.
+A 3D drift and racing game for phones, computers and VR headsets, in [`full-lock/`](full-lock/). Open `full-lock/` on the site and add it to the Home Screen to play full-screen and offline.
 
-- 29 real cars, from the AE86 and Silvia S15 to the Lamborghini Huracán and Countach LPI 800-4
-- 7 circuits and a drag strip, a 32-event career with boss races, a 10-race drag ladder, and Quick Race: race, drift, tandem, time attack, drag and free run
+- 45 cars, from light coupes to supercars, limousines and classics, and 15 motorcycles, all with invented makes and models, with leaning, wheelies, stoppies and flips
+- Free roam in an open world: downtown, an expressway, a mountain pass, the coast, farmland and an old airfield. Traffic, police, time of day and weather can each be switched. Speed traps, drift zones, jumps, street races and 24 hidden dolls to find
+- VR for cars and motorcycles, with hands on the wheel or the bars
+- 7 circuits and a drag strip, a 32-event career with boss races, a 10-race drag ladder, 13 motorcycle events, and Quick Race: race, drift, tandem, time attack, stunts, drag and free run
+- Car meets online with up to 8 players, and races against each other
 - Livery editor: designs, stickers, text, numbers, shapes, sponsor decals, your own pictures and share codes
 - Engine, turbo, tyre, suspension, diff and steering-angle upgrades, engine swaps, body kits, wheels, stance and tuning
 - Touch arrows, slider, wheel or tilt, with buttons you can move and resize; keyboard and gamepad work too

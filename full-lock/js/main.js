@@ -8,6 +8,7 @@ import { Stage } from './stage.js';
 import { Session, CAMS } from './session.js';
 import { DragSession } from './dragrace.js';
 import { MeetSession } from './meet.js';
+import { RoamSession } from './roam.js';
 import { DragDuel, RaceDuel } from './duel.js';
 import { Net } from './net.js';
 import { UI } from './ui.js';
@@ -35,7 +36,7 @@ class App {
     this.r = r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.CustomToneMapping; r.info.autoReset = true;
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => location.reload());
     this.snd = new Sound({ master: this.opt.master, engine: this.opt.engine, fx: this.opt.fx, music: this.opt.music }); this.snd.onSong = (s) => this.ui?.song(s); this.input = new Input(this.opt); this.net = new Net(this); this.lot = null;
-    Object.assign(this.input.on, { camera: () => this.camera(), pause: () => { if (!this.held) this.pause(); else if (this.ui.cur?.name === 'pause') this.resume(); }, reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1) });
+    Object.assign(this.input.on, { camera: () => this.camera(), pause: () => { if (!this.held) this.pause(); else if (this.ui.cur?.name === 'pause') this.resume(); }, reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1), map: () => this.map(), traffic: () => this.live((s) => s.streets?.()), grip: () => this.live((s) => s.handling?.(!s.set.grip)), act: () => this.live((s) => s.jobs?.act()) });
   }
   get opt() { return store.opt; }
   // Whether a headset can be used here, and the part of the game that runs in it, fetched when its page is opened.
@@ -56,7 +57,7 @@ class App {
     if (Cloud.here) { await step(0.35, 'Looking for your garage'); const c = new Cloud(store), found = c.open().then((d) => (d ? this.adopt(d) : null), () => {}).then(() => c.start()); await Promise.race([found, wait(6000)]); addEventListener('pagehide', () => c.push()); document.addEventListener('visibilitychange', () => document.hidden && c.push()); }
     await step(0.45, 'Rolling the car in'); this.stage = new Stage(this); await step(0.6); await Promise.all([this.stage.load(), this.stage.show(store.def, store.setup)]); if (!this.stage.view) throw new Error('no car'); this.resize(); await step(0.9, 'Lights on');
     this.ui = new UI(this); this.stage.busy = (b) => this.ui.busy(b); this.stage.fail = (d) => this.ui.toast(`The ${d.name} would not load. Check your connection and tap it again.`, 'bad'); this.ui.go('home', {}, true); this.stage.frame(0, this.w, this.h); this.r.compile(this.stage.scene, this.stage.cam); await step(1);
-    addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { if (this.vr?.on && this.vr.kind === 'xr') return; this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus() && !this.vr?.on) this.pause(true); });
+    addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); matchMedia('(orientation: portrait)').addEventListener?.('change', () => setTimeout(() => this.ui.cur?.shown?.(), 60)); document.addEventListener('visibilitychange', () => { if (this.vr?.on && this.vr.kind === 'xr') return; this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus() && !this.vr?.on) this.pause(true); });
     const wake = () => { this.snd.unlock(); this.tune(); }; for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     const code = new URLSearchParams(location.search).get('meet'); if (code) { try { history.replaceState(history.state, '', location.pathname); } catch {} this.ui.go('meet', { code }); } this.trap(); for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
     document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));
@@ -94,9 +95,9 @@ class App {
   // ---------- going out on track ----------
   async drive(cfg) {
     if (this.loading) return; this.loading = true; if (this.opt.wide && this.wide && self === top && this.input.touch && !document.fullscreenElement && !this.vr?.on) this.full(true); this.tune(); this.held = false; const step = this.step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
-    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low' && !this.vr?.on) this.q = { ...PRESET.low, pr: this.q.pr }; const s = new ((cfg.duel ? { drag: DragDuel, race: RaceDuel } : { drag: DragSession, meet: MeetSession })[cfg.mode] ?? Session)(this, cfg);
-    try { await Promise.race([s.load(step), step.gone]); } catch (e) { if (!step.off) console.error(e); s.dispose(); this.loading = false; this.leave(cfg.event ? 'career' : cfg.lot || cfg.mode === 'meet' ? 'meet' : 'quick', cfg.event ? { id: cfg.event } : {}); if (!step.off) this.ui.toast('That track would not load. Check the connection and try again.', 'bad'); return; } finally { step.end(); }
-    this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.kind = cfg.mode; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.root, ...(s.hud.over ? [s.hud.over] : []), this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.layout(); this.input.clear(); this.snd.unlock(); await step(1, 'Go'); if (s.tuned) this.ui.toast(`Best ${s.tuned} tune fitted`, 'good'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
+    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low' && !this.vr?.on) this.q = { ...PRESET.low, pr: this.q.pr }; const s = new ((cfg.duel ? { drag: DragDuel, race: RaceDuel } : { drag: DragSession, meet: MeetSession, roam: RoamSession })[cfg.mode] ?? Session)(this, cfg);
+    try { await Promise.race([s.load(step), step.gone]); } catch (e) { if (!step.off) console.error(e); s.dispose(); this.loading = false; this.leave(cfg.event ? 'career' : cfg.lot || cfg.mode === 'meet' ? 'meet' : cfg.mode === 'roam' ? 'roam' : 'quick', cfg.event ? { id: cfg.event } : {}); if (!step.off) this.ui.toast('That track would not load. Check the connection and try again.', 'bad'); return; } finally { step.end(); }
+    this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.kind = cfg.mode; this.input.bike = !!s.me.def.bike; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.root, ...(s.hud.over ? [s.hud.over] : []), this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.layout(); this.input.clear(); this.snd.unlock(); await step(1, 'Go'); if (s.tuned) this.ui.toast(`Best ${s.tuned} tune fitted`, 'good'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
   }
   // Whether this browser can fill the screen, which hides the address bar on Android. iPhones only do it for games on the Home Screen.
   get wide() { return !!document.fullscreenEnabled && !Offline.installed(); }
@@ -119,6 +120,9 @@ class App {
   walkover(won) { if (won) store.earn(1500); this.toMeet(won ? `${money(1500)} for turning up` : null); }
   retry() { this.held = false; this.awake(true); this.session.reset(); this.input.live = true; this.hudRoot.className = 'on'; this.ui.driving(); }
   pause(auto) { const s = this.session; if (!s || this.held || this.loading || s.state === 'done' || s.state === 'hold') return; this.held = true; this.input.clear(); s.hush(); this.ui.go('pause', { auto }, true); }
+  live(f) { const s = this.session; if (s && !this.held && !this.loading && s.state === 'run') f(s); }
+  // The big map of the open world, while everything stands still.
+  map() { const s = this.session; if (this.held) { if (this.ui.cur?.name === 'map') this.ui.back(); return; } if (s?.cfg.mode !== 'roam' || this.loading || s.state !== 'run') return; this.held = true; this.input.clear(); s.hush(); this.ui.go('map', {}, true); }
   resume() { this.held = false; this.awake(true); this.last = performance.now(); this.ui.driving(); }
   camera() { const s = this.session; if (!s || this.held) return; if (this.vr?.on) { this.vr.cycle(); return; } this.opt.cam = (this.opt.cam + 1) % CAMS.length; store.save(); s.hud.say(CAMS[this.opt.cam] + ' camera', 1.2); this.snd.ui('tap'); }
   shift(d) { const s = this.session; if (s?.tap) { if (d > 0 && !this.held && !this.loading) s.tap(); return; } if (s && this.opt.manual && s.state === 'run') s.me.car.shift?.(d); }

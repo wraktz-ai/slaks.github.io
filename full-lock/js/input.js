@@ -2,16 +2,16 @@
 import { clamp } from './util.js';
 import { h, icon } from './dom.js';
 
-const PEDALS = ['gas', 'brake', 'hand', 'nos'], NEAR = 26;
+const PEDALS = ['gas', 'brake', 'hand', 'nos'], NEAR = 26, OPEN = new Set(['meet', 'roam']); // OPEN: places to stop and stand, so the car never drives off by itself
 
 // ---------- the buttons on the glass ----------
 // Builds them for a kind of race: { el, knob, wheel, nos }
-export function pads(o, kind) {
+export function pads(o, kind, bike) {
   const b = (c, label, ic, t) => h('div.k.k-' + c, { 'data-c': c, role: 'button', 'aria-label': label }, icon(ic), t ? h('span', t) : null), L = h('div.side.s-l'), R = h('div.side.s-r'), out = { nos: b('nos', 'Nitro', 'nitro') }, el = out.el = h('div.ctl' + (kind === 'drag' ? '.drag' : '') + (o.side ? '.flip' : ''), L, R);
   if (kind === 'drag') { L.append(b('up', 'Launch and shift up', 'up', 'SHIFT')); R.append(h('div.drv', h('div.col', out.nos), h('div.row', o.autogas ? null : b('gas', 'Gas', 'pedal', 'GAS')))); }
   else {
     if (o.steer === 'pads') L.append(b('left', 'Steer left', 'left'), b('right', 'Steer right', 'right')); else if (o.steer === 'stick') L.append(h('div.stick', { 'data-c': 'stick', 'aria-label': 'Steering slider' }, h('i', icon('left')), out.knob = h('b'), h('i', icon('right')))); else if (o.steer === 'wheel') L.append(out.wheel = h('div.wheel', { 'data-c': 'wheel', 'aria-label': 'Steering wheel' }, icon('wheel')));
-    if (o.manual) R.append(h('div.shift', b('down', 'Shift down', 'minus'), b('up', 'Shift up', 'plus'))); R.append(h('div.drv', h('div.col', out.nos, b('hand', 'Handbrake', 'hand')), h('div.row', b('brake', 'Brake', 'pedal', 'BRAKE'), o.autogas && kind !== 'meet' ? null : b('gas', 'Gas', 'pedal', 'GAS'))));
+    if (o.manual) R.append(h('div.shift', b('down', 'Shift down', 'minus'), b('up', 'Shift up', 'plus'))); R.append(h('div.drv', h('div.col', out.nos, b('hand', bike ? 'Wheelie' : 'Handbrake', bike ? 'up' : 'hand')), h('div.row', b('brake', 'Brake', 'pedal', 'BRAKE'), o.autogas && !OPEN.has(kind) ? null : b('gas', 'Gas', 'pedal', 'GAS'))));
   }
   el.style.setProperty('--see', o.see); return out;
 }
@@ -29,7 +29,7 @@ export function arrangePads(el, o, kind) {
 export class Input {
   constructor(opt) {
     this.opt = opt; this.steer = 0; this.gas = this.brake = this.hand = this.nos = 0; this.keys = new Set(); this.ptr = new Map(); this.on = {}; this.tiltV = 0; this.look = { x: 0, y: 0, held: false }; this.pad = {}; this.touch = matchMedia('(pointer: coarse)').matches; this.wheelA = 0; this.live = false; this.root = h('div.ctl-r'); this.build();
-    const L = (t, e, f, o) => t.addEventListener(e, f, o); this.kd = (e) => { if (!this.live || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.code; if (/^(Arrow|Space)/.test(k)) e.preventDefault(); if (e.repeat) return; this.keys.add(k); const m = { KeyC: 'camera', KeyR: 'reset', Escape: 'pause', KeyP: 'pause', KeyE: 'up', KeyQ: 'down', ...(this.kind === 'drag' ? { Space: 'up', ArrowRight: 'up', Enter: 'up' } : null) }[k]; if (m) this.on[m]?.(); if (k === 'Escape') e.stopImmediatePropagation(); this.used('keys'); }; this.ku = (e) => this.keys.delete(e.code); L(window, 'keydown', this.kd); L(window, 'keyup', this.ku); L(window, 'blur', () => { this.keys.clear(); this.ptr.clear(); this.paint(); });
+    const L = (t, e, f, o) => t.addEventListener(e, f, o); this.kd = (e) => { if (!this.live || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.code; if (/^(Arrow|Space)/.test(k)) e.preventDefault(); if (e.repeat) return; this.keys.add(k); const m = { KeyC: 'camera', KeyR: 'reset', Escape: 'pause', KeyP: 'pause', KeyE: 'up', KeyQ: 'down', ...(this.kind === 'drag' ? { Space: 'up', ArrowRight: 'up', Enter: 'up' } : this.kind === 'roam' ? { KeyM: 'map', KeyT: 'traffic', KeyG: 'grip', KeyF: 'act', Enter: 'act' } : null) }[k]; if (m) this.on[m]?.(); if (k === 'Escape') e.stopImmediatePropagation(); this.used('keys'); }; this.ku = (e) => this.keys.delete(e.code); L(window, 'keydown', this.kd); L(window, 'keyup', this.ku); L(window, 'blur', () => { this.keys.clear(); this.ptr.clear(); this.paint(); });
     const R = this.root; L(R, 'pointerdown', (e) => this.down(e)); L(R, 'pointermove', (e) => this.move(e)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) L(R, t, (e) => this.up(e)); L(R, 'contextmenu', (e) => e.preventDefault()); L(R, 'touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     // How far the right edge of the screen dips below level. It holds for a phone flat on a table, upright or overhead.
     this.ori = (e) => { const a = screen.orientation?.angle ?? window.orientation ?? 0; if (e.beta == null || e.gamma == null) return; const r = Math.PI / 180, y = Math.sin(e.beta * r), x = Math.cos(e.beta * r) * Math.sin(e.gamma * r); this.tiltV = Math.asin(clamp(a === 90 ? y : a === -90 || a === 270 ? -y : a === 180 ? -x : x, -1, 1)) / r; };
@@ -40,7 +40,7 @@ export class Input {
   // Other browsers may have the event but no sensor, so wait for a real reading. Framed pages never get one.
   static async askTilt() { try { const D = window.DeviceOrientationEvent; if (!D || self !== top) return false; if (D.requestPermission && (await D.requestPermission()) !== 'granted') return false; return await new Promise((ok) => { const f = (e) => { if (e.beta == null) return; end(true); }, end = (v) => { clearTimeout(t); removeEventListener('deviceorientation', f); ok(v); }, t = setTimeout(end, 900, false); addEventListener('deviceorientation', f); }); } catch { return false; } }
 
-  build() { const p = pads(this.opt, this.kind); this.el = p.el; this.knob = p.knob; this.wheel = p.wheel; this.nosEl = p.nos; this.nosEl.hidden = !this.nosOn; this.el.classList.toggle('off', !this.touch); this.root.replaceChildren(this.el); this.layout(); }
+  build() { const p = pads(this.opt, this.kind, this.bike); this.el = p.el; this.knob = p.knob; this.wheel = p.wheel; this.nosEl = p.nos; this.nosEl.hidden = !this.nosOn; this.el.classList.toggle('off', !this.touch); this.root.replaceChildren(this.el); this.layout(); }
   layout() { arrangePads(this.el, this.opt, this.kind); }
   showNos(on) { this.nosOn = on; this.nosEl.hidden = !on; }
   // The closest button within reach of a finger. Thumbs miss, and the slanted corners would swallow taps.
@@ -76,7 +76,7 @@ export class Input {
     const X = this.xr; if (X) { if (X.steer != null) { ana = X.steer; dig = 0; } gas = Math.max(gas, X.gas); brake = Math.max(brake, X.brake); hand = Math.max(hand, X.hand); nos = Math.max(nos, X.nos); if (X.nos && this.nosOn) gas = 1; }
     if (ana != null && !dig) { const r = 14 * dt; this.steer += clamp(ana - this.steer, -r, r); } else { const same = dig * this.steer >= 0, r = (dig ? (same ? 3.9 : 8) : 6.5) * dt; this.steer += clamp(dig - this.steer, -r, r); }
     if (this.knob) this.knob.style.transform = `translateX(${(-this.steer * 100).toFixed(1)}%)`;
-    if (o.autogas && this.kind !== 'meet' && !brake) gas = 1; const ramp = (a, b, u, d) => a + clamp(b - a, -d * dt, u * dt); this.gas = ramp(this.gas, gas, 9, 14); this.brake = ramp(this.brake, brake, 7, 14); this.hand = hand; this.nos = nos; this.raw = { gas, brake }; return this;
+    if (o.autogas && !OPEN.has(this.kind) && !brake) gas = 1; const ramp = (a, b, u, d) => a + clamp(b - a, -d * dt, u * dt); this.gas = ramp(this.gas, gas, 9, 14); this.brake = ramp(this.brake, brake, 7, 14); this.hand = hand; this.nos = nos; this.raw = { gas, brake }; return this;
   }
   clear() { this.keys.clear(); this.ptr.clear(); this.steer = this.gas = this.brake = this.hand = this.nos = this.wheelA = 0; this.look.x = this.look.y = 0; this.paint(); }
 }

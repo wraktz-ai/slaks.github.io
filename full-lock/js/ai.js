@@ -1,6 +1,6 @@
 // Computer drivers. Racers use the same physics as the player; the tandem partner follows a drawn drift line.
 import { clamp, lerp, smooth, damp, wrapPi, rad } from './util.js';
-import { G, DT, Car } from './physics.js';
+import { G, DT, make } from './physics.js';
 
 // Shared per-track line data, worked out once.
 export function lineFor(track) {
@@ -22,32 +22,34 @@ export class Racer {
   }
   plan() {
     const { d } = this.car, mu = Math.min(d.muF, d.muR) * this.track.grip, sk = this.skill;
-    const acc = (v) => Math.min(mu * G * (d.awdF ? 0.9 : 0.55), Math.max(0.3, (d.hp * 745.7 * 0.8 / Math.max(v, 6) - d.drag * v * v) / d.kg));
-    this.v = this.track.speedProfile(this.line.k, { ay: mu * G * lerp(0.58, 0.88, sk) * (this.track.grip < 0.8 ? 0.9 : 1), brake: mu * G * lerp(0.55, 0.82, sk), acc, top: d.top });
+    const acc = (v) => Math.min(mu * G * (d.awdF === 1 ? 0.5 : d.awdF ? 0.9 : 0.55), Math.max(0.3, (d.hp * 745.7 * 0.8 / Math.max(v, 6) - d.drag * v * v) / d.kg));
+    this.v = this.track.speedProfile(this.line.k, { ay: mu * G * lerp(0.58, d.bike ? 0.84 : 0.88, sk) * (this.track.grip < 0.8 ? 0.9 : 1), brake: (d.bike ? d.stop * d.brake : mu * G) * lerp(0.55, 0.82, sk), acc, top: d.top });
   }
   // cars: everything on track, player: for keeping races close
   think(dt, cars, player) {
     const c = this.car, tr = this.track, q = tr.locate(c.x, c.z, this.q), v = c.speed, n = tr.n; this.wob += dt;
     // ---- room to pass ----
-    let want = 0, slow = 1; const base = this.line.e[q.i];
+    let want = 0, slow = 1, cap = 1e3; const base = this.line.e[q.i], bike = c.d.bike, W = bike ? 1.7 : 2.5; // a motorcycle needs less room beside it
     for (const o of cars) {
       if (o === c) continue; const dx = o.x - c.x, dz = o.z - c.z, al = dx * q.tx + dz * q.tz, side = dx * q.tz - dz * q.tx; if (al < -4 || al > 6 + v * 0.75) continue;
-      const cl = v - (o.wx * q.tx + o.wz * q.tz); if (al > 5 && cl < 0.3) continue;
-      if (Math.abs(side) < 2.5) { const room = side > 0 ? q.lat - 1.2 + q.hw : q.hw - q.lat - 1.2, dir = room > 2.2 ? -Math.sign(side || 1) : Math.sign(side || 1); want = side + dir * 2.7 + q.lat - base; if (al < 7 + cl && Math.abs(side) < 1.9 && al > 2) slow = Math.min(slow, 0.86); }
-      else if (Math.abs(al) < 4.8 && Math.abs(side) < 3.1) want = q.lat - base - Math.sign(side) * 0.8;
+      const cl = v - (o.wx * q.tx + o.wz * q.tz); if (al > 5 && cl < 0.3) continue; if (bike && cl > 0 && al > 1.5 && Math.abs(side) < 0.95 && al < 2.8 + cl * 0.85) cap = Math.min(cap, v - cl); // no running into the back of somebody
+      if (Math.abs(side) < W) { const room = side > 0 ? q.lat - 1.2 + q.hw : q.hw - q.lat - 1.2, dir = room > 2.2 ? -Math.sign(side || 1) : Math.sign(side || 1); want = side + dir * (W + 0.2) + q.lat - base; if (al < 7 + cl && Math.abs(side) < W - 0.6 && al > 2) slow = Math.min(slow, bike ? 0.8 : 0.86); }
+      else if (Math.abs(al) < (bike ? 2.8 : 4.8) && Math.abs(side) < W + 0.6) want = q.lat - base - Math.sign(side) * 0.8;
     }
-    this.laneT = want; this.lane = damp(this.lane, this.laneT, this.laneT ? 2.2 : 0.8, dt);
+    this.laneT = want; this.lane = bike ? this.lane + clamp((want - this.lane) * 2, want ? -1.8 : -0.9, want ? 1.8 : 0.9) * dt : damp(this.lane, this.laneT, this.laneT ? 2.2 : 0.8, dt); if (bike) slow *= Math.sqrt(clamp(1 - this.lane * this.line.k[tr.idx(Math.round(q.fi + (2 + v * 0.4) / tr.step))] * 1.6, 0.55, 1)); // off the ideal line a bend is tighter
     // ---- steer at a point up the road ----
-    const Ld = clamp(4.5 + v * 0.42, 6, 26), a = q.fi + Ld / tr.step; tr.fill(this.t, a); const ia = tr.idx(Math.round(a)), lim = this.t.hw - 1.3, off = clamp(this.line.e[ia] + this.lane + Math.sin(this.wob * 0.5) * 0.25 * (1 - this.skill), -lim, lim);
-    const tx = this.t.x + this.t.tz * off - c.x, tz = this.t.z - this.t.tx * off - c.z, dist = Math.hypot(tx, tz), course = v > 2 ? Math.atan2(c.wx, c.wz) : c.psi, err = wrapPi(Math.atan2(tx, tz) - course);
-    const ay = clamp(2 * Math.sin(clamp(err, -1.4, 1.4)) / dist * v * v, -30, 30), qx = clamp(ay / (c.d.muF * tr.grip * G), -1, 1); let st = Math.sign(qx) * (1 - Math.sqrt(1 - Math.abs(qx))) * 0.98 + err * 0.35 * (1 - smooth(6, 16, v)) * 3;
+    // A motorcycle needs a moment to tip over, so its rider steers from where the bike will be by then.
+    let px = c.x, pz = c.z, course = v > 2 ? Math.atan2(c.wx, c.wz) : c.psi, ahead = 0; if (c.d.bike && v > 3) { const T = Math.min(0.55, 0.3 / c.d.quick), turn = G * Math.tan(c.lean) / Math.max(v, 4) * T * 0.8; ahead = v * T; px += Math.sin(course + turn * 0.5) * ahead; pz += Math.cos(course + turn * 0.5) * ahead; course += turn; }
+    const Ld = clamp(4.5 + v * 0.42, 6, 26), a = q.fi + (ahead + Ld) / tr.step; tr.fill(this.t, a); const ia = tr.idx(Math.round(a)), lim = this.t.hw - 1.3, off = clamp(this.line.e[ia] + this.lane + Math.sin(this.wob * 0.5) * 0.25 * (1 - this.skill), -lim, lim);
+    const tx = this.t.x + this.t.tz * off - px, tz = this.t.z - this.t.tx * off - pz, dist = Math.hypot(tx, tz), err = wrapPi(Math.atan2(tx, tz) - course);
+    const ay = clamp(2 * Math.sin(clamp(err, -1.4, 1.4)) / dist * v * v, -30, 30), qx = clamp(ay / (c.d.muF * tr.grip * G), -1, 1); let st = c.ask(ay, tr.grip) + err * 0.35 * (1 - smooth(6, 16, v)) * 3;
     // ---- speed ----
-    const look = tr.idx(Math.round(q.fi + (1.5 + v * 0.12) / tr.step)), edge = Math.abs(q.lat) > q.hw ? 0.8 : 1, vt = this.v[look] * slow * edge * this.boost; let gas = 0, brake = 0; const dv = vt - v;
+    const look = tr.idx(Math.round(q.fi + (1.5 + v * 0.12) / tr.step)), edge = Math.abs(q.lat) > q.hw ? 0.8 : 1, vt = Math.min(cap, this.v[look] * slow * edge * this.boost); let gas = 0, brake = 0; const dv = vt - v;
     if (dv > -0.4) gas = clamp(0.35 + dv * 0.7, 0, 1); else if (dv < -1) brake = clamp(-dv * 0.28, 0, 1);
     gas *= 1 - 0.75 * clamp(c.d.hp / c.d.kg / 0.4, 0, 1) * Math.pow(Math.abs(qx), 1.5); if (Math.abs(err) > 0.5 && v > 9) gas = Math.min(gas, 0.35);
     Object.assign(c.in, { steer: clamp(st, -1, 1), gas, brake, hand: 0, nos: c.d.nitro && gas > 0.95 && Math.abs(this.line.k[look]) < 0.004 && v > 18 ? 1 : 0 });
     // ---- unstick ----
-    const along = c.wx * q.tx + c.wz * q.tz; this.stuck = along < 1.5 && this.go !== false ? this.stuck + dt : Math.max(0, this.stuck - dt * 2);
+    const along = c.wx * q.tx + c.wz * q.tz; this.stuck = along < 1.5 && this.go !== false && !(c.down > 0) ? this.stuck + dt : Math.max(0, this.stuck - dt * 2);
     if (this.stuck > 2.2) { const o = clamp(q.lat, -q.hw + 1.5, q.hw - 1.5), p = tr.offset(q, o); if (!cars.some((k) => k !== c && Math.hypot(k.x - p.x, k.z - p.z) < 5)) { c.reset(p.x, p.z, Math.atan2(q.tx, q.tz), 7); this.stuck = 0; } }
   }
 }
@@ -110,7 +112,7 @@ export class DriftBot {
 const laps = new Map();
 export function* timedLap(def, setup, track) {
   const key = JSON.stringify([def.id, setup.parts, setup.swap, setup.tune, setup.kit, setup.stance, track.def.id, !!track.def.reverse]); if (laps.has(key)) return laps.get(key); if (laps.size > 300) laps.clear();
-  const c = new Car(def, setup), r = new Racer(c, track, { skill: 0.86 }), q = {}, s = track.fill({}, track.n - 40); r.wob = 0; c.reset(s.x, s.z, Math.atan2(s.tx, s.tz), 15); let t = 0, n = 0, from = null, last = null, lap = 120;
+  const c = make(def, setup), r = new Racer(c, track, { skill: 0.86 }), q = {}, s = track.fill({}, track.n - 40); r.wob = 0; c.reset(s.x, s.z, Math.atan2(s.tx, s.tz), 15); let t = 0, n = 0, from = null, last = null, lap = 120;
   while (t < 400) { r.think(DT, [c], c); track.locate(c.x, c.z, q); c.walls(q); const over = Math.abs(q.lat) - q.hw - 0.9; c.surf = track.grip * (over > 0 ? track.def.off : 1); c.slope = q.slope * Math.cos(c.psi - Math.atan2(q.tx, q.tz)); c.step(DT); c.hit = 0; t += DT; if (last !== null && last > track.len * 0.75 && q.s < track.len * 0.25) { if (from !== null) { lap = t - from; break; } from = t; } last = q.s; if (++n % 200 === 0) yield; }
   laps.set(key, lap); return lap;
 }

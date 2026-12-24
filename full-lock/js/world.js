@@ -8,16 +8,16 @@ import { SCENES } from './scenery.js';
 import { grime, tyreMat, fenceMat, loadRocks } from './props.js';
 
 // pic, M: sky photograph and its brightest value. sun: [direction, height in degrees], beam: its light, amb: light from the sky, gnd: light coming off the ground (all measured from the photograph).
-// haze: colour of the far distance. ground: picture set. lamp: street light colour, null by day.
+// moon: where its haze sits in the photograph: turn from the middle, height in degrees. haze: colour of the far distance. ground: picture set. lamp: street light colour, null by day.
 export const ENVS = {
   park: { pic: 'park', M: 2.611, sun: [0.66, 32.4], beam: [4.75, 4.1, 2.85], amb: [0.78, 0.997, 1.138], gnd: [0.12, 0.112, 0.092], haze: [0.42, 0.5, 0.55], fog: [80, 3600], exp: 1.25, ground: 'lot', road: 'lot', wall: 'block', tyres: 1, verge: '#5e6064', flat: 1, dirt: [0.13, 0.115, 0.09] },
   day: { pic: 'day', M: 1.632, sun: [2.47, 42.1], beam: [4.1, 3.85, 3.5], amb: [0.45, 0.63, 0.98], gnd: [0.1, 0.115, 0.05], haze: [0.3, 0.38, 0.5], fog: [90, 4600], exp: 1.5, ground: 'grass', road: 'circuit', wall: 'armco', tyres: 1, verge: 'grass', kerb: ['#d8202c', '#f2f2ee'], amp: 9, seed: 8, dirt: [0.12, 0.11, 0.06] },
   sakura: { pic: 'sakura', M: 8, sun: [-0.63, 17], beam: [6.6, 5.6, 4.3], amb: [1.45, 1.7, 2.15], gnd: [0.12, 0.11, 0.075], haze: [0.62, 0.64, 0.68], fog: [50, 2300], exp: 1.05, ground: 'forest', road: 'touge', wall: 'rail', verge: '#6d6a62', amp: 34, seed: 5, air: 'petals', dirt: [0.15, 0.125, 0.085] },
-  harbor: { pic: 'harbor', M: 0.402, tint: [0.62, 0.7, 0.95], sun: [-2.25, 32], beam: [0.12, 0.16, 0.26], amb: [0.12, 0.15, 0.24], gnd: [0.03, 0.027, 0.024], haze: [0.045, 0.05, 0.065], fog: [40, 1500], exp: 1.35, ground: 'conc', road: 'dock', wet: 0.6, wall: 'jersey', stripe: ['#e8b21a', '#17181a'], verge: '#3c3d41', flat: 1, lamp: '#ffddb2', lampGap: 30, lampH: 9, night: 1, seed: 12, tar: [0.06, 0.062, 0.07], refl: [5, 3.2, 1.6, 1] },
+  harbor: { pic: 'harbor', moon: [0.262, 18.2], M: 0.402, tint: [0.62, 0.7, 0.95], sun: [-2.25, 32], beam: [0.12, 0.16, 0.26], amb: [0.12, 0.15, 0.24], gnd: [0.03, 0.027, 0.024], haze: [0.045, 0.05, 0.065], fog: [40, 1500], exp: 1.35, ground: 'conc', road: 'dock', wet: 0.6, wall: 'jersey', stripe: ['#e8b21a', '#17181a'], verge: '#3c3d41', flat: 1, lamp: '#ffddb2', lampGap: 30, lampH: 9, night: 1, seed: 12, tar: [0.06, 0.062, 0.07], refl: [5, 3.2, 1.6, 1] },
   neon: { pic: 'neon', M: 5.821, tint: [0.3, 0.32, 0.43], sat: 0.5, sun: [0.93, 40], beam: [0.06, 0.06, 0.12], amb: [0.36, 0.3, 0.4], gnd: [0.05, 0.042, 0.05], haze: [0.1, 0.085, 0.12], fog: [40, 1400], exp: 1.3, ground: 'conc', road: 'city', wet: 0.75, wall: 'jersey', stripe: ['#d8202c', '#e9e9ea'], verge: '#37383f', flat: 1, lamp: '#fff0df', lampGap: 34, lampH: 10, night: 1, seed: 21, tar: [0.056, 0.057, 0.064], refl: [4, 3.4, 2.6, 1] },
   canyon: { pic: 'canyon', M: 2.558, sun: [2.68, 15], beam: [10.6, 7.9, 4.5], amb: [0.36, 0.46, 0.78], gnd: [0.27, 0.17, 0.1], haze: [0.42, 0.38, 0.36], fog: [80, 3600], exp: 1.15, ground: 'sand', road: 'desert', wall: 'rail', verge: '#a9744a', amp: 26, seed: 31, air: 'dust', tar: [0.115, 0.108, 0.1], dirt: [0.33, 0.21, 0.125] },
   strip: { pic: 'strip', M: 3.526, tint: [0.5, 0.47, 0.5], sun: [1.92, 2.2], beam: [0.18, 0.03, 0.01], amb: [0.42, 0.58, 0.9], gnd: [0.05, 0.046, 0.045], haze: [0.2, 0.19, 0.21], fog: [90, 3400], exp: 1.35, ground: 'lot', road: 'strip', wall: 'block', verge: '#4a4b4f', flat: 1, lamp: '#fff4e2', lampGap: 44, lampH: 13, night: 1, seed: 9, tar: [0.07, 0.07, 0.074], refl: [5, 4.4, 3.6, 0.8] },
-  meet: { pic: 'harbor', M: 0.402, tint: [0.78, 0.72, 1.02], sun: [2.2, 32], beam: [0.13, 0.15, 0.25], amb: [0.33, 0.3, 0.41], gnd: [0.05, 0.043, 0.05], haze: [0.075, 0.066, 0.1], fog: [60, 1300], exp: 1.32, ground: 'conc', road: 'lot', wet: 0.6, flat: 1, lamp: '#fff0df', lampH: 9.5, night: 1, seed: 17, tar: [0.058, 0.059, 0.066], refl: [5, 4.1, 3.1, 1] },
+  meet: { pic: 'harbor', moon: [0.262, 18.2], M: 0.402, tint: [0.78, 0.72, 1.02], sun: [2.2, 32], beam: [0.13, 0.15, 0.25], amb: [0.33, 0.3, 0.41], gnd: [0.05, 0.043, 0.05], haze: [0.075, 0.066, 0.1], fog: [60, 1300], exp: 1.32, ground: 'conc', road: 'lot', wet: 0.6, flat: 1, lamp: '#fff0df', lampH: 9.5, night: 1, seed: 17, tar: [0.058, 0.059, 0.066], refl: [5, 4.1, 3.1, 1] },
   snow: { pic: 'snow', M: 7.415, sun: [0.79, 20], beam: [3.6, 2.9, 2.3], amb: [2.1, 2.15, 2.5], gnd: [0.7, 0.71, 0.78], haze: [0.72, 0.72, 0.76], fog: [30, 1500], exp: 0.95, ground: 'snow', road: 'snow', wall: 'bank', verge: '#e4eaf2', amp: 18, seed: 44, air: 'snow', tar: [0.62, 0.64, 0.69], dirt: [0.7, 0.72, 0.78] },
 };
 
@@ -29,6 +29,8 @@ export const canvas = (w, h, draw) => { const c = document.createElement('canvas
 export const texture = (c, rep = false, an = 4) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = an; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 export const speckle = (g, w, h, amt, seed = 1, tint = 1) => { const im = g.getImageData(0, 0, w, h), d = im.data, r = rng(seed); for (let i = 0; i < d.length; i += 4) { const v = (r() + r() - 1) * amt; d[i] += v; d[i + 1] += v * tint; d[i + 2] += v * tint; } g.putImageData(im, 0, 0); };
 
+// Direction to a spot in the sky: turn, and height in degrees.
+const aim = (az, el) => { const b = el * Math.PI / 180; return new THREE.Vector3(Math.cos(b) * Math.cos(az), Math.sin(b), Math.cos(b) * Math.sin(az)); };
 const plain = ({ roughness, metalness, envMapIntensity, ...p } = {}) => p;
 
 export class Mesher {
@@ -53,8 +55,8 @@ export class World {
   constructor(track, renderer, q, art, sky, plants) {
     this.plants = plants; this.aa = renderer.getContext().getContextAttributes()?.antialias;
     this.track = track; this.q = { shadows: true, trees: 1, std: true, ...q }; this.art = art; const e = this.e = ENVS[track.def.env]; this.group = new THREE.Group(); this.mats = []; this.texs = []; this.t = 0; this.rnd = rng(track.n * 13 + 7);
-    const [az, el] = e.sun, ce = Math.cos(el * Math.PI / 180); this.sunDir = new THREE.Vector3(ce * Math.cos(az), Math.sin(el * Math.PI / 180), ce * Math.sin(az)); this.night = !!e.night; this.exposure = e.exp; this.envI = 1;
-    this.sky = new Sky(renderer, sky, { M: e.M, az, tint: e.tint, sat: e.sat, gnd: e.gnd, lamps: e.refl }); this.group.add(this.sky.dome); this.env = this.sky.env.texture; this.fog = new THREE.Fog(0, e.fog[0], e.fog[1]); this.fog.color.setRGB(...film(e.haze, e.exp));
+    const [az, el] = e.sun; this.sunDir = aim(az, el); this.night = !!e.night; this.exposure = e.exp; this.envI = 1;
+    this.sky = new Sky(renderer, sky, { M: e.M, az, tint: e.tint, sat: e.sat, gnd: e.gnd, lamps: e.refl, moon: e.moon && aim(az + e.moon[0], e.moon[1]) }); this.group.add(this.sky.dome); this.env = this.sky.env.texture; this.fog = new THREE.Fog(0, e.fog[0], e.fog[1]); this.fog.color.setRGB(...film(e.haze, e.exp));
     const sun = this.sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(); sun.color.setRGB(...e.beam); hemi.color.setRGB(...e.amb); hemi.groundColor.setRGB(...e.gnd.map((v) => v * Math.PI)); this.group.add(sun, sun.target, hemi); { const lum = ([r, g, b]) => r * 0.21 + g * 0.72 + b * 0.07, d = lum(e.beam) * Math.max(0, this.sunDir.y), a = lum(e.amb); this.share = this.night ? 0.85 : q.shadows ? Math.min(0.9, a / (a + d) + 0.05) : 0.8; }
     if (this.q.shadows && !this.night) { sun.castShadow = true; const s = sun.shadow, R = 42; s.mapSize.set(this.q.shadowMap ?? 1024, this.q.shadowMap ?? 1024); Object.assign(s.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 260 }); s.bias = -0.0006; s.normalBias = 0.05; this.shR = R; }
     const lot = track.def.lot; this.startLamps = []; this.placeLamps(); if (!lot) this.buildRoad(); this.buildGround(); if (!lot) { this.buildVerge(); this.buildWalls(); this.buildSigns(); if (!track.def.drag) this.buildStart(); } this.buildLamps(); this.solid = new Mesher(); SCENES[track.def.env]?.(this); this.finishSolid(); this.buildAir();
@@ -179,9 +181,9 @@ export class World {
   buildSigns() {
     const { track: t, e } = this, jp = ['touge', 'city', 'dock', 'snow'].includes(e.road), A = jp ? ['#f3c21b', '#141416'] : ['#f4f4f0', '#d11f2b'];
     const board = this.tex(canvas(128, 128, (g) => { g.fillStyle = A[0]; g.fillRect(0, 0, 128, 128); g.fillStyle = A[1]; for (const x of [12, 66]) { g.beginPath(); g.moveTo(x, 8); g.lineTo(x + 24, 8); g.lineTo(x + 52, 64); g.lineTo(x + 24, 120); g.lineTo(x, 120); g.lineTo(x + 28, 64); g.fill(); } })), geo = (f) => { const g = new THREE.PlaneGeometry(1.15, 1.0); g.translate(0, 1.35, 0); if (f) for (let i = 0; i < 4; i++) g.attributes.uv.setX(i, 1 - g.attributes.uv.getX(i)); return g; };
-    const L = [], R = [], P = []; for (const c of t.corners) { if (c.R > 62 || c.turn < 0.6) continue; const N = t.idx(c.i1 - c.i0), st = Math.max(3, Math.round(8.5 / t.step)); for (let j = 1; j < N + 2; j += st) { const i = t.idx(c.i0 + j), s = -c.dir, b = (s > 0 ? t.WL[i] : t.WR[i]) + 0.45, [x, y, z] = this.P(i, s * b), face = Math.atan2(-t.TX[i], -t.TZ[i]) + c.dir * 0.55; (c.dir > 0 ? L : R).push([x, y, z, face, 1]); P.push([i, s * (b + 0.06)]); } }
+    const L = [], R = [], P = [], up = e.wall === 'bank' ? 1.15 : 0; for (const c of t.corners) { if (c.R > 62 || c.turn < 0.6) continue; const N = t.idx(c.i1 - c.i0), st = Math.max(3, Math.round(8.5 / t.step)); for (let j = 1; j < N + 2; j += st) { const i = t.idx(c.i0 + j), s = -c.dir, b = (s > 0 ? t.WL[i] : t.WR[i]) + 0.45, [x, y, z] = this.P(i, s * b), face = Math.atan2(-t.TX[i], -t.TZ[i]) + c.dir * 0.55; (c.dir > 0 ? L : R).push([x, y + up, z, face, 1]); P.push([i, s * (b + 0.06)]); } }
     // glows a little at night so the bend reads early
-    const m = this.mat(new THREE.MeshLambertMaterial({ map: board, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: board, emissiveIntensity: this.night ? 0.55 : 0.12 })); this.instances(geo(true), m, L, { cast: true }); this.instances(geo(false), m, R, { cast: true }); this.posts(P, 0.07, 1.8, '#77797d');
+    const m = this.mat(new THREE.MeshLambertMaterial({ map: board, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: board, emissiveIntensity: this.night ? 0.55 : 0.12 })); this.instances(geo(true), m, L, { cast: true }); this.instances(geo(false), m, R, { cast: true }); this.posts(P, 0.07, 1.8 + up, '#77797d');
   }
 
   // Start line, grid boxes and gantry.
@@ -207,7 +209,7 @@ export class World {
   // Soft round glows for lamps, signs and beacons.
   buildFlares() {
     const f = this.flares; if (!f?.length) return; const g = new THREE.BufferGeometry(), p = [], c = [], s = []; for (const [x, y, z, col, z2] of f) { p.push(x, y, z); c.push(...col); s.push(z2); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(s, 1)); g.computeBoundingSphere();
-    const m = this.mat(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { H: { value: 800 } }, vertexShader: 'attribute float size; attribute vec3 color; varying vec3 vC; varying float vF; uniform float H; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vC = color; vF = clamp(1.-(-mv.z-60.)/420.,.25,1.); gl_Position = projectionMatrix*mv; gl_PointSize = clamp(size*H*projectionMatrix[1][1]*.5/max(-mv.z,1.), 2., 190.); }', fragmentShader: 'varying vec3 vC; varying float vF; void main(){ vec2 d = gl_PointCoord-.5; float r = length(d)*2.; float a = pow(max(0.,1.-r),2.4)*.75 + smoothstep(.22,.08,r); gl_FragColor = vec4(vC*a*vF*1.5, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+    const m = this.mat(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { H: { value: 800 } }, vertexShader: 'attribute float size; attribute vec3 color; varying vec3 vC; varying float vF, vK; uniform float H; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vC = color; vK = step(size, 6.); vF = clamp(1.-(-mv.z-60.)/420.,.25,1.); gl_Position = projectionMatrix*mv; vec4 n = projectionMatrix*vec4(mv.xyz*(1. - min(.5, size*.75/max(length(mv.xyz), .1))), 1.); gl_Position.z = n.z/n.w*gl_Position.w; gl_PointSize = clamp(size*H*projectionMatrix[1][1]*.5/max(-mv.z,1.), 2., mix(260., 190., vK)); }', fragmentShader: 'varying vec3 vC; varying float vF, vK; void main(){ vec2 d = gl_PointCoord-.5; float r = length(d)*2.; float a = mix(pow(max(0.,1.-r),2.)*.34, pow(max(0.,1.-r),2.4)*.75 + smoothstep(.22,.08,r), vK); gl_FragColor = vec4(vC*a*vF*1.5, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
     const o = new THREE.Points(g, m); o.renderOrder = 5; this.group.add(o); this.flareMat = m;
   }
   finishSolid() { if (this.solid.i.length) this.add(this.solid.geometry(), this.surface({ p: { vertexColors: true } }), { cast: !this.night }); this.solid = null; this.buildFlares(); this.after?.(); }
@@ -221,8 +223,10 @@ export class World {
     const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 6; this.group.add(o); this.air = m;
   }
 
+  // Metres from a spot to the nearest barrier.
+  gap(x, z) { const q = this.nearest(x, z); return q.d - Math.max(this.track.WL[q.i], this.track.WR[q.i]); }
   // True when a spot is clear of every part of the road.
-  clear(x, z, r) { const q = this.nearest(x, z); return q.d > Math.max(this.track.WL[q.i], this.track.WR[q.i]) + r; }
+  clear(x, z, r) { return this.gap(x, z) > r; }
   // Random spots beside the road: near..far metres outside the barrier.
   scatter(n, near, far, pad = 1, pow = 1.6) { const { track: t, rnd: r } = this, out = []; for (let k = 0; k < n * 3 && out.length < n; k++) { const i = Math.floor(r() * t.n), s = r() < 0.5 ? 1 : -1, b = s > 0 ? t.WL[i] : t.WR[i], lat = b + near + Math.pow(r(), pow) * (far - near), [x, , z] = this.P(i, s * lat); if (this.clear(x, z, Math.min(near, lat - b) * 0.9 - pad * 0 )) out.push({ x, z, y: this.heightAt(x, z), i, s, lat }); } return out; }
 

@@ -1,4 +1,5 @@
 // The paint booth: designs, colours, stickers and layers, moved around directly on the car.
+import { bikePaint } from './moto.js';
 import { h, icon, soon as later, drop } from './dom.js';
 import { btn, iconBtn, seg, slider, toggle, colours, PAINTS } from './widgets.js';
 import { store } from './store.js';
@@ -15,6 +16,7 @@ async function shrink(file) {
 }
 
 export function paintScreen(ui, a) {
+  if (store.def.bike) return bikePaint(ui, a);
   const { app } = ui, def = store.def, S = store.setup, st = app.stage; let L = copy(S.livery), sel = -1, tab = 'design', view = 'side', raf = 0, drag = null, slot = 0, kind = 'shape', keep = null; const past = [], next = [];
   const body = h('div.scroll.pn'), views = h('div.vw', { role: 'toolbar', 'aria-label': 'Views' }), quick = h('div.qk', { role: 'toolbar', 'aria-label': 'Selected sticker' }), hist = h('div.hs');
   const D = () => L.decals[sel], show = (fast) => { const v = st.view; if (v?.def === def) v.painter.sel = D() ?? null; st.apply({ ...S, livery: L }, fast); }, soon = () => { if (!raf) raf = later(() => { raf = 0; show(true); }); };

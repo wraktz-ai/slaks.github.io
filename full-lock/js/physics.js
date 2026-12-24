@@ -1,22 +1,23 @@
 // How a car drives. Planar rigid body on two axles with combined-slip tyres, engine, gearbox and driver aids.
 // Body frame: vx forward, vy left, r = yaw rate (left positive). Runs at a fixed 120 steps a second and needs no DOM.
 import { clamp, lerp, smooth, damp, curve, rad, wrapPi } from './util.js';
+import { BIKE_ENGINES, BIKE_PARTS, bikeClass, deriveBike } from './bike.js';
 
 export const G = 9.81, DT = 1 / 120;
 
 // red = redline, cyl/cross/flat drive the engine sound, turbo = share of torque that arrives with boost.
 // voice: whose recording it speaks with. hush: how much of it stays under the bonnet, 0 to 1.
 export const ENGINES = {
-  '4AGE': { name: '4A-GE 1.6', cyl: 4, hp: 128, nm: 149, red: 7800, turbo: 0, kg: 125 },
-  SR20: { name: 'SR20DET 2.0 Turbo', cyl: 4, hp: 247, nm: 275, red: 7300, turbo: 0.32, kg: 150 },
-  '13B': { name: '13B-REW Twin Rotor', cyl: 2, rotary: 1, hp: 276, nm: 314, red: 8200, turbo: 0.3, kg: 130 },
-  S54: { name: 'S54 3.2 Six', cyl: 6, hp: 338, nm: 365, red: 8100, turbo: 0, kg: 175 },
-  '2JZ': { name: '2JZ-GTE 3.0 Twin Turbo', cyl: 6, hp: 326, nm: 441, red: 7000, turbo: 0.35, kg: 230 },
-  RB26: { name: 'RB26DETT 2.6 Twin Turbo', cyl: 6, hp: 327, nm: 392, red: 8200, turbo: 0.33, kg: 220 },
-  COYOTE: { name: 'Coyote 5.0 V8', cyl: 8, cross: 1, hp: 460, nm: 569, red: 7500, turbo: 0, kg: 200 },
-  HEMI: { name: 'Hellcat 6.2 Supercharged V8', cyl: 8, cross: 1, blower: 1, hp: 717, nm: 881, red: 6400, turbo: 0, kg: 290 },
+  '4AGE': { name: '1.6 Twin Cam Four', cyl: 4, hp: 128, nm: 149, red: 7800, turbo: 0, kg: 125 },
+  SR20: { name: '2.0 Turbo Four', cyl: 4, hp: 247, nm: 275, red: 7300, turbo: 0.32, kg: 150 },
+  '13B': { name: 'Twin Rotor Turbo', cyl: 2, rotary: 1, hp: 276, nm: 314, red: 8200, turbo: 0.3, kg: 130 },
+  S54: { name: '3.2 Straight Six', cyl: 6, hp: 338, nm: 365, red: 8100, turbo: 0, kg: 175 },
+  '2JZ': { name: '3.0 Twin Turbo Six', cyl: 6, hp: 326, nm: 441, red: 7000, turbo: 0.35, kg: 230 },
+  RB26: { name: '2.6 Twin Turbo Six', cyl: 6, hp: 327, nm: 392, red: 8200, turbo: 0.33, kg: 220 },
+  COYOTE: { name: '5.0 V8', cyl: 8, cross: 1, hp: 460, nm: 569, red: 7500, turbo: 0, kg: 200 },
+  HEMI: { name: '6.2 Supercharged V8', cyl: 8, cross: 1, blower: 1, hp: 717, nm: 881, red: 6400, turbo: 0, kg: 290 },
   FLAT6: { name: '3.7 Twin Turbo Flat Six', cyl: 6, flat: 1, hp: 640, nm: 800, red: 7200, turbo: 0.32, kg: 205 },
-  LT2: { name: 'LT2 6.2 V8', cyl: 8, cross: 1, hp: 495, nm: 637, red: 6700, turbo: 0, kg: 210 },
+  LT2: { name: '6.2 V8', cyl: 8, cross: 1, hp: 495, nm: 637, red: 6700, turbo: 0, kg: 210 },
   V10: { name: '5.2 V10', cyl: 10, hp: 631, nm: 600, red: 8600, turbo: 0, kg: 225 },
   V12: { name: '6.5 V12 Hybrid', cyl: 12, hp: 803, nm: 758, red: 8700, turbo: 0, kg: 269 },
   F120: { name: '2.9 Twin Turbo V8', cyl: 8, hp: 471, nm: 577, red: 7800, turbo: 0.42, kg: 180 },
@@ -34,8 +35,23 @@ export const ENGINES = {
   M198: { name: '3.0 Straight Six', cyl: 6, hp: 212, nm: 275, red: 6200, turbo: 0, kg: 250, voice: 'S54', hush: 0.1 },
   M158: { name: '6.0 Twin Turbo V12', cyl: 12, hp: 720, nm: 1000, red: 6600, turbo: 0.32, kg: 260, voice: 'V12' },
   F140: { name: '6.3 V12 Hybrid', cyl: 12, hp: 950, nm: 900, red: 9200, turbo: 0, kg: 265, voice: 'V12' },
+  C30A: { name: '3.0 Twin Cam V6', cyl: 6, hp: 270, nm: 284, red: 8000, turbo: 0, kg: 160, voice: 'S54' },
+  B6: { name: '1.6 Four', cyl: 4, hp: 115, nm: 135, red: 7200, turbo: 0, kg: 110, voice: '4AGE' },
+  L24: { name: '2.4 Straight Six', cyl: 6, hp: 151, nm: 198, red: 6800, turbo: 0, kg: 190, voice: 'S54', hush: 0.1 },
+  S14: { name: '2.3 Four', cyl: 4, hp: 195, nm: 240, red: 7300, turbo: 0, kg: 130, voice: '4AGE' },
+  F2L: { name: '2.0 16-valve Turbo', cyl: 4, hp: 210, nm: 298, red: 6700, turbo: 0.36, kg: 150, voice: 'SR20' },
+  B16B: { name: '1.6 High-rev Four', cyl: 4, hp: 182, nm: 160, red: 8600, turbo: 0, kg: 120, voice: '4AGE' },
+  LT1: { name: '5.7 V8', cyl: 8, cross: 1, hp: 360, nm: 515, red: 6500, turbo: 0, kg: 240, voice: 'COYOTE' },
+  '4G63': { name: '2.0 Rally Turbo', cyl: 4, hp: 286, nm: 392, red: 7200, turbo: 0.36, kg: 155, voice: 'SR20' },
+  EA839: { name: '2.9 Twin Turbo V6', cyl: 6, hp: 450, nm: 600, red: 6800, turbo: 0.26, kg: 182, voice: 'RB26', hush: 0.15 },
+  VR38: { name: '3.8 Twin Turbo V6', cyl: 6, hp: 545, nm: 632, red: 7100, turbo: 0.3, kg: 276, voice: 'RB26' },
+  F113: { name: '4.9 Flat Twelve', cyl: 12, hp: 385, nm: 490, red: 6900, turbo: 0, kg: 250, voice: 'V12' },
+  MA176: { name: '4.0 Flat Six', cyl: 6, flat: 1, hp: 493, nm: 460, red: 8800, turbo: 0, kg: 190, voice: 'FLAT6' },
+  L522: { name: '5.7 V12', cyl: 12, hp: 510, nm: 580, red: 7500, turbo: 0, kg: 262, voice: 'V12' },
+  L539: { name: '6.5 V12', cyl: 12, hp: 740, nm: 690, red: 8500, turbo: 0, kg: 235, voice: 'V12' },
+  M838: { name: '3.8 Twin Turbo V8 Hybrid', cyl: 8, hp: 903, nm: 900, red: 8300, turbo: 0.24, kg: 200, voice: 'M840' },
 };
-for (const k in ENGINES) { ENGINES[k].id = k; ENGINES[k].voice ??= k; }
+Object.assign(ENGINES, BIKE_ENGINES); for (const k in ENGINES) { ENGINES[k].id = k; ENGINES[k].voice ??= k; }
 // Engines that can be fitted to any car, with the crate price.
 export const SWAPS = { SR20: 9000, '13B': 14000, '2JZ': 24000, RB26: 26000, COYOTE: 28000, HEMI: 60000, N74: 95000, V10: 110000, V12: 160000 };
 
@@ -52,13 +68,16 @@ export const PARTS = {
   diff: { name: 'Differential', jp: 'デフ', fx: 'Traction, easier slides', cost: 0.025, base: 600, lv: ['Stock', '1.5-way', '2-way', 'Welded'] },
   nitro: { name: 'Nitro', jp: 'ニトロ', fx: 'Boost button', cost: 0.03, base: 900, lv: ['None', '50 Shot', '100 Shot', '200 Shot'] },
 };
-export const partPrice = (def, key, lv) => { const p = PARTS[key]; return Math.round((p.base + p.cost * Math.min(def.price, 400000)) * [0, 1, 2.1, 3.8, 6.2][lv] / 50) * 50; };
+// The parts that fit a car or a motorcycle.
+export const partsOf = (def) => (def.bike ? BIKE_PARTS : PARTS);
+export const partPrice = (def, key, lv) => { const p = partsOf(def)[key]; if (!p) return 0; return Math.round((p.base + p.cost * Math.min(def.price, 400000)) * [0, 1, 2.1, 3.8, 6.2][lv] / 50) * 50; };
 export const defaultTune = () => ({ gear: 0, bal: 0, bias: 0, steer: 0.5, boost: 0.5 });
 
 const HP = [1, 1.12, 1.26, 1.42, 1.62], TB = [1, 1.12, 1.27, 1.46], EC = [1, 1.04, 1.085, 1.14], KG = [1, 0.95, 0.9, 0.84];
 
 // Turns a car and its setup into the numbers the simulation runs on.
 export function derive(def, setup = {}, drift = false) {
+  if (def.bike) return deriveBike(def, setup, { ...defaultTune(), ...(setup.tune ?? {}) }, ENGINES);
   const p = setup.parts ?? {}, t = { ...defaultTune(), ...(setup.tune ?? {}) }, lv = (k) => p[k] ?? 0, sp = def.spec, st = setup.stance ?? {};
   const eng = ENGINES[setup.swap ?? sp.engine], base = setup.swap ? eng : sp, stockE = ENGINES[sp.engine];
   const mul = HP[lv('engine')] * TB[lv('turbo')] * EC[lv('ecu')] * lerp(0.96, 1.04, lv('turbo') || eng.turbo ? t.boost : 0.5);
@@ -80,20 +99,25 @@ export function derive(def, setup = {}, drift = false) {
     a: def.WB * (1 - bal), b: def.WB * bal, WB: def.WB, h: 0.46 + (def.H - 1.2) * 0.3 - (st.height ?? 0) * 0.5, L: def.L, W: def.W, FO: def.FO,
     mu, muF: muF * (1 + t.bal * 0.03), muR: muR * (1 - t.bal * 0.03), lock: rad([40, 47, 54, 62][lv('angle')]), drag: hp * 745.7 * 0.86 / Math.pow(top, 3), downF: 0.25 + frontAero, downR: 0.3 + wing,
     shift: [0.26, 0.19, 0.12, 0.06][lv('gearbox')], brake: (drift ? 1.0 : 1.1) + lv('brakes') * 0.16, bias: 0.6 + t.bias * 0.08, diff: lv('diff'), susp: lv('susp'),
-    nitro: [0, 1, 1.5, 2.2][lv('nitro')], nosHp: [0, 70, 130, 230][lv('nitro')], steer: t.steer, drift, awdF: sp.drive === 'AWD' ? (drift ? 0.05 : 0.38) : 0, stiff: lv('susp') / 3, spin: 1.14 + 0.3 * clamp(hp / kg / 0.42, 0, 1) + 0.02 * lv('diff'),
+    nitro: [0, 1, 1.5, 2.2][lv('nitro')], nosHp: [0, 70, 130, 230][lv('nitro')], steer: t.steer, drift, awdF: sp.drive === 'AWD' ? (drift ? 0.05 : 0.38) : sp.drive === 'FWD' && !drift ? 1 : 0, stiff: lv('susp') / 3, spin: 1.14 + 0.3 * clamp(hp / kg / 0.42, 0, 1) + 0.02 * lv('diff'),
   };
 }
 
+// Motorcycles have a scale of their own, fitted to laps of the simulation: the quicker one round a track has the higher number.
+const bikePace = (def, d) => { const g = Math.log(d.mu), pw = d.hp / d.kg * 1000; return 124 + 554 * g + 383 * g * g + 443 * pw / (pw + 50) + 88 * Math.log(d.top / 60) + (d.brake - 0.74 - def.tier * 0.022) * 80 + (0.22 - d.shift) * 50 + d.nosHp * 0.4; };
+// Seconds for a lap, the mean of the two test courses, straight from that number.
+export const bikeLap = (def, setup) => { const r = bikePace(def, derive(def, setup)) / 1000; return (Math.exp(4.1605 - 0.9948 * r + 0.2933 * r * r) + Math.exp(4.5325 - 1.2008 * r + 0.4288 * r * r)) / 2; };
 // One number for how quick a car is, used for matchmaking and the class badge.
 export function rating(def, setup) {
   const d = derive(def, setup), pw = d.hp / d.kg * 1000;
-  return Math.round(clamp(100 + 260 * Math.log(1 + pw / 130) + (d.mu - 1) * 520 + (d.brake - 1.1) * 90 + (d.downF + d.downR - 0.55) * 28 + (d.drive === 'AWD' ? 18 : 0) + d.nosHp * 0.12, 100, 999));
+  if (def.bike) return Math.round(clamp(bikePace(def, d), 100, 999));
+  return Math.round(clamp((100 + 260 * Math.log(1 + pw / 130) + (d.mu - 1) * 520 + (d.brake - 1.1) * 90 + (d.downF + d.downR - 0.55) * 28 + (d.drive === 'AWD' ? 18 : 0) + d.nosHp * 0.12) * (d.drive === 'FWD' ? 0.9 : 1), 100, 999)); // laps of the simulation: pulling with the steered wheels costs two per cent
 }
 export const CLASSES = [['D', 0], ['C', 360], ['B', 440], ['A', 530], ['S', 640], ['X', 780]];
 export const klass = (r) => { let c = 'D'; for (const [k, v] of CLASSES) if (r >= v) c = k; return c; };
 export function stats(def, setup) {
   const d = derive(def, setup);
-  return { power: d.hp, weight: d.kg - 75, top: d.top * 3.6, zero: sprint(def, setup), grip: d.mu, lock: d.lock * 180 / Math.PI, rating: rating(def, setup), brake: d.brake, nm: d.nm, drift: clamp((d.lock / rad(62)) * 55 + clamp(d.hp / d.kg / 0.35, 0, 1) * 30 + d.diff * 5 + (d.drive === 'AWD' ? -12 : 0) + (d.bal > 0.48 ? 5 : 0), 5, 100) };
+  return { power: d.hp, weight: d.kg - 75, top: d.top * 3.6, zero: sprint(def, setup), grip: d.mu, lock: d.lock * 180 / Math.PI, rating: rating(def, setup), brake: d.brake, nm: d.nm, lean: (d.lean ?? 0) * 180 / Math.PI, quick: d.quick ?? 0, drift: clamp((d.lock / rad(62)) * 55 + clamp(d.hp / d.kg / 0.35, 0, 1) * 30 + d.diff * 5 + (d.drive === 'AWD' ? -12 : d.drive === 'FWD' ? -20 : 0) + (d.bal > 0.48 ? 5 : 0), 5, 100) };
 }
 // Tyre force from slip, as a share of load. Peaks at a normalised slip of 1 and falls away gently so slides can be held.
 const grip = (s, fall) => (s < 1 ? s * (2 - s) : 1 - fall * (1 - 1 / (1 + (s - 1) * 0.4)));
@@ -102,17 +126,18 @@ const grip = (s, fall) => (s < 1 ? s * (2 - s) : 1 - fall * (1 - 1 / (1 + (s - 1
 const runs = new Map();
 export function sprint(def, setup = {}) {
   const key = JSON.stringify([def.id, setup.parts, setup.swap, setup.tune, setup.kit?.wing, setup.kit?.wide]); if (runs.has(key)) return runs.get(key);
-  const c = new Car(def, setup); let t = 0; c.in.gas = 1; while (c.kmh < 100 && t < 25) { c.step(); t += DT; } if (runs.size > 200) runs.clear(); runs.set(key, t); return t;
+  const c = make(def, setup); let t = 0; c.in.gas = 1; while (c.kmh < 100 && t < 25) { c.step(); t += DT; } if (runs.size > 200) runs.clear(); runs.set(key, t); return t;
 }
 
 let ID = 0;
 export class Car {
   constructor(def, setup, drift = false, opt = {}) {
     this.id = ++ID; this.def = def; this.opt = { assist: 1, tcs: true, abs: true, auto: true, ...opt };
-    this.d = derive(def, setup, drift); this.I = this.d.kg * this.d.a * this.d.b * (0.98 - this.d.stiff * 0.06) + 60;
-    this.in = { steer: 0, gas: 0, brake: 0, hand: 0, nos: 0 };
+    this.retune(def, setup, drift);
+    this.in = { steer: 0, gas: 0, brake: 0, hand: 0, nos: 0 }; this.mud = 1; // how much loose ground holds the car back
     this.reset(0, 0, 0);
   }
+  retune(def, setup, drift) { this.d = derive(def, setup, drift); this.I = this.d.kg * this.d.a * this.d.b * (0.98 - this.d.stiff * 0.06) + 60; }
   reset(x, z, psi, v = 0) {
     Object.assign(this, { x, z, psi, y: 0, vx: v, vy: 0, r: 0, wf: v, wr: v, delta: 0, s: 0, gear: 0, rpm: this.d.idle, shiftT: 0, boost: 0, nos: 1, nosOn: false, ax: 0, ay: 0, beta: 0, dbeta: 0, aF: 0, aR: 0, slipR: 0, slipF: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, surf: 1, off: false, hit: 0, hitX: 0, hitZ: 0, reverse: false, rev: 0, limiter: false, rub: 0, touch: 0, angF: 0, angR: 0, heave: 0, slope: 0, bank: 0, loadF: 0, scrub: 0, stall: 0, bov: 0, dist: 0, px: x, pz: z, ppsi: psi, cut: 0, guide: null, sliding: 0, strip: null });
     while (this.gear < this.d.vg.length - 1 && v > this.d.vg[this.gear] * 0.8) this.gear++;
@@ -207,15 +232,15 @@ export class Car {
       return nw;
     };
     const brakeAmt = (sh) => brakeF * sh, absOn = o.abs;
-    this.wf = spin(this.wf, drive * d.awdF, brakeAmt(d.bias) + 30, vlf, vtf, NF, muF, kpF, apF, fallF, 30 + Me * d.awdF, !absOn);
-    this.wr = spin(this.wr, drive * (1 - d.awdF), brakeAmt(1 - d.bias) + engBrake + (hand ? m * 26 : 0) + 30, vlr, vtr, NR, muR, kpR, apR, fallR, 34 + Me * (1 - d.awdF), hand || !absOn);
-    if (d.awdF && !hand && !brk) { const c = (this.wr - this.wf) * dt * 6 * d.awdF; this.wf += c; this.wr -= c * 0.5; }
+    this.wf = spin(this.wf, drive * d.awdF, brakeAmt(d.bias) + (d.awdF === 1 ? engBrake : 0) + 30, vlf, vtf, NF, muF, kpF, apF, fallF, 30 + Me * d.awdF, !absOn);
+    this.wr = spin(this.wr, drive * (1 - d.awdF), brakeAmt(1 - d.bias) + (d.awdF === 1 ? 0 : engBrake) + (hand ? m * 26 : 0) + 30, vlr, vtr, NR, muR, kpR, apR, fallR, 34 + Me * (1 - d.awdF), hand || !absOn);
+    if (d.awdF && d.awdF < 1 && !hand && !brk) { const c = (this.wr - this.wf) * dt * 6 * d.awdF; this.wf += c; this.wr -= c * 0.5; }
     tyre(this.wf, vlf, vtf, NF, muF, kpF, apF, fallF, o1); tyre(this.wr, vlr, vtr, NR, muR, kpR, apR, fallR, o2);
     this.Fyr = o2[1]; const Fxf = o1[0] * cd - o1[1] * sd, Fyf = o1[0] * sd + o1[1] * cd, Fxr = o2[0], Fyr = o2[1];
     this.slipF = Math.hypot(this.wf - vlf, vtf); this.slipR = Math.hypot(this.wr - vlr, vtr); this.aF = o1[2]; this.aR = o2[2]; this.loadR = NR; this.loadF = NF;
 
     // ---- body ----
-    const dragF = d.drag * v + (this.off ? m * (d.drift ? 0.2 : 0.4) : 0) + (v < 0.5 ? m * 0.6 : 0), roll = 0.012 * wt * Math.sign(this.vx) * smooth(0, 1, Math.abs(this.vx));
+    const dragF = d.drag * v + (this.off ? m * (d.drift ? 0.2 : 0.4) * this.mud : 0) + (v < 0.5 ? m * 0.6 : 0), roll = 0.012 * wt * Math.sign(this.vx) * smooth(0, 1, Math.abs(this.vx));
     let gx = Fxf + Fxr, gy = Fyf + Fyr;
     if (d.drift && A > 0 && sliding > 0.05 && v > 5) {
       // Line control: in a slide, more steering into the bend tightens the arc and less lets the car float wide.
@@ -251,11 +276,14 @@ export class Car {
     this.rollV += ((rT - this.roll) * kS - this.rollV * cS) * dt; this.roll += this.rollV * dt;
     this.pitchV += ((pT - this.pitch) * kS - this.pitchV * cS) * dt; this.pitch += this.pitchV * dt;
   }
+  // Steering that gives a wanted pull to the side: used by the computer drivers and the steering help.
+  ask(ay, grip = 1, most = 1) { const x = clamp(ay / (this.d.muF * grip * G), -most, most); return Math.sign(x) * (1 - Math.sqrt(1 - Math.abs(x))) * 0.98; }
   shift(n) { const g = clamp(this.gear + n, 0, this.d.vg.length - 1); if (g === this.gear || (n < 0 && Math.abs(this.vx) > this.d.vg[g] * 1.02)) return false; this.gear = g; this.shiftT = this.d.shift * (n > 0 ? 1 : 0.6); this.shifted = n; return true; }
 
   // Impulse at a world point. n points away from the obstacle; other is a second car or null for a wall.
   impulse(px, pz, nx, nz, e, mu, other = null) {
-    const vel = (c) => { const rx = px - c.x, rz = pz - c.z; return [c.wx + c.r * rz, c.wz - c.r * rx, rx, rz]; }; // v + r x (y-up)
+    // A motorcycle that is touched by another one is shoved aside; it does not spin round like a car.
+    const vel = (c) => { const arm = other && c.d.bike ? 0.12 : 1, rx = (px - c.x) * arm, rz = (pz - c.z) * arm; return [c.wx + c.r * rz, c.wz - c.r * rx, rx, rz]; }; // v + r x (y-up)
     const [ax, az, rx, rz] = vel(this); let bx = 0, bz = 0, qx = 0, qz = 0; if (other) [bx, bz, qx, qz] = vel(other);
     const rvx = ax - bx, rvz = az - bz, vn = rvx * nx + rvz * nz; if (vn >= 0) return 0;
     const cr = rz * nx - rx * nz, cq = qz * nx - qx * nz, im = 1 / this.d.kg + (other ? 1 / other.d.kg : 0), k = im + cr * cr / (this.I * 1.6) + (other ? cq * cq / (other.I * 1.6) : 0);
@@ -277,6 +305,10 @@ export class Car {
   }
 }
 
+export const Bike = bikeClass(Car);
+// Whatever a definition stands for: a car, or a motorcycle.
+export const make = (def, setup, drift, opt) => new (def.bike ? Bike : Car)(def, setup, drift, opt);
+
 // Boxes seen from above: centre, forward and left directions, half length and half width.
 export const block = (x, z, psi, hl, hw) => { const s = Math.sin(psi), k = Math.cos(psi); return { cx: x, cz: z, f: [s, k], l: [k, -s], hl, hw }; };
 export const boxOf = (c) => { const s = Math.sin(c.psi), k = Math.cos(c.psi), off = c.d.WB / 2 + c.d.FO - c.d.L / 2; return { cx: c.x + s * off, cz: c.z + k * off, f: [s, k], l: [k, -s], hl: c.d.L / 2 - 0.06, hw: c.d.W / 2 }; };
@@ -295,7 +327,7 @@ function overlap(a, b) {
 }
 // Pushes two overlapping cars apart.
 export function collide(A, B) {
-  const dx = B.x - A.x, dz = B.z - A.z; if (dx * dx + dz * dz > 30) return 0; const o = overlap(boxOf(A), boxOf(B)); if (!o) return 0;
+  const dx = B.x - A.x, dz = B.z - A.z, R = (A.d.L + B.d.L) / 2 + 1; if (dx * dx + dz * dz > Math.max(30, R * R)) return 0; const o = overlap(boxOf(A), boxOf(B)); if (!o) return 0;
   const { n, d } = o, mt = A.d.kg + B.d.kg, sa = d * B.d.kg / mt, sb = d * A.d.kg / mt; A.x += n[0] * sa; A.z += n[1] * sa; B.x -= n[0] * sb; B.z -= n[1] * sb;
   return A.impulse(o.px, o.pz, n[0], n[1], 0.1, 0.12, B);
 }

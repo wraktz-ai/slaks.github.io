@@ -2,14 +2,16 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { Session } from './session.js';
 import { MeetHud, LINES } from './meethud.js';
-import { loadCar, CarView } from './carview.js';
+import { loadCar } from './carview.js';
+import { viewOf } from './bikeview.js';
 import { LampGlow, groundShadow, underglow } from './fx.js';
 import { DT, block, boxOf, collide, hitBlock, rating } from './physics.js';
 import { BAYS, ISLANDS, SPAWN, beyond, near } from './lotplan.js';
+import { showOf } from './stunt.js';
 import { clamp, damp, lerp, smooth, wrapPi } from './util.js';
 
 const FLAT = { i: 0, fi: 0, s: 0, x: 0, y: 0, z: 0, tx: 0, tz: 1, k: 0, hw: 99, lat: 0, wl: 99, wr: 99, slope: 0, bank: 0 };
-const SEEN = ['Somebody takes a photo', 'Two people ask about the wheels', 'A kid presses their nose to the glass', 'Somebody wants to hear it', 'A stranger nods. That is all', 'Somebody asks what it cost', 'A small crowd gathers', 'Somebody asks to sit in it'];
+const SEEN = ['Somebody takes a photo', 'Two people ask about the wheels', 'A kid presses their nose to the glass', 'Somebody wants to hear it', 'A stranger nods. That is all', 'Somebody asks what it cost', 'A small crowd gathers', 'Somebody asks to sit in it'], SEEN2 = ['Somebody takes a photo', 'Two people ask about the tyres', 'A kid wants to know how fast it goes', 'Somebody wants to hear it', 'A stranger nods. That is all', 'Somebody asks what it cost', 'A small crowd gathers', 'Somebody asks if it ever falls over'];
 const HOLD = { steer: 0, gas: 0, brake: 0, hand: 1, nos: 0 };
 
 export class MeetSession extends Session {
@@ -49,7 +51,7 @@ export class MeetSession extends Session {
   // ---------- simulation ----------
   place(c) { c.off = false; c.surf = 1; c.slope = 0; return 0; }
   tick() {
-    const { me } = this, c = me.car; this.place(c); c.guide = null; if (this.auto) this.auto.think(DT, this.cars, c); if (!this.stunt(c)) c.step(DT); this.fence(c); for (const b of this.blocks) hitBlock(c, b);
+    const { me } = this, c = me.car; this.place(c); c.guide = null; if (this.auto) this.auto.think(DT, this.cars, c); if (c.down > 0 || !this.stunt(c)) c.step(DT); this.fence(c); for (const b of this.blocks) hitBlock(c, b); if (this.bike) this.tales(c);
     for (const o of this.moving) { if (o.ai) { const k = o.car; o.ai.think(DT, this.cars, k); this.place(k); k.step(DT); this.fence(k); collide(c, k); k.hit = 0; } else if (o.net && !o.away && o.car.speed < 2) hitBlock(c, boxOf(o.car)); }
     if (c.hit > 0.8) { this.bump(c); if (c.hit > 2.5 && this.run > 60) { this.run = 0; this.hud.pop('OOPS', 0, 'bad'); } } c.hit = 0; c.rub = c.touch ? c.speed : c.rub * 0.93; c.touch = 0;
   }
@@ -87,7 +89,7 @@ export class MeetSession extends Session {
     const c = this.cam, F = this._f ??= new THREE.Frustum(), M = this._m ??= new THREE.Matrix4(), S = this._s ??= new THREE.Sphere(), P = c.position; F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     for (const e of [this.me, ...this.others]) {
       const g = e.view.group, p = g.position, D = Math.hypot(p.x - P.x, p.z - P.z), E = this.eye ?? (this.show?.t > 7 ? this.lazy : null), eye = E?.e === e; S.center.set(p.x, 0.8, p.z); S.radius = e.size + 0.9; g.visible = !e.away && F.intersectsSphere(S) && !(E && !eye && D < e.size + 0.6); if (!g.visible) continue;
-      const far = D > 24; if (far !== e.far) { e.far = far; const v = e.view; for (const k of ['hubs', 'cals']) if (v[k]) v[k].visible = !far; for (const b of v.bolts.children) if (b.name === 'plate') b.visible = !far; }
+      const far = D > 24; if (far !== e.far) { e.far = far; const v = e.view; for (const k of ['hubs', 'cals']) if (v[k]) v[k].visible = !far; if (v.bolts) for (const b of v.bolts.children) if (b.name === 'plate') b.visible = !far; }
       if (e.still) e.glow?.set(H, e.lit ? 0.5 : 0, 0); else if (eye && !e.flash) e.glow?.set(H, 0.5, 0); else if (e.flash) e.glow?.set(H, 2.6, e.brake);
       if (e.tagS) { const hot = e === this.near, a = E ? 0 : e.net ? 1 - smooth(60, 90, D) : hot ? 1 : (1 - smooth(12, 19, D)) * 0.9; e.tagS.material.opacity = a; e.tagS.visible = a > 0.02; const s = clamp(D / 11, 0.8, 3.2); e.tagS.scale.set(1.9 * s, 0.475 * s, 1); e.tagS.position.y = e.def.H + 0.3 + 0.27 * s; }
       if (e.talk) { const t = e.talk; t.t -= dt; const s = clamp(D / 10, 0.9, 3), a = smooth(0, 0.3, t.t); t.s.material.opacity = a; t.s.scale.set(t.w * s, 0.56 * s, 1); t.s.position.y = e.def.H + 0.42 + 0.72 * s; if (t.t <= 0) this.hush1(e); }
@@ -103,7 +105,7 @@ export class MeetSession extends Session {
   // Up close a car gets its full model and its paint in full size.
   async fine(e) {
     const { app } = this, q = app.q; if (q.small || e === this.me || e.rich) return; try { await loadCar(e.id, e.setup, false); } catch { return; } if (this.gone || this.eye?.e !== e || e.rich) return;
-    e.lite = e.view; const v = new CarView(e.def, e.setup, { small: false, tex: q.tex * 0.75, cheap: false, shadow: q.world.shadows }); e.rich = v; this.dress(e, v);
+    e.lite = e.view; const v = viewOf(e.def, e.setup, { small: false, tex: q.tex * 0.75, cheap: false, shadow: q.world.shadows, driver: !e.still }); e.rich = v; this.dress(e, v);
   }
   plain(e) { if (!e.rich) return; const v = e.rich; e.rich = null; this.dress(e, e.lite); e.lite = null; v.dispose(); }
   // Swaps the model a car is shown with.
@@ -132,7 +134,7 @@ export class MeetSession extends Session {
   // ---------- the crowd ----------
   // Slides, burnouts and revs near people build up excitement. It pays out when the trick ends cleanly.
   crowd(dt) {
-    const c = this.me.car, ab = Math.abs(c.beta), v = c.speed, W = near(c.x, c.z), at = lerp(1, 0.3, smooth(5, 24, W)); let g = 0; if (this.eye) return; if (v > 3 && ab > 0.2 && ab < 2.5) g = v * (0.45 + Math.min(ab, 1.1)) * 6.5; else if (this.burn && this.spin > 0.6) g = 42; else if (this.rev && c.rpm > c.d.red * 0.66) g = 16;
+    const c = this.me.car, ab = Math.abs(c.beta), v = c.speed, W = near(c.x, c.z), at = lerp(1, 0.3, smooth(5, 24, W)); let g = 0; if (this.eye) return; if (v > 3 && ab > 0.2 && ab < 2.5) g = v * (0.45 + Math.min(ab, 1.1)) * 6.5; else if (this.bike && !(c.down > 0) && v > 2 && showOf(c) > 12) g = v * (0.45 + showOf(c) / 57) * 6.5; else if (this.burn && this.spin > 0.6) g = 42; else if (this.rev && c.rpm > c.d.red * 0.66) g = 16;
     this.mood = Math.min(1, this.mood + dt * 0.012); if (g) { this.run += g * at * this.mood * dt; this.lull = 0; if (this.run > 160 && Math.random() < dt * 0.9) this.app.snd.cheer(clamp(at * 0.5, 0.1, 0.5)); return; }
     if (!this.run || (this.lull += dt) < 1.2) return; const n = this.run; this.run = 0; if (n < 90) return; const pay = Math.min(2000, Math.round(n * 1.5 / 10) * 10); this.mood = Math.max(0.2, this.mood - n / 2600); this.pay(pay, n > 900 ? 'THEY GO WILD' : n > 420 ? 'THE CROWD LOVES IT' : 'NICE ONE', n > 420 ? 'gold' : 'good'); this.app.snd.cheer(clamp(n / 900, 0.3, 1)); if (n > 420) { const o = this.others.filter((q) => q.reg && !q.talk).sort((a, b) => this.dist(a) - this.dist(b))[0]; if (o && this.dist(o) < 45) this.say(o, ['Woo!', 'Again! Again!', 'That is how you do it.', 'Mind the paint!', 'Now that is a slide.'][Math.floor(Math.random() * 5)]); }
   }
@@ -142,7 +144,7 @@ export class MeetSession extends Session {
   parked(dt) {
     const { me } = this, c = me.car; if (c.speed > 0.25 || this.run || this.burn) { if (this.show && c.speed > 0.6) { this.show = null; this.hud.shown(null); } return; }
     if (!this.show) { const b = boxOf(c), at = BAYS.find((q) => Math.abs(q.x - b.cx) < 0.95 && Math.abs(q.z - b.cz) < 0.62 && Math.abs(Math.sin(c.psi - q.a)) < 0.2); if (!at) return; this.show = { bay: at, t: 0, next: 4 + Math.random() * 3, wow: this.wow(me), n: 0 }; this.hud.shown(at); this.app.snd.ui('good'); return; }
-    const S = this.show; S.t += dt; if (this.app.input.gas > 0.1 || this.app.input.brake > 0.1 || this.app.input.steer) S.t = Math.min(S.t, 0.1); if ((S.next -= dt) > 0 || (this.cfg.seen ?? 0) >= 14) return; S.next = 9 + Math.random() * 7; this.cfg.seen = (this.cfg.seen ?? 0) + 1; const n = Math.round(S.wow * lerp(0.6, 1.4, Math.random()) / 10) * 10; this.pay(n, SEEN[Math.floor(Math.random() * SEEN.length)], 'sub');
+    const S = this.show; S.t += dt; if (this.app.input.gas > 0.1 || this.app.input.brake > 0.1 || this.app.input.steer) S.t = Math.min(S.t, 0.1); if ((S.next -= dt) > 0 || (this.cfg.seen ?? 0) >= 14) return; S.next = 9 + Math.random() * 7; this.cfg.seen = (this.cfg.seen ?? 0) + 1; const n = Math.round(S.wow * lerp(0.6, 1.4, Math.random()) / 10) * 10; const W = this.bike ? SEEN2 : SEEN; this.pay(n, W[Math.floor(Math.random() * W.length)], 'sub');
   }
   // What a car is worth to the people walking past.
   wow(e) { const s = e.setup, L = s.livery ?? {}; return clamp(60 + rating(e.def, s) * 0.22 + Math.sqrt(e.def.price ?? 0) * 0.22 + (L.design && L.design !== 'none' ? 25 : 0) + Math.min(5, L.decals?.length ?? 0) * 6 + (s.glow ? 20 : 0) + (e.def.lux ? 60 : 0), 60, 520); }
