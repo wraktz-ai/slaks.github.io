@@ -179,9 +179,14 @@ for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stickEl.a
 /* ---------- physical controllers (Gamepad API) ---------- */
 const PADMAP = { 0: 'ok', 1: 'back', 2: 'focus', 4: 'focus', 5: 'focus', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const padHeld = {};
-let padStick = false;
+let padStick = false, padBlocked = false;
+function readPad() {
+  if (padBlocked || !navigator.getGamepads) return null;
+  // embedded pages can forbid controllers; the call then throws, so stop asking
+  try { return [...navigator.getGamepads()].find(Boolean); } catch { padBlocked = true; return null; }
+}
 function pollGamepad() {
-  const pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean);
+  const pad = readPad();
   const now = {};
   if (pad) for (const i in PADMAP) if (pad.buttons[i] && pad.buttons[i].pressed) now[PADMAP[i]] = true;
   for (const k of new Set(Object.values(PADMAP))) {

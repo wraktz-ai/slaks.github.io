@@ -776,13 +776,13 @@ function draw() {
 /* ---------- loop: fixed 60 Hz simulation ---------- */
 let last = performance.now(), acc = 0;
 function frame(now) {
+  requestAnimationFrame(frame);
   pollGamepad();
   acc += Math.min(0.1, (now - last) / 1000);
   last = now;
   let stepped = false;
   while (acc >= 1 / 60) { update(1 / 60); Input.endFrame(); acc -= 1 / 60; stepped = true; }
   if (stepped) draw();
-  requestAnimationFrame(frame);
 }
 Sound.music('menu');
 draw();
