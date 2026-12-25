@@ -381,7 +381,7 @@ void main(){
     sub = document.createElement('div');
     sub.style.cssText = 'position:absolute;left:6%;right:6%;bottom:3%;text-align:center;color:#f3ede2;font-family:Georgia,"Times New Roman",serif;text-shadow:0 2px 8px #000;transition:opacity 1s;opacity:0';
     hint = document.createElement('div');
-    hint.textContent = 'X to skip';
+    hint.textContent = 'X or right click to skip';
     hint.style.cssText = 'position:absolute;right:2%;top:3%;color:#fff9;font:12px Georgia,serif';
     const bars = [0, 1].map(i => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:0;right:0;height:11%;background:#000;${i ? 'bottom' : 'top'}:0`; return d; });
     root.append(view, ...bars, sub, hint);
@@ -477,7 +477,7 @@ void main(){
 
   function size(t) {
     // the picture starts as huge pixels and sharpens over a few seconds
-    const r = canvasRect(), full = Math.min(1280, Math.round(r.width * Math.min(devicePixelRatio || 1, 2))) * quality;
+    const r = canvasRect(), full = Math.min(1600, Math.round(r.width * Math.min(devicePixelRatio || 1, 2))) * quality;
     const k = ease(t / 4.5);
     const w = Math.round(k >= 1 ? full : 40 * Math.pow(full / 40, k));
     const h = Math.round(w * r.height / r.width);

@@ -91,10 +91,10 @@ function drawHeart(x, y, color = '#ff1744', s = 2) {
 
 /* ---------- input ---------- */
 const Input = {
-  held: {}, hit: {}, pointer: null, drag: { x: 0, y: 0 }, axis: { x: 0, y: 0 }, dirs: {},
+  held: {}, hit: {}, pointer: null, hover: null, drag: { x: 0, y: 0 }, axis: { x: 0, y: 0 }, dirs: {},
   press(k) { if (!this.held[k]) this.hit[k] = true; this.held[k] = true; },
   release(k) { this.held[k] = false; },
-  endFrame() { this.hit = {}; this.pointer = null; this.drag.x = this.drag.y = 0; },
+  endFrame() { this.hit = {}; this.pointer = this.hover = null; this.drag.x = this.drag.y = 0; },
   clear() { this.held = {}; this.dirs = {}; this.axis.x = this.axis.y = 0; this.endFrame(); },
   // analog stick (-1..1): moves the soul by amount, and presses directions for the menus
   stick(x, y) {
@@ -125,16 +125,32 @@ function canvasPos(e) {
   return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
 }
 cv.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') { desktop(); if (e.button === 2) { Input.press('back'); Input.press('focus'); } if (e.button !== 0) return; }
   Input.pointer = lastTouch = canvasPos(e);
   cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') Input.hover = canvasPos(e);
   if (!lastTouch) return;
   const p = canvasPos(e);
   Input.drag.x += p.x - lastTouch.x; Input.drag.y += p.y - lastTouch.y; // drag to steer the soul
   lastTouch = p;
 });
 for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { lastTouch = null; });
+
+/* ---------- desktop: right click = back / slow, F = fullscreen ---------- */
+cv.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mouseup', e => { if (e.button === 2) { Input.release('back'); Input.release('focus'); } });
+function desktop() { if (document.body.classList.contains('touch')) { document.body.classList.remove('touch'); fit(); } }
+function toggleFullscreen() {
+  const el = document.documentElement;
+  const done = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen && el.requestFullscreen();
+  if (done) done.catch(() => {}); // the browser may refuse; the game just stays windowed
+}
+addEventListener('keydown', e => {
+  if (KEYMAP[e.code]) desktop();
+  if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) toggleFullscreen();
+});
 
 document.querySelectorAll('#pad button').forEach(b => {
   const k = b.dataset.k;
@@ -180,7 +196,9 @@ function pollGamepad() {
 
 function fit() {
   const padH = document.body.classList.contains('touch') && innerHeight > innerWidth ? 150 : 0;
-  const s = Math.min(innerWidth / W, (innerHeight - padH) / H);
+  let s = Math.min(innerWidth / W, (innerHeight - padH) / H);
+  const dpr = devicePixelRatio || 1, whole = Math.floor(s * dpr) / dpr;
+  if (whole >= s * 0.85) s = whole; // whole-number pixel scaling keeps the art even, when it costs little size
   cv.style.width = Math.floor(W * s) + 'px';
   cv.style.height = Math.floor(H * s) + 'px';
 }

@@ -413,11 +413,21 @@ function navigate(count, cols = 1) {
   if (s !== UI.sel) { UI.sel = s; Sound.play('move'); }
   return Input.hit.ok;
 }
-const hot = (x, y, w, h, fn) => UI.hot.push({ x, y, w, h, fn });
+const hot = (x, y, w, h, fn, sel) => UI.hot.push({ x, y, w, h, fn, sel });
+const zoneAt = p => UI.hot.find(z => p.x >= z.x && p.x <= z.x + z.w && p.y >= z.y && p.y <= z.y + z.h);
+// the mouse highlights whatever it is over, like the arrow keys would
+function hoverHot() {
+  if (!Input.hover) return;
+  const z = zoneAt(Input.hover);
+  cv.style.cursor = z ? 'pointer' : UI.state === 'enemy' && !UI.paused ? 'none' : 'default';
+  if (!z || z.sel == null) return;
+  const key = UI.paused ? 'pauseSel' : 'sel';
+  if (UI[key] !== z.sel) { UI[key] = z.sel; Sound.play('move'); }
+}
 function clickHot() {
   const p = Input.pointer;
   if (!p) return false;
-  const z = UI.hot.find(z => p.x >= z.x && p.x <= z.x + z.w && p.y >= z.y && p.y <= z.y + z.h);
+  const z = zoneAt(p);
   if (z) { z.fn(); Input.pointer = null; return true; }
   return false;
 }
@@ -430,7 +440,7 @@ function chooseTitle(i) {
 }
 function chooseDiff(i) { UI.diff = Object.keys(DIFFS)[i]; store.set('cvd.diff', UI.diff); Sound.play('ok'); go('title', 1); }
 
-const PAUSE = ['RESUME', 'RESTART', 'VOLUME', 'QUIT TO TITLE'];
+const PAUSE = ['RESUME', 'RESTART', 'VOLUME', 'FULLSCREEN', 'QUIT TO TITLE'];
 function setPaused(p) {
   if (p && (!G || UI.state === 'cinema' || UI.state === 'victory' || UI.state === 'gameover' || UI.state === 'title')) return;
   UI.paused = p; UI.pauseSel = 0; Sound.pause(p);
@@ -440,16 +450,19 @@ function choosePause(i) {
   if (i === 0) setPaused(false);
   else if (i === 1) { setPaused(false); newBattle(); }
   else if (i === 2) Sound.volume = Sound.volume >= 1 ? 0 : Sound.volume + 0.2;
+  else if (i === 3) toggleFullscreen();
   else toTitle();
 }
+addEventListener('blur', () => setPaused(true)); // clicking another window pauses
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 
 /* ---------- update ---------- */
 function update(dt) {
+  hoverHot();
   if (Input.hit.pause && G && !['cinema', 'victory', 'gameover'].includes(UI.state)) { setPaused(!UI.paused); return; }
   if (UI.paused) {
     if (clickHot()) return;
-    if (Input.hit.up || Input.hit.down) { UI.pauseSel = (UI.pauseSel + (Input.hit.up ? 3 : 1)) % 4; Sound.play('move'); }
+    if (Input.hit.up || Input.hit.down) { UI.pauseSel = (UI.pauseSel + (Input.hit.up ? PAUSE.length - 1 : 1)) % PAUSE.length; Sound.play('move'); }
     if (UI.pauseSel === 2 && (Input.hit.left || Input.hit.right)) Sound.volume += Input.hit.left ? -0.1 : 0.1;
     if (Input.hit.ok) choosePause(UI.pauseSel);
     if (Input.hit.back) setPaused(false);
@@ -503,7 +516,7 @@ function menuList(items, x, y, step, sel, fn, size = 2) {
     const on = i === sel;
     text(s, x, y + i * step, on ? '#ffe14d' : '#fff', size, 'center');
     if (on) drawHeart(x - textWidth(s, size) / 2 - 22, y + i * step + size * 3);
-    hot(x - 150, y + i * step - 8, 300, step, () => fn(i));
+    hot(x - 150, y + i * step - 8, 300, step, () => fn(i), i);
   });
 }
 
@@ -549,13 +562,13 @@ function drawBottom() {
     panel(x, 351, 144, 36, color);
     if (on) drawHeart(x + 24, 369);
     text(s, x + 82, 362, i === 3 && G.mercy >= 100 ? '#ffe14d' : color, 2, 'center');
-    if (state === 'menu') hot(x, 351, 144, 36, () => chooseMenu(i));
+    if (state === 'menu') hot(x, 351, 144, 36, () => chooseMenu(i), i);
   });
   panel(8, 390, 624, 86);
   const cell = (s, i, x, y, color, fn) => {
     text(s, x, y, UI.sel === i ? '#ffe14d' : color, 2);
     if (UI.sel === i) drawHeart(x - 16, y + 7, '#ff1744', 2);
-    hot(x - 24, y - 4, 200, 22, fn);
+    hot(x - 24, y - 4, 200, 22, fn, i);
   };
   if (state === 'menu') wrap(G.message, 48).slice(0, 3).forEach((l, i) => text((i ? '  ' : '* ') + l, 24, 406 + i * 20));
   else if (state === 'act') {
@@ -685,7 +698,7 @@ function drawTitle() {
   if (UI.state === 'title') {
     menuList(TITLE, 340, 200, 40, UI.sel, chooseTitle);
     text(`DIFFICULTY: ${DIFFS[UI.diff].name}`, 340, 380, '#c9b6ff', 2, 'center');
-    text('ARROWS / WASD   Z: CONFIRM   X: BACK   P: PAUSE', 320, 456, '#aaa', 1, 'center');
+    text('ARROWS/WASD OR MOUSE   Z: OK   X: BACK   P: PAUSE   F: FULLSCREEN', 320, 456, '#aaa', 1, 'center');
   } else if (UI.state === 'difficulty') {
     menuList(Object.values(DIFFS).map(d => d.name), 340, 210, 48, UI.sel, chooseDiff, 3);
     text(Object.values(DIFFS)[UI.sel].desc, 320, 380, '#fff', 1, 'center');
@@ -693,7 +706,7 @@ function drawTitle() {
     panel(60, 160, 520, 270);
     if (UI.state === 'help') {
       ['FIGHT: PRESS Z AS EACH BAR HITS THE TARGET.', 'ACT: TALK. SOME CHOICES CHANGE ITS ATTACKS.', 'ITEM: HEAL OR BUFF. USING ONE ENDS YOUR TURN.', 'MERCY: DEFEND, OR SPARE AT 100% IN PHASE 4.', '',
-        'DRAGON TURN: MOVE THE HEART. SHIFT = SLOW.', 'RED/YELLOW BOXES WARN BEFORE THEY STRIKE.', 'NEAR MISSES FILL NERVE = MORE DAMAGE.', 'TOUCH: JOYSTICK OR DRAG. GAMEPADS WORK TOO.'
+        'DRAGON TURN: MOVE THE HEART. SHIFT = SLOW.', 'RED/YELLOW BOXES WARN BEFORE THEY STRIKE.', 'NEAR MISSES FILL NERVE = MORE DAMAGE.', 'MOUSE: CLICK, DRAG TO MOVE, RIGHT CLICK BACK.'
       ].forEach((l, i) => text(l, 84, 182 + i * 24, i > 4 ? '#c9b6ff' : '#fff', 1.5));
     } else {
       text('BEST RESULTS', 320, 180, '#ffe14d', 2, 'center');
@@ -734,7 +747,7 @@ function drawEnd() {
       const x = 320 + (i - (opts.length - 1) / 2) * 200, on = i === UI.sel;
       text(name, x, 430, on ? '#ffe14d' : '#fff', 2, 'center');
       if (on) drawHeart(x - textWidth(name) / 2 - 18, 437);
-      hot(x - 90, 418, 180, 40, fn);
+      hot(x - 90, 418, 180, 40, fn, i);
     });
   }
 }
@@ -754,9 +767,9 @@ function draw() {
   if (UI.paused) {
     UI.hot = [];
     ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, 0, W, H);
-    panel(150, 110, 340, 270);
+    panel(150, 110, 340, 300);
     text('PAUSED', 320, 132, '#fff', 4, 'center');
-    menuList(PAUSE.map((p, i) => i === 2 ? `VOLUME ${Math.round(Sound.volume * 100)}%` : p), 320, 196, 40, UI.pauseSel, choosePause);
+    menuList(PAUSE.map((p, i) => i === 2 ? `VOLUME ${Math.round(Sound.volume * 100)}%` : p), 320, 190, 40, UI.pauseSel, choosePause);
   }
 }
 

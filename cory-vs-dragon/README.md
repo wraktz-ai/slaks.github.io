@@ -2,6 +2,8 @@
 
 A turn-based RPG boss fight with bullet-hell dodging. Open `index.html` (works from disk or GitHub Pages at `/cory-vs-dragon/`).
 
+**Mouse:** hover and click menus, drag to steer the soul, right click for back / slow. **F** toggles fullscreen.
+
 **Keys:** arrows / WASD move · Z / Enter confirm · X back · Shift slow · P / Esc pause. Touch: tap menus, use the on-screen joystick or drag to steer. Gamepad: stick or D-pad, A confirm, B back, bumpers slow, Start pause.
 
 On death you can Continue (same phase, full HP and items); continued runs do not set best scores.
