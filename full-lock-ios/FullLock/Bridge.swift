@@ -12,20 +12,21 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, MFMailComposeView
     private let heavy = UIImpactFeedbackGenerator(style: .heavy)
     private var lastBuzz = CACurrentMediaTime()
 
-    func userContentController(_ content: WKUserContentController, didReceive message: WKScriptMessage, replyHandler reply: @escaping @MainActor (Any?, String?) -> Void) {
-        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == GameFiles.scheme, let ask = message.body as? [String: Any], let name = ask["name"] as? String, let controller else { return reply(nil, "not allowed") }
+    func userContentController(_ content: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == GameFiles.scheme, let ask = message.body as? [String: Any], let name = ask["name"] as? String, let controller else { return (nil, "not allowed") }
         switch name {
-        case "ready": controller.gameIsReady(); reply(true, nil)
-        case "buzz": buzz(ms: ask["ms"] as? Double ?? 10, times: ask["n"] as? Int ?? 1); reply(true, nil)
-        case "awake": UIApplication.shared.isIdleTimerDisabled = ask["on"] as? Bool ?? false; reply(true, nil)
-        case "keep": SaveFile.keep(ask["text"] as? String ?? "", for: ask["key"] as? String ?? ""); reply(true, nil)
-        case "forget": SaveFile.forget(); controller.dropSavedCopy(); reply(true, nil)
-        case "vault": if let value = ask["v"] as? String { Vault.set(value); reply(true, nil) } else { reply(Vault.get(), nil) }
-        case "share": share(ask["text"] as? String ?? "", from: controller); reply(true, nil)
-        case "mail": mail(to: ask["to"] as? String ?? "", subject: ask["subject"] as? String ?? "", body: ask["body"] as? String ?? "", from: controller) { reply($0, nil) }
-        case "age": Task { reply(await AgeCheck.ask(in: controller.top), nil) }
-        default: reply(nil, "unknown")
+        case "ready": controller.gameIsReady()
+        case "buzz": buzz(ms: ask["ms"] as? Double ?? 10, times: ask["n"] as? Int ?? 1)
+        case "awake": UIApplication.shared.isIdleTimerDisabled = ask["on"] as? Bool ?? false
+        case "keep": SaveFile.keep(ask["text"] as? String ?? "", for: ask["key"] as? String ?? "")
+        case "forget": SaveFile.forget(); controller.dropSavedCopy()
+        case "vault": if let value = ask["v"] as? String { Vault.set(value) } else { return (Vault.get(), nil) }
+        case "share": share(ask["text"] as? String ?? "", from: controller)
+        case "mail": return (await mail(to: ask["to"] as? String ?? "", subject: ask["subject"] as? String ?? "", body: ask["body"] as? String ?? "", from: controller), nil)
+        case "age": return (await AgeCheck.ask(in: controller.top), nil)
+        default: return (nil, "unknown")
         }
+        return (true, nil)
     }
 
     private func buzz(ms: Double, times: Int) {
@@ -46,8 +47,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, MFMailComposeView
     }
 
     /// Answers false when there is no way to write mail on this device. The game then shows the text to copy.
-    private func mail(to address: String, subject: String, body: String, from controller: GameViewController, done: @escaping @MainActor (Bool) -> Void) {
-        guard !address.isEmpty else { return done(false) }
+    private func mail(to address: String, subject: String, body: String, from controller: GameViewController) async -> Bool {
+        guard !address.isEmpty else { return false }
         if MFMailComposeViewController.canSendMail() {
             let letter = MFMailComposeViewController()
             letter.mailComposeDelegate = self
@@ -55,14 +56,14 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, MFMailComposeView
             letter.setSubject(subject)
             letter.setMessageBody(body, isHTML: false)
             controller.top.present(letter, animated: true)
-            return done(true)
+            return true
         }
         var link = URLComponents()
         link.scheme = "mailto"
         link.path = address
         link.queryItems = [URLQueryItem(name: "subject", value: subject), URLQueryItem(name: "body", value: body)]
-        guard let url = link.url else { return done(false) }
-        UIApplication.shared.open(url, options: [:]) { opened in Task { @MainActor in done(opened) } }
+        guard let url = link.url else { return false }
+        return await UIApplication.shared.open(url)
     }
 
     nonisolated func mailComposeController(_ controller: MFMailComposeViewController, didFinishWith result: MFMailComposeResult, error: (any Error)?) {
