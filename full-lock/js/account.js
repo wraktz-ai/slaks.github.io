@@ -33,7 +33,7 @@ export const sum = (d) => ({ cars: Object.keys(d.cars ?? {}).length, cash: d.cas
 
 export class Account {
   static get can() { return !!SERVICE; }
-  // on: { change() when something to show has changed, clash(there, here) resolves to 'mine' or 'theirs', take(save) loads another save, free() resolves when nothing would be interrupted }
+  // on: { change() when something to show has changed, clash(there, here) resolves to 'mine' or 'theirs', take(save) loads another save, free() resolves when nothing would be interrupted, out(text) says that the player was signed out }
   constructor(on) { this.on = on; this.A = null; this.state = ''; this.busy = null; try { this.A = JSON.parse(localStorage.getItem(KEY)); } catch {} this.gap = GAP; if (!this.A) APP?.vault?.(''); const was = store.sync; store.sync = () => { was?.call(store); this.touch(); }; }
   get in() { return !!this.A; } get mail() { return this.A?.mail ?? ''; } get at() { return this.A?.at ?? 0; } get sure() { return this.A?.sure !== false; }
   keep() { const s = this.A ? JSON.stringify(this.A) : ''; try { if (s) localStorage.setItem(KEY, s); else localStorage.removeItem(KEY); } catch {} APP?.keep(KEY, s); this.on.change(); }
@@ -43,10 +43,12 @@ export class Account {
   }
   // The key that opens the player's own entry. It lasts an hour and is renewed with the long one, which the phone keeps safe.
   async pass() {
-    if (this.id && Date.now() < this.until) return this.id; const rt = (await APP?.vault?.()) ?? this.A?.rt; if (!rt) { this.drop(); throw new Refused('again'); }
-    const r = await call(`${TOKEN}?key=${SERVICE.key}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(rt)}` }), j = await r.json().catch(() => ({})); if (!r.ok) { const k = CODES[String(j.error?.message ?? '').split(/[ :]/)[0]] ?? 'off'; if (k === 'again' || k === 'closed') this.drop(); throw new Refused(k); } await this.hold(j.id_token, j.refresh_token, j.expires_in); return this.id;
+    if (this.id && Date.now() < this.until) return this.id; const rt = (await APP?.vault?.()) ?? this.A?.rt; if (!rt) throw this.thrown('again');
+    const r = await call(`${TOKEN}?key=${SERVICE.key}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(rt)}` }), j = await r.json().catch(() => ({})); if (!r.ok) { const k = CODES[String(j.error?.message ?? '').split(/[ :]/)[0]] ?? 'off'; throw k === 'again' || k === 'closed' ? this.thrown(k) : new Refused(k); } await this.hold(j.id_token, j.refresh_token, j.expires_in); return this.id;
   }
   async hold(id, rt, sec) { this.id = id; this.until = Date.now() + (sec - 300) * 1000; if (APP?.vault) await APP.vault(rt); else this.A.rt = rt; }
+  // Signed out by the service: the password was changed elsewhere, or the account is closed or gone.
+  thrown(k) { const e = new Refused(k); this.drop(); this.on.out(k === 'again' ? 'You were signed out. Please sign in again.' : e.message); return e; }
   drop() { this.A = null; this.id = null; clearTimeout(this.t); this.state = ''; APP?.vault?.(''); this.keep(); }
 
   // ---------- in and out ----------
@@ -73,11 +75,11 @@ export class Account {
   async send(quick) {
     this.say('saving'); try {
       const o = pack(), last = mark(JSON.stringify(o)), s = await squash(o), uid = this.A.uid, n = (this.A.n ?? 0) + 1; if (s.length > 9e5) throw new Refused('big'); const body = JSON.stringify({ n, s, at: { '.sv': 'timestamp' } }), r = await call(this.url(await this.pass()), { method: 'PUT', body, headers: { 'content-type': 'application/json' }, keepalive: !!quick && body.length < 6e4 });
-      if ((r.status === 401 || r.status === 403) && !this.twice) { this.twice = this.stuck = true; setTimeout(() => this.sync().catch(() => {}), 0); return; } if (!r.ok) throw new Refused('off'); const j = await r.json().catch(() => null); if (this.A?.uid !== uid) return; Object.assign(this.A, { n, last, at: j?.at ?? Date.now() }); this.twice = false; this.gap = GAP; this.keep(); this.say('');
+      if ((r.status === 401 || r.status === 403) && Date.now() - (this.asked ?? 0) > 60000) { this.asked = Date.now(); this.stuck = true; setTimeout(() => this.sync().catch(() => {}), 0); return; } if (!r.ok) throw new Refused('off'); const j = await r.json().catch(() => null); if (this.A?.uid !== uid) return; Object.assign(this.A, { n, last, at: j?.at ?? Date.now() }); this.asked = 0; this.gap = GAP; this.keep(); this.say('');
     } catch (e) { this.gap = Math.min(300000, this.gap * 2); this.say(e.kind === 'again' ? 'again' : 'wait'); throw e; }
   }
   // Compares both sides. Where only one has moved on, it wins; where both have, the player decides.
-  sync() { return (this.syncing ??= this.compare().finally(() => { this.syncing = null; })); }
+  sync() { return (this.syncing ??= this.compare().catch((e) => { this.say(e.kind === 'again' ? 'again' : 'wait'); throw e; }).finally(() => { this.syncing = null; this.stuck = false; if (this.dirty()) this.touch(); })); }
   async compare() {
     if (!this.in) return; await this.busy?.catch(() => {}); const uid = this.A.uid, there = await this.read(); if (this.A?.uid !== uid) return; this.stuck = false; if (!there) { this.A.n = 0; await this.push(); return; }
     if (there.n === this.A.n) { if (this.dirty()) await this.push(); else this.say(''); return; } const known = this.A.last != null; await this.on.free(); let who = known && !this.dirty() ? 'theirs' : !known && blank() ? 'theirs' : null; if (!who) { who = await this.on.clash({ at: there.at, ...sum(there.d) }, sum(pack())); if (this.A?.uid !== uid) return; } this.A.n = there.n;

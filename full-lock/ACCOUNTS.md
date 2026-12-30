@@ -26,6 +26,8 @@ Worth doing as well, under **Authentication**, **Settings**:
 - **User actions**: leave "Email enumeration protection" on.
 - **Templates**: the name that players see as the sender of the letters.
 
+Leave the key as Google made it. If you limit it to certain websites, the iPhone app can no longer use it.
+
 ## What is kept, and what is not
 
 | In the account | Only on the device |
