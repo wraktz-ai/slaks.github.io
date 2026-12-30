@@ -32,3 +32,13 @@ A 3D drift and racing game for phones, computers and VR headsets, in [`full-lock
 - Music, recorded engines and photographed surfaces from free sources, listed in [`full-lock/CREDITS.md`](full-lock/CREDITS.md)
 
 There is no build step. After changing any file in `full-lock/`, run `node full-lock/tools/stamp.mjs` so installed copies pick up the new version.
+
+---
+
+# Claudey — an eight-second 3D cartoon
+
+A little clay-orange character pops out of a cloud, waves and says "Hi! My name is Claudey! I was made by Claude AI!" It is in [`claudey/`](claudey/): open `claudey/` on the site to watch it, or use `claudey/claudey.mp4` directly.
+
+- Voice: ElevenLabs, model `eleven_v4`, library voice "Teddy Twinkle - Cute Cartoon Boy". Keep "elevenlabs.io" in the title wherever this is published; non-commercial use only
+- Picture, sound effects and music: made entirely with code in [`claudey/studio/`](claudey/studio/). Run `claudey/studio/make.sh` to render it again
+- Lettering: Fredoka, under the SIL Open Font License (`claudey/studio/assets/fredoka-OFL.txt`)

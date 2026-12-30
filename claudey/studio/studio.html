@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Claudey render page</title><style>body{margin:0;background:#111}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script><canvas id="c"></canvas>
+<script type="module">
+import { create, DUR } from './scene.js';
+const q = new URLSearchParams(location.search), W = +q.get('w') || 1920, H = +q.get('h') || 1080, c = document.getElementById('c');
+try { const film = await create(c, W, H); window.frame = async (t, spp) => { film.render(t, spp); const b = await new Promise(r => c.toBlob(r, 'image/png')), a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); }; window.DUR = DUR; window.ready = true; } catch (e) { console.error(e.stack || e); window.failed = true; }
+</script>
