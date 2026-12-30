@@ -41,13 +41,13 @@ export class TrackSolid {
 
 // Flat ground with boxes and posts on it: car parks and test tracks. up(x, z, o) can add ramps and hills.
 export class LotSolid {
-  constructor({ y = 0, up = null, rim = null } = {}) { this.y = y; this.up = up; this.rim = rim; this.boxes = []; this.o = [0, 0, 1, 0]; }
+  constructor({ y = 0, up = null, rim = null } = {}) { this.y = y; this.up = up; this.rim = rim; this.boxes = []; this.guests = []; this.o = [0, 0, 1, 0]; }
   // f: ahead, l: left, both flat unit vectors; hl, hw: half length and width; top: height. r: a round post instead.
   box(b) { this.boxes.push(b); return b; }
   drop(b) { const i = this.boxes.indexOf(b); if (i >= 0) this.boxes.splice(i, 1); }
   ground(x, z, q, o = this.o) { if (this.up) return this.up(x, z, o); o[0] = this.y; o[1] = 0; o[2] = 1; o[3] = 0; return o; }
   fill(s, q) {
-    const { X, n } = s, g = this.o, b = s.box; s.cn = 0; const near = this.boxes.filter((k) => { const r = (k.r ?? Math.hypot(k.hl, k.hw)) + 0.6; return k.cx + r > b[0] && k.cx - r < b[3] && k.cz + r > b[2] && k.cz - r < b[5]; });
+    const { X, n } = s, g = this.o, b = s.box; s.cn = 0; const near = [...this.boxes, ...this.guests].filter((k) => { const r = (k.r ?? Math.hypot(k.hl, k.hw)) + 0.6; return k.cx + r > b[0] && k.cx - r < b[3] && k.cz + r > b[2] && k.cz - r < b[5]; });
     for (let i = 0; i < n; i++) {
       const x = X[i * 3], y = X[i * 3 + 1], z = X[i * 3 + 2]; this.ground(x, z, q, g); if (y < g[0] + 0.7) s.plane(i, g[1], g[2], g[3], g[1] * x + g[2] * g[0] + g[3] * z, ROAD);
       if (this.rim) { const w = this.rim(x, y, z); if (w) s.plane(i, w[0], w[1], w[2], w[3], WALL); }

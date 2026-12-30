@@ -33,7 +33,7 @@ function build(d, def, pr, hi) {
       const ax = Math.abs(s - sA) < arch[0] + 0.02 ? 0 : Math.abs(s - sB) < arch[1] + 0.02 ? 1 : -1, w = hw(s), wf = ax < 0 ? w * 0.86 : def.out[ax] - (ax ? def.tyre.wR : def.tyre.wF) - 0.09, on = cab(s), yb = on ? belt(s) : shoulder(s) - 0.01, ym = ax < 0 ? (floor + yb) / 2 : Math.min(yb - 0.15, (ax ? def.tyre.rR : def.tyre.rF) + drop + arch[ax] - 0.02), xb = on ? flank(s, yb - 0.04) : w * 0.88;
       // how wide the roof (or the bonnet) is here
       let e = w * 0.62; if (on) { const t0 = top(s, 0), dip = Math.max(0.1, (t0 - yb) * 0.3); e = 0.3; for (let x = 0.3; x < w; x += 0.03) if (top(s, x) > t0 - dip) e = x; e = Math.min(e, w * 0.82) - 0.02; }
-      const body = k === ZONE.cabin ? 1.25 : 1; for (const c of col) put(c * wf, floor + (k === ZONE.cabin ? 0 : 0.05), 1.5 * body); put(-flank(s, ym), ym, 1, 0.24); put(-xb, yb, 0.8, 0.42); for (const c of [...col].reverse()) put(c * e, Math.max(top(s, c * e) - 0.012, yb + 0.03), on ? 0.7 : 0.6, Math.abs(c) === 1 ? 0.5 : 0.3); put(xb, yb, 0.8, 0.42); put(flank(s, ym), ym, 1, 0.24);
+      const body = k === ZONE.cabin ? 1.25 : 1; for (const c of col) put(c * wf, floor + (k === ZONE.cabin ? 0 : 0.05), 1.5 * body); put(-flank(s, ym), ym, 1, 0.24); put(-xb, yb, 0.8, 0.42); for (const c of [...col].reverse()) put(c * e, Math.max(top(s, c * e) - 0.012, yb + 0.03), on ? 0.7 : 0.6, on ? (Math.abs(c) === 1 ? 0.08 : 0.05) : Math.abs(c) === 1 ? 0.5 : 0.3); put(xb, yb, 0.8, 0.42); put(flank(s, ym), ym, 1, 0.24);
     }
     ring.push(r);
   }

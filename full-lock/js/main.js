@@ -8,6 +8,7 @@ import { Stage } from './stage.js';
 import { Session, CAMS } from './session.js';
 import { DragSession } from './dragrace.js';
 import { MeetSession } from './meet.js';
+import { LabSession } from './lab.js';
 import { DragDuel, RaceDuel } from './duel.js';
 import { Net } from './net.js';
 import { UI } from './ui.js';
@@ -101,7 +102,7 @@ class App {
   // ---------- going out on track ----------
   async drive(cfg) {
     if (this.loading) return; this.loading = true; if (this.opt.wide && this.wide && self === top && this.input.touch && !document.fullscreenElement && !this.vr?.on) this.full(true); this.tune(); this.held = false; const step = this.step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
-    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low' && !this.vr?.on) this.q = { ...PRESET.low, pr: this.q.pr }; const s = new ((cfg.duel ? { drag: DragDuel, race: RaceDuel } : { drag: DragSession, meet: MeetSession })[cfg.mode] ?? Session)(this, cfg);
+    if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low' && !this.vr?.on) this.q = { ...PRESET.low, pr: this.q.pr }; const s = new ((cfg.duel ? { drag: DragDuel, race: RaceDuel } : { drag: DragSession, meet: MeetSession, lab: LabSession })[cfg.mode] ?? Session)(this, cfg);
     try { await Promise.race([s.load(step), step.gone]); } catch (e) { if (!step.off) console.error(e); s.dispose(); this.loading = false; this.leave(cfg.event ? 'career' : cfg.lot || cfg.mode === 'meet' ? 'meet' : 'quick', cfg.event ? { id: cfg.event } : {}); if (!step.off) this.ui.toast(/*web*/'That track would not load. Check the connection and try again.'/*app 'That track would not load. Try again.' end*/, 'bad'); return; } finally { step.end(); }
     this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.kind = cfg.mode; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.root, ...(s.hud.over ? [s.hud.over] : []), this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.layout(); this.input.clear(); this.snd.unlock(); await step(1, 'Go'); if (s.tuned) this.ui.toast(`Best ${s.tuned} tune fitted`, 'good'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
   }

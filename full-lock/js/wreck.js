@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { SCALE, bendy, skins } from './carmesh.js';
 import { ZONE } from './frame.js';
 import { back } from './soft.js';
+import { bay } from './bay.js';
 import { clamp, lerp } from './util.js';
 
 export const BONNET = 1, BOOT = 2, FRONT = 3, REAR = 4, DOOR_L = 5, DOOR_R = 6, MIRROR_L = 7, MIRROR_R = 8, WING = 9;
@@ -46,22 +47,23 @@ export class Wreck {
     this.shift = new Float32Array(G.n * 4); this.lat = tex(new Uint16Array(G.n * 4), THREE.HalfFloatType); this.scf = tex(new Uint8Array(G.n * 4), THREE.UnsignedByteType); this.Q = new Float64Array(F.n * 3); this.dm = new Float32Array(F.n); this.on = false; this.loose = new Map(); this.gone = 0; this.panes = [0, 0, 0, 0]; this.lit = [1, 1, 1, 1];
     const v = (x, y, z, w) => new THREE.Vector4(x, y, z, w), x = this.x = { uLat: { value: this.lat }, uScf: { value: this.scf }, uLo: { value: new V3(...G.lo.map((q, k) => q - G.cell[k] / 2)) }, uLs: { value: new V3(...G.cell.map((q, k) => 1 / (q * G.N[k]))) }, uRg: { value: R.rg.map((q) => v(...q)) }, uHd: { value: R.hd.map((q) => new THREE.Vector2(...q)) }, uGone: { value: 0 }, uOnly: { value: 0 }, uGz: { value: new THREE.Vector2(...R.gz) }, uPn: { value: v(0, 0, 0, 0) }, uPc: { value: [0, 1, 2, 3].map(() => new V3()) }, uLit: { value: v(1, 1, 1, 1) } };
     this.u = { ...view.skins.u, ...x }; this.mats = this.dress(this.u);
+    if (!view.opt.small || F.hi) { const m = this.bay = new THREE.Mesh(F.bay ??= bay(view.def, view.pr, F), this.mats.guts); m.name = 'bay'; m.userData.shared = true; m.visible = false; view.body.add(m); }
   }
   // A set of materials for the bent body, or for one part of it.
   dress(u) {
     const { view } = this, S = skins(view.d, view.def, view.opt.cheap, u), M = view.mats, out = {}; for (const k of ['detail', 'inner', 'glass', 'lens', 'skin', 'depth']) { const m = S[k], o = M[k]; for (const p of ['roughness', 'metalness', 'clearcoat', 'clearcoatRoughness', 'envMapIntensity', 'opacity', 'sheen', 'sheenRoughness']) if (o[p] !== undefined) m[p] = o[p]; if (o.color) m.color.copy(o.color); if (o.sheenColor) m.sheenColor.copy(o.sheenColor); if (o.map) m.map = o.map; out[k] = m; }
-    for (const k of ['paint', 'trim', 'chrome', 'plate']) for (const w of [0, 1]) out[k + (w || '')] = bendy(M[k], { ...u, uWgP: { value: w } }, k + (view.opt.cheap ? 'c' : '')); return out;
+    for (const k of ['paint', 'trim', 'chrome', 'plate']) for (const w of [0, 1]) out[k + (w || '')] = bendy(M[k], { ...u, uWgP: { value: w } }, k + (view.opt.cheap ? 'c' : '')); out.guts = bendy(M.trim, { ...u, uWgP: { value: 0 }, uGone: { value: 0 } }, 'trim' + (view.opt.cheap ? 'c' : '')); out.guts.roughness = 0.55; return out;
   }
   // Swaps the whole car over to its bent version, or back.
   show(on) {
-    if (on === this.on) return; this.on = on; const { view, mats } = this, to = (m) => { if (on) { m.userData.own ??= m.material; m.material = mats[(m.name === 'core' || m.name === 'man' ? 'trim' : m.name) + (m.userData.wing ? '1' : '')] ?? m.material; if (m.customDepthMaterial) { m.userData.dep ??= m.customDepthMaterial; m.customDepthMaterial = mats.depth; } } else { if (m.userData.own) m.material = m.userData.own; if (m.userData.dep) m.customDepthMaterial = m.userData.dep; } };
-    for (const m of view.body.children) if (m.isMesh && m.name !== 'shade') to(m); for (const m of view.bolts.children) to(m);
+    if (on === this.on) return; this.on = on; if (this.bay && !on) this.bay.visible = false; const { view, mats } = this, to = (m) => { if (on) { m.userData.own ??= m.material; m.material = mats[(m.name === 'core' || m.name === 'man' ? 'trim' : m.name) + (m.userData.wing ? '1' : '')] ?? m.material; if (m.customDepthMaterial) { m.userData.dep ??= m.customDepthMaterial; m.customDepthMaterial = mats.depth; } } else { if (m.userData.own) m.material = m.userData.own; if (m.userData.dep) m.customDepthMaterial = m.userData.dep; } };
+    for (const m of view.body.children) if (m.isMesh && m.name !== 'shade' && m.name !== 'bay') to(m); for (const m of view.bolts.children) to(m);
   }
   // Moves the grid along with the skeleton.
   update(soft) {
     const { F, G, Q, dm, shift } = this, { idx, wt, sh, K, n } = G, P0 = soft.P0, o = [0, 0, 0], X = soft.X, live = soft.on; for (let i = 0; i < F.n; i++) { const j = i * 3; if (live) { back(soft.q, X[j] - soft.t[0], X[j + 1] - soft.t[1], X[j + 2] - soft.t[2], o); Q[j] = o[0] - P0[j]; Q[j + 1] = o[1] - P0[j + 1]; Q[j + 2] = o[2] - P0[j + 2]; } else { Q[j] = soft.P[j] - P0[j]; Q[j + 1] = soft.P[j + 1] - P0[j + 1]; Q[j + 2] = soft.P[j + 2] - P0[j + 2]; } dm[i] = Math.min(1, soft.S[i] / 0.3); }
     const D = this.lat.image.data; let top = 0; for (let g = 0; g < n; g++) { let x = 0, y = 0, z = 0, w = 0; for (let k = g * K, e = k + K; k < e; k++) { const i = idx[k], j = i * 3, f = wt[k]; x += Q[j] * f; y += Q[j + 1] * f; z += Q[j + 2] * f; w += dm[i] * sh[k]; } const q = g * 4; shift[q] = x; shift[q + 1] = y; shift[q + 2] = z; shift[q + 3] = w; D[q] = half(clamp(x, -9, 9)); D[q + 1] = half(clamp(y, -9, 9)); D[q + 2] = half(clamp(z, -9, 9)); D[q + 3] = half(w); if (w > top) top = w; }
-    this.lat.needsUpdate = true; this.worst = top; return top;
+    this.lat.needsUpdate = true; this.worst = top; if (this.bay) this.bay.visible = this.on && (this.gone > 0 || top > 0.35); return top;
   }
   // The shift at any point of the car, as the graphics chip works it out.
   at(x, y, z, o = [0, 0, 0, 0]) {
@@ -88,8 +90,8 @@ export class Wreck {
     for (const m of view.body.children) if (['skin', 'detail', 'lens'].includes(m.name)) take(m, SCALE, false); for (const m of view.bolts.children) if (m.name !== 'core' && m.name !== 'man') take(m, 1, !!m.userData.wing); if (!n || box.isEmpty()) { frozen.dispose(); for (const m of Object.values(mats)) m.dispose(); return null; }
     const mid = box.getCenter(new V3()), size = box.getSize(new V3()); return { k, g, mats, tex: frozen, mid, size, free: () => { g.removeFromParent(); for (const o of g.children) { const q = o.geometry; q.setIndex(null); for (const a of Object.keys(q.attributes)) q.deleteAttribute(a); q.dispose(); } for (const m of Object.values(mats)) m.dispose(); frozen.dispose(); } };
   }
-  hide(k) { this.gone |= 1 << k; this.x.uGone.value = this.gone; }
+  hide(k) { if (this.bay) this.bay.visible = this.on; this.gone |= 1 << k; this.x.uGone.value = this.gone; }
   mend() { this.shift.fill(0); this.lat.image.data.fill(0); this.scf.image.data.fill(0); this.lat.needsUpdate = this.scf.needsUpdate = true; this.gone = 0; this.x.uGone.value = 0; this.panes.fill(0); this.x.uPn.value.set(0, 0, 0, 0); this.lit.fill(1); this.x.uLit.value.set(1, 1, 1, 1); this.show(false); }
-  dispose() { this.lat.dispose(); this.scf.dispose(); for (const m of Object.values(this.mats)) m.dispose(); }
+  dispose() { this.bay?.removeFromParent(); this.lat.dispose(); this.scf.dispose(); for (const m of Object.values(this.mats)) m.dispose(); }
 }
 export { lerp, gridOf };

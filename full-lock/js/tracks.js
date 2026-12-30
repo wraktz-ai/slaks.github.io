@@ -29,6 +29,9 @@ export const STRIP = { id: 'strip', name: 'Kaminari Dragway', jp: 'ゼロヨン'
 // Where car meets are held: an open parking area. `ring` is the lane round it: centre x and z, half sizes, radius of the corners.
 export const MEET = { id: 'meet', name: 'Kaminari Parking', jp: '雷PA', place: 'Rest area under the bay expressway, Yokohama', kind: 'Car meet', env: 'meet', w: 5, verge: [25, 25], off: 1, laps: 1, ring: [1.5, 0, 15.5, 50.5, 11], lot: { lamps: LAMPS } };
 
+// A wide open test site, see labplan.js.
+export const LAB = { id: 'lab', name: 'Crash Lab', jp: '衝突試験場', place: 'Proving ground, Hokkaido', kind: 'Test site', env: 'lab', w: 5, verge: [60, 60], off: 1, laps: 1, ring: [48, -14, 166, 146, 30], lot: { lamps: [] } };
+
 export class Track {
   constructor(def, reverse = false) {
     if (reverse) def = { ...def, reverse: true, seg: [def.seg[0], ...def.seg.slice(1).reverse().map((s) => (s.length > 1 ? [s[0], -s[1]] : s))], elev: def.elev.map(([f, h]) => [f ? 1 - f : 0, h]).sort((a, b) => a[0] - b[0]), verge: [def.verge[1], def.verge[0]] };
@@ -134,4 +137,4 @@ function close(seg) {
   }
   return { segs: S, len: S.reduce((a, s) => a + s.len, 0), turn: S.reduce((a, s) => a + s.k * s.len, 0) };
 }
-export const trackById = Object.fromEntries([...TRACKS, STRIP, MEET].map((t) => [t.id, t]));
+export const trackById = Object.fromEntries([...TRACKS, STRIP, MEET, LAB].map((t) => [t.id, t]));

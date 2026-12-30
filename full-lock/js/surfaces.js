@@ -8,6 +8,7 @@ import { rng, TAU } from './util.js';
 const NEED = {
   park: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'wall_c'], ['asph_n']], day: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'rock_c', 'wall_c'], ['asph_n']], sakura: [['asph_d', 'macro_d', 'forest_c', 'grass_c', 'rock_c'], ['asph_n']],
   harbor: [['asph_d', 'macro_d', 'conc_d', 'wall_c'], ['asph_n', 'conc_n']], neon: [['asph_d', 'macro_d', 'conc_d', 'wall_c', 'rooms_c'], ['asph_n', 'conc_n']], canyon: [['asph_d', 'macro_d', 'sand_c', 'cliff_c'], ['asph_n']], snow: [['asph_d', 'macro_d', 'rock_c'], ['snow_n']], strip: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'wall_c'], ['asph_n']],
+  lab: [['asph_d', 'macro_d', 'grass_c', 'forest_c', 'wall_c', 'cliff_c'], ['asph_n']],
   meet: [['asph_d', 'macro_d', 'conc_d', 'wall_c', 'rooms_c'], ['asph_n', 'conc_n']],
   roam: [['asph_d', 'macro_d', 'conc_d', 'grass_c', 'forest_c', 'rock_c', 'wall_c', 'rooms_c'], ['asph_n', 'conc_n']],
 };

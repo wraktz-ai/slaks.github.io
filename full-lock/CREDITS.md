@@ -125,6 +125,13 @@ Cut, filtered and mixed.
 | [S37-12 Car crash; no motor sound; metallic.wav](https://freesound.org/s/675460/) | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [S37-14 Two cars crash foley; good metallic bump.wav](https://freesound.org/s/675466/) | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [Car Crash (with Glass)](https://freesound.org/s/592388/) | magnuswaker | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [S37-26 Car Crashes; four versions.wav](https://freesound.org/s/675471/) | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [S37-01 Man falling over car hood; sounds wooden.wav](https://freesound.org/s/675473/) | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Car Crash](https://freesound.org/s/237375/) | squareal | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Car_Door_Hit.wav](https://freesound.org/s/340539/) | mickyman5000 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [kicking car window and breaking glass.wav](https://freesound.org/s/669718/) | vestibule-door | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Scrap metal dropping / crashing](https://freesound.org/s/587443/) | SamsterBirdies | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Hubcap1.wav](https://freesound.org/s/73198/) | snardin42 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [412_gears_under.wav](https://freesound.org/s/880991/) | Mihacappy | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [gear select.wav](https://freesound.org/s/629324/) | greatsoundstube | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [Air Impact Wrench](https://freesound.org/s/349398/) | sevenbsb | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
