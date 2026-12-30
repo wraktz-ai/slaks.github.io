@@ -7,6 +7,7 @@ import { LINES } from './meethud.js';
 import { FLAG, GEAR, numbers, ride } from './ride.js';
 import { trackById } from './tracks.js';
 import { CAR, store } from './store.js';
+import { bans, block, blocked, uid } from './safe.js';
 import { wait } from './dom.js';
 import { clamp, damp, lerp, wrapPi } from './util.js';
 
@@ -19,16 +20,18 @@ export const tidyCode = (c) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/
 const ID = /^[a-z0-9]{4,16}$/, int = (v, a, b, f = a) => (Number.isFinite(v) ? clamp(Math.round(v), a, b) : f), R = Math.round;
 
 export class Net {
-  constructor(app) { this.app = app; this.status = 'off'; this.why = null; this.P = new Map(); this.muted = new Set(); this.s = null; this.fresh(); setInterval(() => this.pulse(), 1000); }
+  constructor(app) { this.app = app; this.status = 'off'; this.why = null; this.P = new Map(); this.muted = new Set(); this.bans = new Set(); this.s = null; this.fresh(); setInterval(() => this.pulse(), 1000); }
   fresh() { this.me = tag(10); this.said = [0, 0]; this.nods = []; this.duel = null; this.owed = []; this.passed = new Set(); this.where1 = 1; this.line = Promise.resolve(); this.sent = 0; this.lot = 1; }
   // Everyone else who is here, as far as we want to see them.
-  get drivers() { return [...this.P.values()].filter((p) => p.ok && !this.muted.has(p.key)); }
+  get drivers() { return [...this.P.values()].filter((p) => p.ok && !this.out(p)); }
+  // Hidden for tonight, blocked for good, or shut out.
+  out(p) { return this.muted.has(p.key) || blocked(p.u) || this.bans.has(p.u); }
   // Where to come in: spread out, so that people who arrive together do not land on each other.
   get seat() { return this.turn ? parseInt(this.me.slice(-3), 36) : 0; }
 
   // ---------- coming and going ----------
   async open(kind, code) {
-    this.leave(); const my = this.turn = {}; this.kind = kind; this.code = code; this.t0 = Date.now(); this.set('joining'); this.look = await this.pack(); let bad = 0;
+    this.leave(); const my = this.turn = {}; this.kind = kind; this.code = code; this.t0 = Date.now(); this.set('joining'); this.look = await this.pack(); this.bans = await bans(); if (this.turn !== my) return; if (this.bans.has(uid())) { this.set('off', 'banned'); return; } let bad = 0;
     for (let lot = 1; lot <= 12 && this.turn === my;) {
       const key = this.key = {}, on = (f) => (...a) => { if (this.key === key) f.apply(this, a); }; this.lot = lot; let w; try { w = await connect(kind === 'open' ? `open-${lot}` : `p-${code.toLowerCase()}`, { slow: on(this.hear), fast: on(this.move), gone: on(this.lose), state: on(this.set) }, kind === 'open' ? null : code); }
       catch (e) { if (this.turn !== my) return; if (e.never || ['not_permitted', 'not_granted', 'capability_disabled', 'capability_removed', 'revoked'].includes(e.code)) { this.set('off', 'closed'); return; } this.set('lost'); await wait(Math.min(20000, 2500 * 2 ** bad++)); continue; }
@@ -46,11 +49,11 @@ export class Net {
   // Said once when playing online turns out not to work.
   sorry() { if (this.status === 'off' && this.turn && this.s && this.told !== this.turn) { this.told = this.turn; this.s.hud.say(this.where(), 6); } }
   where() {
-    if (this.status === 'off') return !this.turn ? 'Playing offline.' : this.why === 'full' ? 'Every lot is full right now. The regulars are still around.' : 'Online play cannot connect here. The regulars are still around.'; const n = this.kind === 'open' ? `Open meet, lot ${this.lot}` : `Private meet, code ${this.code}`; return this.status === 'on' ? `${n}. ${this.drivers.length ? '' : 'Nobody else is here yet.'}`.trim() : `${n}. Connecting.`;
+    if (this.status === 'off') return !this.turn ? 'Playing offline.' : this.why === 'full' ? 'Every lot is full right now. The regulars are still around.' : this.why === 'banned' ? 'This device was shut out of online play for breaking the house rules. The regulars are still around.' : 'Online play cannot connect here. The regulars are still around.'; const n = this.kind === 'open' ? `Open meet, lot ${this.lot}` : `Private meet, code ${this.code}`; return this.status === 'on' ? `${n}. ${this.drivers.length ? '' : 'Nobody else is here yet.'}`.trim() : `${n}. Connecting.`;
   }
 
   // ---------- what we tell the others ----------
-  slow() { return { v: V, i: this.me, n: cleanName(store.opt.name), t: this.t0, p: this.where1, l: this.look, s: this.said, r: this.nods, d: this.duel?.mine ?? 0 }; }
+  slow() { return { v: V, i: this.me, u: uid(), n: cleanName(store.opt.name), t: this.t0, p: this.where1, l: this.look, s: this.said, r: this.nods, d: this.duel?.mine ?? 0 }; }
   push() { if (this.pt || !this.w) return; this.pt = setTimeout(() => { this.pt = 0; this.w?.slow(this.slow()); }, 40); }
   // Everything about the car's movement in twelve whole numbers.
   state(s, still) {
@@ -65,11 +68,11 @@ export class Net {
   // ---------- what we hear ----------
   async hear(id, d) {
     if (!d || typeof d !== 'object' || d.v !== V) return; let p = this.P.get(id); if (!p) { if (this.P.size >= 24) return; p = { id, buf: [], off: null, late: 0, lag: null, seen: 0, said: null, sayT: 0, lookT: 0 }; this.P.set(id, p); }
-    p.key = ID.test(d.i) ? d.i : id; p.t = Number.isFinite(d.t) ? d.t : 0; p.where = d.p === 0 ? 0 : 1; p.name = cleanName(d.n); p.raw = d.d; p.last = d; if (this.muted.has(p.key)) return; const now = performance.now(), [n, k] = Array.isArray(d.s) ? d.s : [];
+    p.key = ID.test(d.i) ? d.i : id; p.u = ID.test(d.u) ? d.u : null; p.t = Number.isFinite(d.t) ? d.t : 0; p.where = d.p === 0 ? 0 : 1; p.name = cleanName(d.n); p.raw = d.d; p.last = d; if (this.out(p)) return; const now = performance.now(), [n, k] = Array.isArray(d.s) ? d.s : [];
     if (p.said === null) p.said = n; else if (n !== p.said) { p.said = n; if (Number.isInteger(k) && LINES[k] && p.e && now - p.sayT > 900) { p.sayT = now; this.s?.say(p.e, LINES[k]); this.app.snd.ui('tap'); } }
     if (!p.nodded && Array.isArray(d.r) && d.r.slice(0, 60).includes(this.me)) { p.nodded = true; this.owed.push(p.name); }
     if (typeof d.l === 'string' && d.l !== p.code && (!p.ok || now - p.lookT > 4000)) {
-      p.code = d.l; p.lookT = now; const c = await readCar(d.l, this.kind === 'open'); if (this.P.get(id) !== p || p.code !== d.l) return; p.car = c?.id ?? 'ae86'; p.setup = c?.setup ?? stockSetup(CAR.ae86); const first = !p.ok; p.ok = true; if (p.e) { this.s?.drop(p.e); p.e = null; } this.spawn(p, first);
+      p.code = d.l; p.lookT = now; const c = await readCar(d.l, this.kind === 'open', store.opt.plain); if (this.P.get(id) !== p || p.code !== d.l) return; p.car = c?.id ?? 'ae86'; p.setup = c?.setup ?? stockSetup(CAR.ae86); const first = !p.ok; p.ok = true; if (p.e) { this.s?.drop(p.e); p.e = null; } this.spawn(p, first);
     }
     if (p.ok) this.deal(p, p.raw); this.s?.hud.count();
   }
@@ -79,14 +82,14 @@ export class Net {
     const o = now - t; p.slow = p.off != null && o - p.off > 450 ? (p.slow ?? 0) + 1 : 0; p.off = p.off == null || p.slow > 14 ? o : Math.min(p.off + 0.5, o); if (p.slow > 14) p.slow = p.late = 0; p.late = Math.max(p.late * 0.996, Math.min(400, o - p.off)); const psi = f[4] / 1000, vx = clamp(f[5] / 100, -60, 130), vy = clamp(f[6] / 100, -60, 60), s = Math.sin(psi), c = Math.cos(psi);
     B.push({ t, x: clamp(f[2] / 100, -60, 60), z: clamp(f[3] / 100, -90, 90), psi, vx, vy, wx: s * vx + c * vy, wz: c * vx - s * vy, r: clamp(f[7] / 1000, -9, 9), d: clamp(f[8] / 100, -1.2, 1.2), rpm: clamp(f[9] * 20, 0, 12000), slip: clamp(f[10] / 10, 0, 40), f: f[11] }); if (B.length > 40) B.shift();
   }
-  lose(id, quiet) { const p = this.P.get(id); if (!p) return; this.P.delete(id); if (p.e) { this.s?.drop(p.e); p.e = null; if (!quiet && !this.muted.has(p.key)) this.s?.hud.say(`${p.name} drives off`, 2); } if (this.duel?.p === p) this.dropped(); this.s?.hud?.count(); }
+  lose(id, quiet) { const p = this.P.get(id); if (!p) return; this.P.delete(id); if (p.e) { this.s?.drop(p.e); p.e = null; if (!quiet && !this.out(p)) this.s?.hud.say(`${p.name} drives off`, 2); } if (this.duel?.p === p) this.dropped(); this.s?.hud?.count(); }
 
   // ---------- their cars in our lot ----------
   enter(s) { this.s = s; this.where1 = 0; this.push(); for (const p of this.P.values()) { p.e = null; this.spawn(p); } s.hud.count(); this.sorry(); }
   exit(s) { if (this.s !== s) return; this.s = null; this.where1 = 1; for (const p of this.P.values()) p.e = null; this.push(); }
   // Cars are built one at a time, so nobody's arrival stops the picture for long.
   spawn(p, first) {
-    const s = this.s, ok = () => this.s === s && this.P.get(p.id) === p && !this.muted.has(p.key) && !p.e; if (!s || !p.ok || !ok()) return; const code = p.code;
+    const s = this.s, ok = () => this.s === s && this.P.get(p.id) === p && !this.out(p) && !p.e; if (!s || !p.ok || !ok()) return; const code = p.code;
     this.line = this.line.then(async () => { if (!ok() || p.code !== code) return; const e = await s.addCar({ name: p.name, id: p.car, setup: p.setup, net: true, id2: p.key, away: true }); if (!ok() || p.code !== code) { s.scrap(e); return; } p.e = e; e.nod = this.nods.includes(p.key); s.join(e); if (first) s.hud.say(`${p.name} rolls in`, 2); }).catch((x) => { console.warn('car of another player', x?.message); if (ok() && (p.tries = (p.tries ?? 0) + 1) < 4) setTimeout(() => this.spawn(p), 6000); });
   }
   frame(s, dt) {
@@ -112,7 +115,11 @@ export class Net {
   // ---------- being nice, or not wanting to see somebody ----------
   speak(i) { this.said = [this.said[0] + 1, i]; this.push(); }
   respect(e) { if (!this.nods.includes(e.id2)) { this.nods = [...this.nods, e.id2].slice(-40); this.push(); } }
-  mute(key) { this.muted.add(key); for (const p of this.P.values()) if (p.key === key && p.e) { this.s?.drop(p.e); p.e = null; } if (this.duel?.p.key === key) this.cancel(); this.s?.hud.count(); }
+  idOf(key) { return [...this.P.values()].find((p) => p.key === key)?.u ?? null; }
+  // Blocked players are gone for good, hidden ones until we leave. Either way they are looked at afresh if they become visible again.
+  block(key) { const p = [...this.P.values()].find((q) => q.key === key); if (p?.u) { block(p.u, p.name); this.hide(key); } else this.mute(key); }
+  mute(key) { this.muted.add(key); this.hide(key); }
+  hide(key) { for (const p of this.P.values()) if (p.key === key) { if (p.e) this.s?.drop(p.e); p.e = null; p.ok = false; p.code = null; } if (this.duel?.p.key === key) this.cancel(); this.s?.hud.count(); }
   unmute() { this.muted.clear(); for (const p of this.P.values()) { p.said = null; if (p.ok) this.spawn(p); else if (p.last) this.hear(p.id, p.last); } this.s?.hud.count(); }
 
   // ---------- races ----------

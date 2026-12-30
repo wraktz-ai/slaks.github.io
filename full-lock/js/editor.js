@@ -58,7 +58,7 @@ export function paintScreen(ui, a) {
     },
   };
   const pic = (t) => { const i = h('input', { type: 'file', accept: 'image/*', onchange: () => { photo(i.files[0]); i.value = ''; } }); return h('label.btn.file', icon('image'), h('span', t), i); };
-  const nameOf = (d) => (d.k === 'shape' ? SHAPES[d.id].name : d.k === 'spon' ? SPONSORS[d.id].name : d.k === 'num' ? `Number ${d.t}` : d.k === 'img' ? 'Picture' : `“${d.t}”`), face = (d) => look(d.p === 'side' ? (d.on === 2 ? 'right' : view === 'right' && d.on & 2 ? 'right' : 'side') : d.p);
+  const nameOf = (d) => (d.k === 'shape' ? SHAPES[d.id].name : d.k === 'spon' ? SPONSORS[d.id].name : d.k === 'num' ? `Number ${d.t}` : d.k === 'img' ? (d.src ? 'Picture' : 'Picture from your other device') : `“${d.t}”`), face = (d) => look(d.p === 'side' ? (d.on === 2 ? 'right' : view === 'right' && d.on & 2 ? 'right' : 'side') : d.p);
   const order = (i, k) => { const j = i + k, a2 = L.decals; if (j < 0 || j >= a2.length) return; [a2[i], a2[j]] = [a2[j], a2[i]]; if (sel === i) sel = j; else if (sel === j) sel = i; done(); }, remove = (i) => { L.decals.splice(i, 1); sel = -1; if (tab === 'edit') tab = 'add'; done(); };
   const own = () => { if (!store.opt.sandbox && store.itemCost(`finish:${L.finish}`)) L.finish = 'gloss'; };
   const finish = async (k, cost) => { if (cost) { const was = L.finish; L.finish = k; show(); if (!store.can(cost)) { L.finish = was; show(); ui.broke(cost); return; } if (!(await ui.ask({ title: `${FINISHES[k].name} paint?`, text: `${money(cost)}, yours for this car from now on.`, yes: `Pay ${money(cost)}` }))) { L.finish = was; show(); return; } store.buyItem(`finish:${k}`); app.snd.ui('buy'); ui.money(); } else app.snd.ui('spray'); L.finish = k; done(); };

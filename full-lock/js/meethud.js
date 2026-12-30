@@ -4,6 +4,7 @@ import { btn, iconBtn, badge, trackMap } from './widgets.js';
 import { TRACKS, trackById } from './tracks.js';
 import { Calls } from './hud.js';
 import { rating } from './physics.js';
+import { care } from './safe.js';
 import { EDGE, BAYS, ISLANDS, PAD } from './lotplan.js';
 import { clamp, deg, money } from './util.js';
 
@@ -38,14 +39,14 @@ export class MeetHud extends Calls {
   // ---------- who is here ----------
   count() { const n = this.s.app.net, st = n?.status ?? 'off', k = n?.drivers?.length ?? 0; this.who.dataset.st = st; set(this.whoT, st === 'on' ? (k ? `${k + 1} drivers online` : 'Online, just you') : st === 'joining' ? 'Connecting' : st === 'lost' ? 'Reconnecting' : 'Regulars only'); }
   list() {
-    const { s } = this, n = s.app.net, L = s.others.filter((o) => !o.away), row = (o) => h('div.m-row' + (o.net ? '.net' : ''), h('span', h('b', o.name), h('small', `${o.def.make} ${o.def.name}`)), badge(rating(o.def, o.setup)), btn('Look', () => { end(); s.look(o); }, { kind: 'line' }), o.net ? iconBtn('mute', `Hide ${o.name}`, () => { end(); n.mute(o.id2); }) : null), end = () => { d.close(); d.remove(); };
+    const { s } = this, n = s.app.net, L = s.others.filter((o) => !o.away), row = (o) => h('div.m-row' + (o.net ? '.net' : ''), h('span', h('b', o.name), h('small', `${o.def.make} ${o.def.name}`)), badge(rating(o.def, o.setup)), btn('Look', () => { end(); s.look(o); }, { kind: 'line' }), o.net ? iconBtn('mute', `Hide, block or report ${o.name}`, () => { end(); care(s.app, o); }) : null), end = () => { d.close(); d.remove(); };
     const net = L.filter((o) => o.net), reg = L.filter((o) => !o.net), d = h('dialog.dlg.m-list', h('h2', 'At the meet'), n?.where ? h('p.m-where', n.where()) : null, net.map(row), n?.muted?.size ? btn(`Show ${n.muted.size} hidden`, () => { n.unmute(); end(); }, { kind: 'line' }) : null, h('h3', 'Regulars'), reg.map(row), h('div.dlg-b', btn('Close', () => end(), { kind: 'red', snd: 'back' })));
     d.addEventListener('cancel', (e) => { e.preventDefault(); end(); }); d.addEventListener('click', (e) => { if (e.target === d) end(); }); document.body.append(d); d.showModal(); this.dlg = d;
   }
   talk() { this.lines.hidden = !this.lines.hidden; }
 
   // ---------- the car next to you ----------
-  acts(e) { const { s } = this; return [this.nodB = btn(e.nod ? 'Respected' : 'Respect', () => s.respect(e), { icon: 'fist', off: e.nod, kind: 'line' }), btn('Race', () => this.race(e), { icon: 'flag', kind: 'red' })]; }
+  acts(e) { const { s } = this; return [this.nodB = btn(e.nod ? 'Respected' : 'Respect', () => s.respect(e), { icon: 'fist', off: e.nod, kind: 'line' }), btn('Race', () => this.race(e), { icon: 'flag', kind: 'red' }), e.net ? iconBtn('mute', `Hide, block or report ${e.name}`, () => care(s.app, e)) : null].filter(Boolean); }
   card(e) { this.near.hidden = !e || !!this.s.eye; if (!e) return; const b = (x) => { x.addEventListener('pointerdown', (v) => v.stopPropagation()); return x; }; this.near.replaceChildren(h('div.m-ct', h('b', e.name), h('span', `${e.def.make} ${e.def.name}`), badge(rating(e.def, e.setup))), h('div.m-cb', b(btn('Look', () => this.s.look(e), { icon: 'eye', kind: 'line' })), this.acts(e).map(b))); }
   nod(e) { if (this.nodB && (this.s.near === e || this.s.eye?.e === e)) { this.nodB.disabled = true; set(this.nodB.querySelector('span'), 'Respected'); } }
   // Title page of the car the camera is circling.

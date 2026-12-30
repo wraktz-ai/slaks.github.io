@@ -10,8 +10,10 @@ import { tuneScreen } from './tune.js';
 import { paintScreen } from './editor.js';
 import { arrange } from './arrange.js';
 import { meet } from './lobby.js';
+import { account } from './member.js';
+/*web*//*app import { doc } from './pages.js'; end*/
 
-const SCREENS = { ...MAIN, tune: tuneScreen, paint: paintScreen, arrange, meet };
+const SCREENS = { ...MAIN, tune: tuneScreen, paint: paintScreen, arrange, meet, account/*web*//*app , doc end*/ };
 const TIPS = ['Best tune in the tuning shop sets up your car at one press.', 'Tap the handbrake as you turn in. It kicks the tail out.', 'Steer into the slide and stay on the gas. The car will hold the angle.', 'Long slides build the chain. Links between corners keep it alive.', 'Brush the yellow poles for clipping points.', 'Swing from one side to the other for a switch bonus.', 'Riding close to the wall pays. Hitting it does not.', 'In a tandem chase, copy the angle of the car ahead and stay on its door.', 'Drag anywhere on the road view to look around the car.', 'A steering angle kit is the cheapest way to hold bigger slides.', 'Two or three laps of the park pay for your first set of tyres.', 'Lift off the gas to tighten your line. Add gas to widen it.', 'A diff makes the rear wheels spin together. Slides start sooner.'];
 
 const MEETTIPS = ['Park tidily in a free bay and people come to look at your car.', 'Hold the brake and floor it to light up the tyres on the spot.', 'Handbrake up and gas: the whole lot hears your engine.', 'Stop next to a car to look at it, give respect or ask for a race.', 'The skid pad at the far end is there to be used.', 'The crowd gets tired of the same trick. Park up for a while and come back.', 'Regulars never turn down a race.'];
@@ -46,7 +48,7 @@ export class UI {
   busy(b) { this.wait ??= h('div.wait', { 'aria-hidden': 'true' }, h('i'), 'Rolling it in'); if (b) { this.wait.style.top = `${(this.app.stage.inN?.t ?? 50) + 12}px`; document.body.append(this.wait); } else this.wait.remove(); }
   // Asks a question in the page and resolves to the chosen value, or null.
   ask({ title, text, body, yes = 'OK', no = 'Cancel', kind = 'red' }) {
-    return new Promise((res) => { const end = (v) => { d.close(); d.remove(); res(v); }, d = h('dialog.dlg', h('h2', title), text ? h('p', text) : null, body, h('div.dlg-b', no ? btn(no, () => end(null), { kind: 'line', snd: 'back' }) : null, btn(yes, () => end(true), { kind }))); d.addEventListener('cancel', (e) => { e.preventDefault(); end(null); }); d.addEventListener('click', (e) => { if (e.target === d) end(null); else if (e.target.closest('button')) this.app.snd.ui('tap'); }); document.body.append(d); d.showModal(); });
+    return new Promise((res) => { const end = (v) => { d.close(); d.remove(); res(v); }, d = h('dialog.dlg', h('h2', title), text ? h('p', text) : null, body, h('div.dlg-b', no ? btn(no, () => end(null), { kind: 'line', snd: 'back' }) : null, btn(yes, () => end(true), { kind }))); d.addEventListener('cancel', (e) => { e.preventDefault(); end(null); }); d.addEventListener('click', (e) => { if (e.target === d) end(null); else if (e.target.closest('button')) this.app.snd.ui('tap'); }); document.body.append(d); d.showModal(); d.scrollTop = 0; });
   }
   // A new song has started, or the radio has stopped.
   song(s) { for (const e of document.querySelectorAll('.song')) e.put?.(s); const a = this.app; if (!s || !a.session || a.held || a.loading) return; this.air?.remove(); const e = this.air = h('div.h-song', icon('note'), h('span', h('b', s.title), h('small', s.artist))); a.hudRoot.append(e); setTimeout(() => e.remove(), 5000); }
@@ -58,7 +60,7 @@ export class UI {
     const t = trackById[cfg.track], e = cfg.event ? EVENT[cfg.event] : null, bar = h('i'), msg = h('p.ld-m'), k = KINDS[cfg.mode], line = cfg.rivals?.find((r) => r.line)?.line, foot = h('div.ld-b', h('div.ld-bar', bar), msg); let late = 0, quit; this.cur = { solid: true, el: h('div'), name: 'load' }; this.root.className = 'solid';
     this.root.replaceChildren(h('div.ld', h('div.ld-map', trackMap(cfg.track, cfg.rev)), h('div.ld-t', h('p.ld-k', e ? `${e.series.name}: ${e.name}` : k.name), h('h1', t.name, h('i', { lang: 'ja' }, t.jp)), h('p.ld-p', `${t.place}${cfg.rev ? ', reversed' : ''}`), h('p.ld-tip', line ? `“${line}”` : ((T) => T[Math.floor(Math.random() * T.length)])(cfg.mode === 'drag' ? DRAGTIPS : cfg.mode === 'meet' ? MEETTIPS : TIPS), line ? h('small', cfg.rivals.find((r) => r.line).name) : null)), foot));
     // On a poor connection the page says so and offers a way out; the back button always works.
-    const step = async (p, m) => { if (step.off) throw new Error('stopped'); clearTimeout(late); late = setTimeout(() => { set(msg, 'Slow connection. Still trying.'); if (foot.children.length < 3) foot.append(btn('Go back', quit, { kind: 'line', icon: 'back' })); }, 10000); bar.style.transform = `scaleX(${p})`; if (m) set(msg, m); await paint(); };
+    const step = async (p, m) => { if (step.off) throw new Error('stopped'); clearTimeout(late); late = setTimeout(() => { set(msg, /*web*/'Slow connection. Still trying.'/*app 'Still loading.' end*/); if (foot.children.length < 3) foot.append(btn('Go back', quit, { kind: 'line', icon: 'back' })); }, 10000); bar.style.transform = `scaleX(${p})`; if (m) set(msg, m); await paint(); };
     step.gone = new Promise((_, no) => { step.quit = quit = () => { step.off = true; no(new Error('stopped')); }; }); step.gone.catch(() => {}); step.end = () => clearTimeout(late); return step;
   }
 

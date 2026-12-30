@@ -1,7 +1,7 @@
 // Starts everything and swaps between the garage and the road.
 import * as THREE from '../vendor/three.module.min.js';
 import { store } from './store.js';
-import { Cloud } from './cloud.js';
+/*web*/import { Cloud } from './cloud.js';/*app import { APP } from './edition.js'; end*/
 import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { Stage } from './stage.js';
@@ -13,8 +13,10 @@ import { Net } from './net.js';
 import { UI } from './ui.js';
 import { paint, wait } from './dom.js';
 import { btn } from './widgets.js';
+import { Account } from './account.js';
+import { clash } from './member.js';
 import { clamp, lerp, money } from './util.js';
-import { Offline } from './offline.js';
+/*web*/import { Offline } from './offline.js';/*end*/
 
 const PRESET = {
   low: { id: 'low', pr: 1.25, aa: false, small: true, cheap: true, tex: 0.5, stageTex: 0.75, world: { shadows: false, shadowMap: 512, trees: 0.55, chunk: 2, std: false, sky: 2048, air: 0.5 }, fx: { smoke: 200, marks: 700, rate: 0.6 } },
@@ -23,50 +25,55 @@ const PRESET = {
 };
 const FONTS = ["italic 900 40px 'Barlow Condensed'", "700 40px 'Barlow Condensed'", "600 16px 'Barlow Semi Condensed'", "40px 'Racing Sans One'", "40px 'Permanent Marker'", "40px 'Black Ops One'", "40px 'Dela Gothic One'", "40px 'Anton'", "40px 'Monoton'", "40px 'Press Start 2P'"];
 
-// Whether a headset was used in this tab before: then the picture is made on the graphics chip the headset hangs on.
-const xrBefore = () => { try { return !!sessionStorage.getItem('fl-xr'); } catch { return false; } };
+/*web*/// Whether a headset was used in this tab before: then the picture is made on the graphics chip the headset hangs on.
+const xrBefore = () => { try { return !!sessionStorage.getItem('fl-xr'); } catch { return false; } };/*end*/
 
 class App {
   constructor() {
     this.store = store; this.canvas = document.getElementById('gl'); this.hudRoot = document.getElementById('hud'); this.session = null; this.world = null; this.scale = 1; this.ft = 1 / 60; this.held = false; this.dirty = true;
     this.demoted = 0; this.q = PRESET[this.pickQuality()]; let r; const P = globalThis.WebGL2RenderingContext?.prototype, ask = P?.getContextAttributes;
     // three.js reads once how the context was made. That note is kept, so a headset can have smooth edges even where the flat picture goes without.
-    try { if (ask) P.getContextAttributes = function () { return (app.glA = ask.call(this)); }; const app = this; if (xrBefore()) this.canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: this.q.aa, premultipliedAlpha: true, powerPreference: 'high-performance', xrCompatible: true }); r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.q.aa, powerPreference: 'high-performance', stencil: false }); } catch { throw new Error('webgl'); } finally { if (ask) P.getContextAttributes = ask; }
+    try { if (ask) P.getContextAttributes = function () { return (app.glA = ask.call(this)); }; const app = this; /*web*/if (xrBefore()) this.canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: this.q.aa, premultipliedAlpha: true, powerPreference: 'high-performance', xrCompatible: true }); /*end*/r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.q.aa, powerPreference: 'high-performance', stencil: false }); } catch { throw new Error('webgl'); } finally { if (ask) P.getContextAttributes = ask; }
     this.r = r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.CustomToneMapping; r.info.autoReset = true;
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => location.reload());
     this.snd = new Sound({ master: this.opt.master, engine: this.opt.engine, fx: this.opt.fx, music: this.opt.music }); this.snd.onSong = (s) => this.ui?.song(s); this.input = new Input(this.opt); this.net = new Net(this); this.lot = null;
     Object.assign(this.input.on, { camera: () => this.camera(), pause: () => { if (!this.held) this.pause(); else if (this.ui.cur?.name === 'pause') this.resume(); }, reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1) });
   }
   get opt() { return store.opt; }
-  // Whether a headset can be used here, and the part of the game that runs in it, fetched when its page is opened.
+  /*web*/// Whether a headset can be used here, and the part of the game that runs in it, fetched when its page is opened.
   async headset() { try { return !!(await navigator.xr?.isSessionSupported?.('immersive-vr')); } catch { return false; } }
-  async readyVR() { const m = await import('./vr.js'); return (this.vr ??= new m.VR(this)); }
+  async readyVR() { const m = await import('./vr.js'); return (this.vr ??= new m.VR(this)); }/*end*/
   pickQuality() {
-    const o = store.opt.quality; if (PRESET[o]) return o; const mem = navigator.deviceMemory ?? 4, cpu = navigator.hardwareConcurrency ?? 4, small = matchMedia('(pointer: coarse)').matches; if (store.d.seen.slow) return 'low'; if (mem <= 2 || cpu <= 2) return 'low'; return small ? 'med' : 'high';
+    const o = store.opt.quality; if (PRESET[o]) return o; const mem = /*web*/navigator.deviceMemory ?? 4/*app APP.ram end*/, cpu = navigator.hardwareConcurrency ?? 4, small = matchMedia('(pointer: coarse)').matches; if (store.d.seen.slow) return 'low'; if (mem <= 2 || cpu <= 2) return 'low'; return small/*web*//*app && mem < 7 end*/ ? 'med' : 'high';
   }
-  setQuality() { if (this.vr?.on) { this.detail(true); return; } this.q = PRESET[this.pickQuality()]; this.scale = 1; this.cap = 1; this.world?.w.dispose(); this.world = null; const st = this.stage; if (st.view) { st.view.dispose(); st.view = null; } st.show(store.def, store.setup); this.resize(); }
-  // A headset draws everything twice and much faster, so it has levels of its own. The car you sit in keeps its full body.
+  setQuality() { /*web*/if (this.vr?.on) { this.detail(true); return; } /*end*/this.q = PRESET[this.pickQuality()]; this.scale = 1; this.cap = 1; this.world?.w.dispose(); this.world = null; const st = this.stage; if (st.view) { st.view.dispose(); st.view = null; } st.show(store.def, store.setup); this.resize(); }
+  /*web*/// A headset draws everything twice and much faster, so it has levels of its own. The car you sit in keeps its full body.
   detail(on) {
     const pick = PRESET[this.pickQuality()], o = this.opt.quality, small = this.vr?.kind === 'phone' || matchMedia('(pointer: coarse)').matches || /Android|Quest|Pico|Mobile/i.test(navigator.userAgent), base = !on ? pick : PRESET[o] ? pick : small ? PRESET.low : pick, q = on ? { ...base, id: 'vr-' + base.id, small: false, tex: Math.max(0.75, base.tex), stageTex: Math.max(0.75, base.stageTex) } : base; if (this.q.id === q.id) return;
     this.q = q; const st = this.stage; if (st.view) { st.view.dispose(); st.view = null; } st.show(store.def, store.setup);
-  }
+  }/*end*/
   async start() {
     const bar = document.getElementById('bar'), msg = document.getElementById('boot-msg'), step = async (p, t) => { bar.style.transform = `scaleX(${p})`; if (t) msg.textContent = t; await paint(); };
     await step(0.15, 'Unpacking the paint'); await Promise.race([Promise.allSettled(FONTS.map((f) => document.fonts.load(f, 'FULL LOCK 86'))).then(() => document.fonts.load("40px 'FL Kanji'", '全開峠')), new Promise((r) => setTimeout(r, 6000))]);
-    if (Cloud.here) { await step(0.35, 'Looking for your garage'); const c = new Cloud(store), found = c.open().then((d) => (d ? this.adopt(d) : null), () => {}).then(() => c.start()); await Promise.race([found, wait(6000)]); addEventListener('pagehide', () => c.push()); document.addEventListener('visibilitychange', () => document.hidden && c.push()); }
+    /*web*/if (Cloud.here) { await step(0.35, 'Looking for your garage'); const c = new Cloud(store), found = c.open().then((d) => (d ? this.adopt(d) : null), () => {}).then(() => c.start()); await Promise.race([found, wait(6000)]); addEventListener('pagehide', () => c.push()); document.addEventListener('visibilitychange', () => document.hidden && c.push()); }/*app store.sync = () => APP.keep('fulllock.v1', JSON.stringify(store.d)); end*/
+    if (Account.can/*web*/ && !Cloud.here/*end*/) this.acct = new Account({ change: () => this.ui?.cur?.tick?.(), free: () => this.idle(), take: (d) => this.adopt(d), clash: (there, here) => clash(this.ui, there, here) });
     await step(0.45, 'Rolling the car in'); this.stage = new Stage(this); await step(0.6); await Promise.all([this.stage.load(), this.stage.show(store.def, store.setup)]); if (!this.stage.view) throw new Error('no car'); this.resize(); await step(0.9, 'Lights on');
-    this.ui = new UI(this); this.stage.busy = (b) => this.ui.busy(b); this.stage.fail = (d) => this.ui.toast(`The ${d.name} would not load. Check your connection and tap it again.`, 'bad'); this.ui.go('home', {}, true); this.stage.frame(0, this.w, this.h); this.r.compile(this.stage.scene, this.stage.cam); await step(1);
+    this.ui = new UI(this); this.stage.busy = (b) => this.ui.busy(b); this.stage.fail = (d) => this.ui.toast(`The ${d.name} would not load. /*web*/Check your connection and tap it again/*app Tap it again end*/.`, 'bad'); this.ui.go('home', {}, true); this.stage.frame(0, this.w, this.h); this.r.compile(this.stage.scene, this.stage.cam); await step(1);
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { if (this.vr?.on && this.vr.kind === 'xr') return; this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus() && !this.vr?.on) this.pause(true); });
     const wake = () => { this.snd.unlock(); this.tune(); }; for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
-    const code = new URLSearchParams(location.search).get('meet'); if (code) { try { history.replaceState(history.state, '', location.pathname); } catch {} this.ui.go('meet', { code }); } this.trap(); for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
-    document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));
-    if (isSecureContext && self === top && navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').then(() => Offline.auto(), () => {});
+    /*web*/const code = new URLSearchParams(location.search).get('meet'); if (code) { try { history.replaceState(history.state, '', location.pathname); } catch {} this.ui.go('meet', { code }); } this.trap(); /*app APP.ready(this); wake(); end*/for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+    document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t)); this.garage();
+    /*web*/if (isSecureContext && self === top && navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').then(() => Offline.auto(), () => {});/*end*/
   }
   // A newer save turned up. While the game is starting it simply loads; later it waits for the title screen.
   async adopt(d) {
-    if (this.ui) while (this.session || this.loading || this.ui.cur?.name !== 'home') await wait(400);
+    if (this.ui) await this.idle();
     store.adopt(d); this.input.opt = store.opt; this.input.build(); const { master, engine, fx, music } = store.opt; this.snd.setVol({ master, engine, fx, music }); if (!this.ui) { this.q = PRESET[this.pickQuality()]; return; } this.setQuality(); this.ui.go('home', {}, true); this.ui.toast('Your garage from last time is back.', 'good');
   }
+  // Looks into the account at the start, and again when the player comes back after a while: another device may have been driving.
+  garage() { const A = this.acct; if (!A) return; const look = () => A.sync().catch(() => {}); let left = 0; look(); addEventListener('online', look); document.addEventListener('visibilitychange', () => { if (document.hidden) { left = Date.now(); if (A.dirty()) A.push(true).catch(() => {}); } else if (left && Date.now() - left > 120000) look(); }); }
+  // Waits until nothing would be interrupted.
+  async idle() { while (this.session || this.loading || !['home', 'account'].includes(this.ui.cur?.name) || document.querySelector('dialog[open]')) await wait(400); }
   // Picks the songs that suit the moment. The menu song plays on while a race loads.
   tune() { if (this.loading) return; const s = this.session; this.snd.music(s ? s.cfg.mode === 'drag' || s.cfg.mode === 'meet' ? s.cfg.mode : ['race', 'time'].includes(s.cfg.mode) ? 'race' : 'drift' : 'menu'); }
   resize() {
@@ -95,16 +102,16 @@ class App {
   async drive(cfg) {
     if (this.loading) return; this.loading = true; if (this.opt.wide && this.wide && self === top && this.input.touch && !document.fullscreenElement && !this.vr?.on) this.full(true); this.tune(); this.held = false; const step = this.step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
     if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low' && !this.vr?.on) this.q = { ...PRESET.low, pr: this.q.pr }; const s = new ((cfg.duel ? { drag: DragDuel, race: RaceDuel } : { drag: DragSession, meet: MeetSession })[cfg.mode] ?? Session)(this, cfg);
-    try { await Promise.race([s.load(step), step.gone]); } catch (e) { if (!step.off) console.error(e); s.dispose(); this.loading = false; this.leave(cfg.event ? 'career' : cfg.lot || cfg.mode === 'meet' ? 'meet' : 'quick', cfg.event ? { id: cfg.event } : {}); if (!step.off) this.ui.toast('That track would not load. Check the connection and try again.', 'bad'); return; } finally { step.end(); }
+    try { await Promise.race([s.load(step), step.gone]); } catch (e) { if (!step.off) console.error(e); s.dispose(); this.loading = false; this.leave(cfg.event ? 'career' : cfg.lot || cfg.mode === 'meet' ? 'meet' : 'quick', cfg.event ? { id: cfg.event } : {}); if (!step.off) this.ui.toast(/*web*/'That track would not load. Check the connection and try again.'/*app 'That track would not load. Try again.' end*/, 'bad'); return; } finally { step.end(); }
     this.session = s; s.resize(this.w / this.h); this.input.opt = this.opt; this.input.kind = cfg.mode; this.input.build(); this.input.showNos(!!s.me.car.d.nitro); this.input.live = true; this.hudRoot.replaceChildren(s.hud.el, this.input.root, ...(s.hud.over ? [s.hud.over] : []), this.ui.pauseButtons()); this.hudRoot.className = 'on'; this.input.layout(); this.input.clear(); this.snd.unlock(); await step(1, 'Go'); if (s.tuned) this.ui.toast(`Best ${s.tuned} tune fitted`, 'good'); this.loading = false; this.last = performance.now(); this.tune(); this.ui.driving(); store.d.runs++; store.save(); this.awake(true);
   }
   // Whether this browser can fill the screen, which hides the address bar on Android. iPhones only do it for games on the Home Screen.
-  get wide() { return !!document.fullscreenEnabled && !Offline.installed(); }
+  get wide() { return /*web*/!!document.fullscreenEnabled && !Offline.installed()/*app false end*/; }
   full(on) { try { if (on) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); else document.exitFullscreen?.()?.catch?.(() => {}); } catch {} }
   // The back button or swipe goes back one page of the game, or pauses the drive, instead of leaving.
   trap() { if (self !== top) return; const set = () => { try { if (!history.state?.fl) history.pushState({ fl: 1 }, ''); } catch {} }; addEventListener('popstate', () => { if (this.loading) { this.step?.quit(); set(); return; } if (this.session && !this.held && this.session.state !== 'done') this.pause(); else if (this.ui.cur?.name !== 'home') this.ui.back(); if (this.ui.cur?.name !== 'home') set(); }); this.guard = set; }
   // Tilt drivers never touch the glass, so ask the phone not to dim.
-  async awake(on) { if (self !== top) return; try { if (!on) { this.lock?.release(); this.lock = null; } else if (!this.lock) { const l = await navigator.wakeLock?.request('screen'); if (l) { this.lock = l; l.addEventListener('release', () => { if (this.lock === l) this.lock = null; }); if (!this.session) this.awake(false); } } } catch {} }
+  async awake(on) { /*web*/if (self !== top) return; try { if (!on) { this.lock?.release(); this.lock = null; } else if (!this.lock) { const l = await navigator.wakeLock?.request('screen'); if (l) { this.lock = l; l.addEventListener('release', () => { if (this.lock === l) this.lock = null; }); if (!this.session) this.awake(false); } } } catch {} /*app APP.awake(on); end*/}
   leave(to = 'home', arg) { this.net.leave(); this.lot = null; this.held = false; this.awake(false); const s = this.session; this.session = null; s?.dispose(); this.input.live = false; this.input.clear(); this.hudRoot.replaceChildren(); this.hudRoot.className = ''; this.stage.show(store.def, store.setup); this.dirty = true; this.tune(); this.ui.go(to, arg ?? {}, true); }
   // ---------- car meets ----------
   // In through the gate, or back to the lot after a race.
@@ -127,6 +134,6 @@ class App {
 }
 
 const boot = async () => {
-  try { const app = new App(); globalThis.FL = app; await app.start(); } catch (e) { console.error(e); document.getElementById('boot-msg').textContent = e.message === 'webgl' ? 'This browser cannot draw 3D. Try Chrome or Safari with hardware acceleration on.' : navigator.onLine === false ? 'No connection. The game needs one the first time.' : 'Something would not load.'; const b = document.getElementById('boot'); b.classList.add('bad'); if (e.message !== 'webgl') b.append(btn('Try again', () => location.reload(), { kind: 'line', icon: 'reset' })); }
+  try { const app = new App(); globalThis.FL = app; await app.start(); } catch (e) { console.error(e); document.getElementById('boot-msg').textContent = e.message === 'webgl' ? /*web*/'This browser cannot draw 3D. Try Chrome or Safari with hardware acceleration on.' : navigator.onLine === false ? 'No connection. The game needs one the first time.'/*app 'This device cannot draw 3D right now.' end*/ : 'Something would not load.'; const b = document.getElementById('boot'); b.classList.add('bad'); if (e.message !== 'webgl') b.append(btn('Try again', () => location.reload(), { kind: 'line', icon: 'reset' })); }
 };
 boot();
