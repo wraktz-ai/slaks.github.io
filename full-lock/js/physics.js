@@ -105,12 +105,12 @@ export function sprint(def, setup = {}) {
   const c = new Car(def, setup); let t = 0; c.in.gas = 1; while (c.kmh < 100 && t < 25) { c.step(); t += DT; } if (runs.size > 200) runs.clear(); runs.set(key, t); return t;
 }
 
-let ID = 0;
+let ID = 0; const FULL = [0, 0, 0, 0]; // metres a wreck has lost in front, behind, left and right
 export class Car {
   constructor(def, setup, drift = false, opt = {}) {
     this.id = ++ID; this.def = def; this.opt = { assist: 1, tcs: true, abs: true, auto: true, ...opt };
     this.d = derive(def, setup, drift); this.I = this.d.kg * this.d.a * this.d.b * (0.98 - this.d.stiff * 0.06) + 60;
-    this.in = { steer: 0, gas: 0, brake: 0, hand: 0, nos: 0 };
+    this.in = { steer: 0, gas: 0, brake: 0, hand: 0, nos: 0 }; this.hurt = null; this.crush = null;
     this.reset(0, 0, 0);
   }
   reset(x, z, psi, v = 0) {
@@ -155,6 +155,7 @@ export class Car {
     const trail = A > 0 ? lerp(0.55, 1, A) : 0.45, fade = smooth(1.5, 5, v);
     let want = vf * trail * fade + ask;
     if (this.vx < -1) want = this.s * 0.5;
+    const hurt = this.hurt; if (hurt) want = want * hurt.lock + hurt.toe; // see crash.js
     want = clamp(want, -d.lock, d.lock);
     const rate = (d.drift ? 9 : 6.5) * dt; this.delta += clamp(want - this.delta, -rate, rate);
 
@@ -177,7 +178,7 @@ export class Car {
     let T = d.torque(Math.max(xr, 0.12)) * gas * (1 - d.turbo * (1 - this.boost) * 0.75);
     this.nosOn = false;
     if (u.nos > 0.3 && d.nitro && this.nos > 0 && gas > 0.3 && !this.reverse) { this.nosOn = true; this.nos = Math.max(0, this.nos - dt / (2.6 + d.nitro)); T += d.nosHp * 745.7 / Math.max(this.rpm * Math.PI / 30, 350); }
-    if (S) T *= S.pw * (1 - S.bog); if (this.cut > 0 || hand) T = 0; else if (this.shiftT > 0) T *= sliding * 0.6;
+    if (S) T *= S.pw * (1 - S.bog); if (hurt) T *= hurt.power; if (this.cut > 0 || hand) T = 0; else if (this.shiftT > 0) T *= sliding * 0.6;
     const k = (d.red * Math.PI / 30) / vg * (this.reverse ? 1.2 : 1), engBrake = gas < 0.05 && !free ? d.nm * 0.13 * xr * k : 0;
     let drive = T * k * 0.88 * dir;
 
@@ -186,8 +187,8 @@ export class Car {
     const vlf = this.vx * cd + vyf * sd, vtf = -this.vx * sd + vyf * cd, vlr = this.vx, vtr = vyr;
 
     // ---- traction control: hold a useful amount of wheelspin instead of lighting the tyres up ----
-    const surf = this.surf, muF = d.muF * surf, kick = d.drift ? 1 - 0.13 * Math.abs(this.s) * gas * smooth(4, 10, v) * (1 - sliding) * (1 + d.diff * 0.12) : 1;
-    const muR = d.muR * surf * kick * (hand ? 0.86 : 1);
+    const surf = this.surf, muF = d.muF * surf * (hurt ? hurt.gripF : 1), kick = d.drift ? 1 - 0.13 * Math.abs(this.s) * gas * smooth(4, 10, v) * (1 - sliding) * (1 + d.diff * 0.12) : 1;
+    const muR = d.muR * surf * kick * (hand ? 0.86 : 1) * (hurt ? hurt.gripR : 1);
     const hold = v / Math.max(0.42, Math.cos(beta)); // wheel speed that keeps a slide going at constant pace
     if (o.tcs && gas > 0) {
       const spin = S ? Math.abs(vlr) * 1.05 + 0.75 + S.spin : d.drift ? lerp(Math.abs(vlr) * 1.1 + 2.4, hold * (d.spin + 0.35 * (1 - smooth(7, 19, v))) + 1.4, Math.max(sliding, 0.35 * Math.abs(this.s))) : lerp(Math.abs(vlr) * 1.12 + 1.5, hold * 1.12 + 1, sliding);
@@ -215,7 +216,7 @@ export class Car {
     this.slipF = Math.hypot(this.wf - vlf, vtf); this.slipR = Math.hypot(this.wr - vlr, vtr); this.aF = o1[2]; this.aR = o2[2]; this.loadR = NR; this.loadF = NF;
 
     // ---- body ----
-    const dragF = d.drag * v + (this.off ? m * (d.drift ? 0.2 : 0.4) : 0) + (v < 0.5 ? m * 0.6 : 0), roll = 0.012 * wt * Math.sign(this.vx) * smooth(0, 1, Math.abs(this.vx));
+    const dragF = d.drag * v + (this.off ? m * (d.drift ? 0.2 : 0.4) : 0) + (v < 0.5 ? m * 0.6 : 0) + (hurt ? m * hurt.drag : 0), roll = 0.012 * wt * Math.sign(this.vx) * smooth(0, 1, Math.abs(this.vx));
     let gx = Fxf + Fxr, gy = Fyf + Fyr;
     if (d.drift && A > 0 && sliding > 0.05 && v > 5) {
       // Line control: in a slide, more steering into the bend tightens the arc and less lets the car float wide.
@@ -230,7 +231,7 @@ export class Car {
       const over = ab - bMax * 1.02; if (over > 0) Mz -= Math.sign(beta) * this.I * A * moving * (over * 26 + Math.max(0, Math.sign(beta) * this.dbeta) * 3.2);
       Mz -= this.I * A * this.r * (d.drift ? 0.55 : 0.9) * (1 - sliding) * smooth(6, 20, v);
     }
-    const axn = Fx / m, ayn = Fy / m;
+    const axn = Fx / m, ayn = Fy / m; this.fx = Fx; this.fy = Fy; this.mz = Mz;
     this.vx += (axn + this.r * this.vy) * dt; this.vy += (ayn - this.r * this.vx) * dt; this.r += Mz / this.I * dt;
     if (v < 1.2 && !gas) { this.r *= 1 - 6 * dt; }
     this.r = clamp(this.r, -5.5, 5.5);
@@ -267,9 +268,9 @@ export class Car {
   }
   // Keeps the car between the barriers. q is where the car is on the track: {lat, tx, tz, k, wl, wr}.
   walls(q) {
-    const nx = q.tz, nz = -q.tx, s = Math.sin(this.psi), c = Math.cos(this.psi), hw = this.d.W / 2, f = this.d.WB / 2 + this.d.FO, b = this.d.L - f;
+    const nx = q.tz, nz = -q.tx, s = Math.sin(this.psi), c = Math.cos(this.psi), u = this.crush ?? FULL, hw = this.d.W / 2, f0 = this.d.WB / 2 + this.d.FO, f = f0 - u[0], b = this.d.L - f0 - u[1];
     if (q.lat + 3.4 < q.wl && q.lat - 3.4 > -q.wr) return;
-    for (const [ex, ez] of [[hw, f], [-hw, f], [hw, -b], [-hw, -b]]) {
+    for (const [ex, ez] of [[hw - u[2], f], [u[3] - hw, f], [hw - u[2], -b], [u[3] - hw, -b]]) {
       const ox = c * ex + s * ez, oz = -s * ex + c * ez, al = ox * q.tx + oz * q.tz, lat = q.lat + ox * nx + oz * nz - 0.5 * q.k * al * al;
       const pen = lat > q.wl ? lat - q.wl : lat < -q.wr ? lat + q.wr : 0;
       if (pen) { this.touch = 1; const sg = Math.sign(pen); this.x -= nx * pen; this.z -= nz * pen; q.lat -= pen; this.impulse(this.x + ox, this.z + oz, -nx * sg, -nz * sg, 0.12, 0.12); }
@@ -279,9 +280,9 @@ export class Car {
 
 // Boxes seen from above: centre, forward and left directions, half length and half width.
 export const block = (x, z, psi, hl, hw) => { const s = Math.sin(psi), k = Math.cos(psi); return { cx: x, cz: z, f: [s, k], l: [k, -s], hl, hw }; };
-export const boxOf = (c) => { const s = Math.sin(c.psi), k = Math.cos(c.psi), off = c.d.WB / 2 + c.d.FO - c.d.L / 2; return { cx: c.x + s * off, cz: c.z + k * off, f: [s, k], l: [k, -s], hl: c.d.L / 2 - 0.06, hw: c.d.W / 2 }; };
+export const boxOf = (c) => { const s = Math.sin(c.psi), k = Math.cos(c.psi), u = c.crush ?? FULL, off = c.d.WB / 2 + c.d.FO - c.d.L / 2 + (u[1] - u[0]) / 2, sd = (u[3] - u[2]) / 2; return { cx: c.x + s * off + k * sd, cz: c.z + k * off - s * sd, f: [s, k], l: [k, -s], hl: c.d.L / 2 - 0.06 - (u[0] + u[1]) / 2, hw: c.d.W / 2 - (u[2] + u[3]) / 2 }; };
 // Where two boxes overlap (separating axis test): { n: direction from b to a, d: depth, px, pz: contact point }, or null.
-function overlap(a, b) {
+export function overlap(a, b) {
   const rx = b.cx - a.cx, rz = b.cz - a.cz; let best = 1e9, n = null;
   for (const ax of [a.f, a.l, b.f, b.l]) {
     const p = rx * ax[0] + rz * ax[1], R = (q) => q.hl * Math.abs(q.f[0] * ax[0] + q.f[1] * ax[1]) + q.hw * Math.abs(q.l[0] * ax[0] + q.l[1] * ax[1]), o = R(a) + R(b) - Math.abs(p);
