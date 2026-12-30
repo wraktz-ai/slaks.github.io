@@ -30,7 +30,6 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         setup.allowsPictureInPictureMediaPlayback = false
         setup.dataDetectorTypes = []
         setup.defaultWebpagePreferences.preferredContentMode = .mobile
-        addScripts(to: setup.userContentController, saves: true)
 
         web = WKWebView(frame: view.bounds, configuration: setup)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -57,19 +56,23 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         load()
     }
 
-    private func load() { web.load(URLRequest(url: GameFiles.start)) }
+    /// Starts the game, with the newest copy of the garage at hand in case the web view has lost its own.
+    func load() {
+        ready = false
+        setScripts(saves: true)
+        web.load(URLRequest(url: GameFiles.start))
+    }
 
-    private func addScripts(to content: WKUserContentController, saves: Bool) {
+    private func setScripts(saves: Bool) {
+        let content = web.configuration.userContentController
+        content.removeAllUserScripts()
         let memory = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824
         let phone = "globalThis.FLPhone = { ram: \(String(format: "%.1f", memory)) };"
         content.addUserScript(WKUserScript(source: saves ? phone + "\n" + SaveFile.restoreScript() : phone, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 
     /// After "Delete all my data" the old save must not come back with the next page.
-    func dropSavedCopy() {
-        web.configuration.userContentController.removeAllUserScripts()
-        addScripts(to: web.configuration.userContentController, saves: false)
-    }
+    func dropSavedCopy() { setScripts(saves: false) }
 
     // MARK: - The game is running
 
@@ -123,10 +126,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     /// iOS may close the page while the app is in the background. It simply starts again; the garage has been saved.
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        ready = false
-        load()
-    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { load() }
 
     @objc(webView:requestDeviceOrientationAndMotionPermissionForOrigin:initiatedByFrame:decisionHandler:)
     func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) {

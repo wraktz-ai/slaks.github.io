@@ -58,11 +58,13 @@ enum SelfTest {
         await shot("lot")
         say("kept " + (await js(web, "FL.leave('home'); FL.store.earn(1234); FL.store.flush(); return JSON.stringify({ cash: FL.store.cash, stored: localStorage.getItem('fulllock.v1')?.length })")))
         Vault.set("test"); say("keychain \(Vault.get() == "test")"); Vault.set(nil)
+        say("errors " + (await js(web, "return JSON.stringify(window.__bad ?? ['the page was reloaded'])")))
+        // The web view loses everything it has stored. The garage has to come back from the file.
         try? await Task.sleep(for: .seconds(1))
-        _ = await js(web, "localStorage.clear(); FL.store.flush = FL.store.write = () => {}; location.reload(); return 1")
+        _ = await js(web, "localStorage.clear(); FL.store.flush = FL.store.write = () => {}; return 1")
+        controller.load()
         try? await Task.sleep(for: .seconds(12))
         say("restored " + (await js(web, "return JSON.stringify({ cash: FL.store.cash })")))
-        say("errors " + (await js(web, "return JSON.stringify(window.__bad ?? [])")))
         say("done")
     }
 }

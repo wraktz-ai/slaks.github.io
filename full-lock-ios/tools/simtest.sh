@@ -26,3 +26,5 @@ xcrun simctl terminate "$DEV" "$ID" || true
 xcrun simctl shutdown "$DEV" || true
 grep -q "FLTEST done" "$OUT/log.txt" || { echo "The test did not reach its end"; tail -40 "$OUT/console.txt" || true; exit 1; }
 grep -q '^FLTEST errors \[\]' "$OUT/log.txt" || { echo "The game reported errors"; exit 1; }
+A=$(sed -n 's/^FLTEST kept .*"cash":\([0-9]*\).*/\1/p' "$OUT/log.txt"); B=$(sed -n 's/^FLTEST restored .*"cash":\([0-9]*\).*/\1/p' "$OUT/log.txt")
+[ -n "$A" ] && [ "$A" = "$B" ] || { echo "The garage did not come back: $A, then $B"; exit 1; }
