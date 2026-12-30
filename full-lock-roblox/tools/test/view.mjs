@@ -1,0 +1,10 @@
+// Draws what fake.luau wrote down, roughly as Roblox would light it: node view.mjs <snapshot.json> <picture.png> [more pairs…]   env GUI=1 for the screen, W, H
+import { createRequire } from 'node:module'; import http from 'node:http'; import { readFileSync } from 'node:fs'; import { dirname, resolve } from 'node:path';
+const require = createRequire('/opt/node22/lib/node_modules/'), { chromium } = require('playwright'), here = dirname(new URL(import.meta.url).pathname), WEB = resolve(here, '../../../full-lock');
+const srv = http.createServer((q, s) => { try { const u = decodeURIComponent(q.url.split('?')[0]), f = u.startsWith('/web/') ? WEB + u.slice(4) : u.startsWith('/t/') ? here + u.slice(2) : u, t = f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : u === '/' || f.endsWith('.html') ? 'text/html' : f.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream'; s.writeHead(200, { 'content-type': t }); s.end(u === '/' ? '<!doctype html><body style="margin:0;background:#000">' : readFileSync(f)); } catch { s.writeHead(404); s.end(); } }); await new Promise((r) => srv.listen(0, r));
+const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), A = process.argv.slice(2);
+for (let i = 0; i < A.length; i += 2) {
+  const J = JSON.parse(readFileSync(A[i], 'utf8')), [w, h] = process.env.W ? [+process.env.W, +process.env.H] : J.cam.view, pg = await br.newPage({ viewport: { width: w, height: h } }); pg.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 300))); pg.on('console', (m) => { if (m.type() === 'error') console.log('LOG', m.text().slice(0, 200)); }); await pg.goto(`http://localhost:${srv.address().port}/`);
+  const r = await pg.evaluate(async ([file, gui, only]) => { const m = await import('/t/draw.mjs'); return m.draw(file, gui, only); }, [resolve(A[i]), !!process.env.GUI, process.env.ONLY === 'gui']); await pg.screenshot({ path: A[i + 1] }); console.log(A[i + 1].split('/').pop(), r); await pg.close();
+}
+await br.close(); srv.close();

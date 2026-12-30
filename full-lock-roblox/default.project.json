@@ -1,0 +1,10 @@
+{
+	"name": "Full Lock",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+		"ServerScriptService": { "FullLock": { "$path": "src/server" } },
+		"ServerStorage": { "CarData": { "$path": "data/cars" } },
+		"StarterPlayer": { "StarterPlayerScripts": { "FullLock": { "$path": "src/client" } } }
+	}
+}
