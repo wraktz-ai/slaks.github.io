@@ -106,6 +106,13 @@ class App {
   }
 
   // ---------- going out on track ----------
+  // Has the graphics chip learn the looks of a scene a few at a time, and then draws the scene in growing parts behind the loading page. All of it
+  // at once can hold up a slow phone for so long that the system takes the chip away. part: the piece of the scene that is new.
+  async warm(scene, cam, part = scene) {
+    const { r } = this, seen = new Set(), L = []; part.traverse((o) => { if (!o.material) return; const k = [].concat(o.material).map((x) => x.uuid).join() + (o.isInstancedMesh ? 'i' : ''); if (!seen.has(k)) { seen.add(k); L.push(o); } }); for (let i = 0; i < L.length; i += 4) await Promise.all(L.slice(i, i + 4).map((o) => r.compileAsync(o, cam, scene)));
+    if (/*web*/this.vr?.on/*app false end*/) return; const S = r.shadowMap, was = S.autoUpdate, up = [], first = new Set(L); part.traverse((o) => { if (o.material && o.visible) up.push(o); }); const news = up.filter((o) => first.has(o)); for (const o of up) o.visible = false; S.autoUpdate = false; r.setViewport(0, 0, this.w / 8, this.h / 8); // small, because only the learning counts
+    try { for (let i = 0; i < news.length; i += 8) { for (const o of news.slice(i, i + 8)) o.visible = true; r.render(scene, cam); await paint(); } } finally { for (const o of up) o.visible = true; S.autoUpdate = was; r.setViewport(0, 0, this.w, this.h); }
+  }
   async drive(cfg) {
     if (this.loading) return; this.loading = true; if (this.opt.wide && this.wide && self === top && this.input.touch && !document.fullscreenElement && !this.vr?.on) this.full(true); this.tune(); this.held = false; const step = this.step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
     if (store.d.seen.slow && this.opt.quality === 'auto' && this.q.id !== 'low' && !this.vr?.on) this.q = { ...PRESET.low, pr: this.q.pr }; const s = new ((cfg.duel ? { drag: DragDuel, race: RaceDuel } : { drag: DragSession, meet: MeetSession, lab: LabSession })[cfg.mode] ?? Session)(this, cfg);

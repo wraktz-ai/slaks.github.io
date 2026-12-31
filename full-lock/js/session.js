@@ -38,7 +38,7 @@ export class Session {
     let k = 0; for (const r of cfg.rivals ?? []) { this.others.push(await this.addCar(r)); await step(0.6 + 0.25 * ++k / cfg.rivals.length, 'Rivals are rolling in'); }
     if (cfg.match) { const o = this.others[0]; cfg.pace = clamp(refLap(o.def, o.setup, this.track) / refLap(this.me.def, this.std, this.track) * lerp(0.84, 0.97, o.skill), 0.55, 1.02); } if (w.night) { const L = this.beam = new THREE.SpotLight('#fff2d8', w.track.def.drag ? 26 : 46, 90, 0.5, 1, 0.72); sc.add(L, L.target); }
     this.cam = new THREE.PerspectiveCamera(60, 1, 0.25, 2400); this.camP = new THREE.Vector3(); this.camL = new THREE.Vector3(); this.camA = 0; this.kick = 0; this.orb = 0; this.orbY = 0; if (cfg.mode === 'time') { await step(0.88, 'Timing the reference lap'); cfg.ref = refLap(this.me.def, this.std, this.track); this.loadGhost(); }
-    this.score = cfg.mode === 'drift' || cfg.mode === 'free' ? new DriftScore(this.track) : null; if (cfg.mode === 'drift' || cfg.mode === 'free') this.markers(); this.hud = this.dials(); this.reset(); await step(0.93, 'Checking mirrors'); app.snd.ui('start'); this.view(0, 1); this.world.update(0, this.cam, this.me.view.group.position, 800); app.r.compile(sc, this.cam); this.wrecks(); await tuned; await paint(); app.snd.scene(cfg.track);
+    this.score = cfg.mode === 'drift' || cfg.mode === 'free' ? new DriftScore(this.track) : null; if (cfg.mode === 'drift' || cfg.mode === 'free') this.markers(); this.hud = this.dials(); this.reset(); await step(0.93, 'Checking mirrors'); app.snd.ui('start'); this.view(0, 1); this.world.update(0, this.cam, this.me.view.group.position, 800); await app.warm(sc, this.cam); if (this.gone) return; this.wrecks(); await this.learn(); await tuned; await paint(); app.snd.scene(cfg.track);
   }
   // The set-up to drive with. With the option on, every event gets the best tune for its track; the one in the garage stays as it is.
   // `std` is the same car on the standard tune: targets are set with it, so a good tune really pays.
@@ -51,8 +51,9 @@ export class Session {
   get damage() { return this.cfg.damage ?? LEVELS.indexOf(this.app.opt.damage ?? 'full'); }
   wrecks() {
     const { app, cfg } = this, level = cfg.duel ? Math.min(1, this.damage) : this.damage; if (level < 1 || cfg.mode === 'drag') return; const low = app.q.id === 'low' || app.q.small; this.crash = new Crash(this, this.solids(), { level, fine: !low, most: low ? 2 : app.q.id === 'med' ? 4 : 6 });
-    app.snd.load?.('wreck'); const L = [this.me, ...this.others.filter((o) => !o.still && !o.net)]; for (const e of L) this.crash.equip(e); const T = [this.me, L[1] ?? this.others.find((o) => o.still)].filter(Boolean); for (const e of T) { this.crash.equip(e); e.wreck.show(true); } app.r.compile(this.scene, this.cam); for (const e of T) e.wreck.show(false);
+    app.snd.load?.('wreck'); const L = [this.me, ...this.others.filter((o) => !o.still && !o.net)]; for (const e of L) this.crash.equip(e); const T = [this.me, L[1] ?? this.others.find((o) => o.still)].filter(Boolean); for (const e of T) this.crash.equip(e); this.models = T;
   }
+  async learn() { for (const e of this.models ?? []) { const w = e.wreck, was = w.on; w.show(true); await this.app.warm(this.scene, this.cam, e.view.group); if (!was && !e.soft?.on) w.show(false); } this.models = null; }
   // A blow to the player's own car: shakes the picture, and slows time down for a moment when it is a big one.
   shock(hit, dv) { this.kick = Math.min(1, this.kick + hit / 13); if (this.app.opt.buzz) navigator.vibrate?.(Math.min(90, 10 + hit * 7)); if (hit > 10 && dv > 1 && this.app.opt.slowmo !== false && !this.cfg.duel && !this.online && this.state === 'run' && !this.app.vr?.on && !((this.slowAt ?? -9) > this.T - 6)) { this.slowT = 1.5; this.slowAt = this.T; } }
   // Broken headlamps light no road.

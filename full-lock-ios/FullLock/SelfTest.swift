@@ -38,10 +38,11 @@ enum SelfTest {
 
     /// What the graphics chip holds, to see whether something piles up.
     private static func load(_ web: WKWebView, _ when: String) async {
+        _ = await js(web, hold)
         say("held \(when) " + (await js(web, "if (!self.__eye) { self.__eye = 1; FL.canvas.addEventListener('webglcontextlost', () => sessionStorage.setItem('lost', (sessionStorage.getItem('lost') ?? '') + Math.round(performance.now() / 1000) + 's ')); } const m = FL.r.info; return JSON.stringify({ shapes: m.memory.geometries, pictures: m.memory.textures, programs: m.programs.length, up: Math.round(performance.now() / 1000) })")))
     }
 
-    private static let hold = "const R = requestAnimationFrame.bind(self); self.__q = null; self.requestAnimationFrame = (f) => (self.__q ? (self.__q.push(f), 0) : R((t) => (self.__q ? self.__q.push(f) : f(t)))); self.__hold = (on) => { if (on) self.__q ??= []; else { const L = self.__q ?? []; self.__q = null; for (const f of L) R(f); } }; return 1"
+    private static let hold = "if (self.__hold) return 0; const R = requestAnimationFrame.bind(self); self.__q = null; self.requestAnimationFrame = (f) => (self.__q ? (self.__q.push(f), 0) : R((t) => (self.__q ? self.__q.push(f) : f(t)))); self.__hold = (on) => { if (on) self.__q ??= []; else { const L = self.__q ?? []; self.__q = null; for (const f of L) R(f); } }; return 1"
 
     private static func turn(_ controller: UIViewController, _ way: UIInterfaceOrientationMask) async {
         controller.view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: way)) { say("turning failed: \($0.localizedDescription)") }
@@ -55,7 +56,6 @@ enum SelfTest {
         const peer = new RTCPeerConnection({ iceServers: [] }); peer.createDataChannel('x'); const offer = await peer.createOffer(); peer.close();
         return JSON.stringify({ secure: isSecureContext, subtle: !!crypto.subtle, peer: offer.sdp.length > 100, socket: typeof WebSocket, pack: typeof CompressionStream, gl: g instanceof WebGL2RenderingContext, gpu: x && g.getParameter(x.UNMASKED_RENDERER_WEBGL), size: [innerWidth, innerHeight, devicePixelRatio], edges: ['--st', '--sr', '--sb', '--sl'].map((k) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;height:var(${k})`; document.body.append(d); const h = d.offsetHeight; d.remove(); return h; }), ram: FLPhone.ram, quality: FL.q.id, sound: navigator.audioSession?.type, audio: FL.snd.ctx?.state, song: FL.snd.now?.title, buzz: typeof navigator.vibrate, agent: navigator.userAgent });
         """)))
-        _ = await js(web, hold)
         await load(web, "at the start")
         if wanted("home") { await shot(web, "home") }
         await turn(controller, .landscapeRight)
