@@ -3,7 +3,8 @@ name: Full Lock for iPhone, build and test
 on:
   workflow_dispatch:
   push:
-    paths: ['full-lock-ios/**', '.github/workflows/full-lock-ios.yml']
+    # the app is made out of the web game, so a change there counts as well
+    paths: ['full-lock-ios/**', 'full-lock/**', '.github/workflows/full-lock-ios.yml']
 permissions:
   contents: read
 concurrency:
