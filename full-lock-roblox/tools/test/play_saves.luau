@@ -19,6 +19,12 @@ return function(T)
 			T.fail("the server allowed: " .. what)
 		end
 	end
+	-- from the beginning, whatever was played before
+	ask("reset")
+	F.as("client", function()
+		app():sync()
+	end)
+	F.step(20)
 	refuse("a car without the money", "car", "chiron")
 	refuse("a car that does not exist", "car", "batmobile")
 	refuse("a car twice", "car", "ae86")

@@ -629,7 +629,7 @@ method("UserInputService", "GetDeviceGravity", function() return { Position = Fa
 method("Players", "GetNameFromUserIdAsync", function(self, id) return "Player" .. id end)
 method("GuiObject", "TweenPosition", function() end)
 method("HapticEffect", "Play", function(self) Fake.buzzes = (Fake.buzzes or 0) + 1 end)
-method("Path2D", "SetControlPoints", function(self, L) assert(#L <= 250, "too many control points: " .. #L) for _, p in L do assert(p.Position, "not a control point") end keep(self, "pts", L) end)
+method("Path2D", "SetControlPoints", function(self, L) assert(#L <= 50, "too many control points: " .. #L) for _, p in L do assert(p.Position, "not a control point") end keep(self, "pts", L) end)
 prop("UserInputService", "AccelerometerEnabled", function() return Fake.touch end, function() end)
 method("VRService", "GetUserCFrame", function(self, w) return (Fake.pose and Fake.pose[w.Name]) or R.CFrame.new() end)
 method("VRService", "GetUserCFrameEnabled", function(self, w) return Fake.vr == true end)

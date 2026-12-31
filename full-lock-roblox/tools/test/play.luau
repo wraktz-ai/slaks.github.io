@@ -375,6 +375,49 @@ function S.free()
 	print("free run paid", app().d.cash - cash)
 	check("free run")
 end
+-- Every course, both ways round, one after the other in one visit, with other cars each time. Shows whether anything piles up.
+function S.tour()
+	local ids = {}
+	for _, c in Physics.CARS do
+		table.insert(ids, c.id)
+	end
+	local n = 0
+	for _, rev in { false, true } do
+		for _, t in { "park", "minami", "sakura", "harbor", "neon", "canyon", "snow" } do
+			local R_ = {}
+			for i = 1, 4 do
+				n += 1
+				R_[i] = { name = "R" .. i, id = ids[(n - 1) % #ids + 1], setup = Career.rivalSetup(Physics.CAR[ids[(n - 1) % #ids + 1]], 500, n, nil), skill = 0.8 }
+			end
+			F.as("client", function()
+				app():drive({ mode = if n % 8 == 0 then "drift" else "race", track = t, rev = rev, laps = 1, quick = true, rivals = if n % 8 == 0 then nil else R_, goals = { 1, 2, 3 } })
+			end)
+			if not wait(function()
+				return app().session ~= nil and not app().loading
+			end, 240, t .. " to load") then
+				return
+			end
+			F.step(300)
+			autopilot()
+			F.step(60 * 25)
+			local s = app().session
+			local worst = 0
+			for _, o in { s.me, table.unpack(s.others) } do
+				if o.car.x ~= o.car.x or math.abs(o.q.lat) > 60 then
+					fail(`{t}: {o.id} is off the map`)
+				end
+				worst = math.max(worst, math.abs(o.q.lat) - o.q.hw)
+			end
+			if not rev then
+				snap("tour_" .. t)
+			end
+			print(string.format("%s%s: %d instances, prog %.0f m, furthest off the road %.1f m", t, if rev then " reversed" else "", #F.service("Workspace"):GetDescendants(), s.me.prog, worst))
+			check(t)
+		end
+	end
+	home()
+	print("back home:", #F.service("Workspace"):GetDescendants(), "instances,", #F.gui:GetDescendants(), "in the interface,", #F.service("SoundService"):GetDescendants(), "sounds")
+end
 -- Beats a boss who then has to hand over the keys. Needs a save that has come that far: SAVE=<file>
 function S.prize()
 	local id = process.env.BOSS or "minami4"
