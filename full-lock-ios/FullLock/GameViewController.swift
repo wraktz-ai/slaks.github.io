@@ -17,7 +17,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(named: "LaunchRed")
+        view.backgroundColor = UIColor(named: "LaunchDark")
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         bridge.controller = self
 

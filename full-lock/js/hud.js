@@ -1,8 +1,8 @@
 // Everything drawn over the road: speed, position, scores, map and call-outs.
 import { h, icon, set } from './dom.js';
-import { clamp, deg, fmt, lapTime, ordinal } from './util.js';
-
-const SVG = 'http://www.w3.org/2000/svg', svg = (t, a) => { const e = document.createElementNS(SVG, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+import { store } from './store.js';
+import { Dash, Plan, svg } from './dash.js';
+import { clamp, fmt, lapTime, ordinal } from './util.js';
 
 // Call-outs shared by every kind of outing.
 export class Calls {
@@ -12,17 +12,19 @@ export class Calls {
   pop(main, pts, cls = '') { const e = h('div.pop' + (cls ? '.' + cls : ''), h('b', main), pts ? h('span', (pts > 0 ? '+' : '−') + fmt(Math.abs(pts))) : null); this.pops.append(e); while (this.pops.children.length > 3) this.pops.firstChild.remove(); setTimeout(() => e.remove(), 1500); }
   shout(t, cls = '') { this.shouts = (this.shouts ?? 0) + 1; this.big1.className = 'h-big ' + cls; set(this.big1, t); this.big1.classList.remove('go'); void this.big1.offsetWidth; this.big1.classList.add('go'); }
   clear() { this.shout(''); this.big1.classList.remove('go'); this.pops.replaceChildren(); this.note.classList.remove('on'); this.noteT = 0; }
+  // A wrecked car: the reset button lights up, and the first time the game says what it does.
+  help(sad) { if (sad === !!this.sad) return; this.sad = sad; const { app } = this.s; app.hudRoot.classList.toggle('sad', sad); if (sad && !store.d.seen.fix) { store.d.seen.fix = 1; store.save(); this.say('Too bent to drive on. Reset gives you a repaired car.', 5); } }
   say(t, secs = 2.5) { set(this.note, t); this.note.classList.toggle('on', !!t); this.noteT = secs; }
 }
 export class Hud extends Calls {
   constructor(s) {
     super(); this.s = s; const { cfg } = s, m = cfg.mode, pos = m === 'race' && s.others.length, scored = m === 'drift' || m === 'free';
     this.el = h('div.hud.m-' + m);
-    this.tl = h('div.h-tl', pos ? h('div.h-pos', this.pos = h('b'), this.ofs = h('i')) : null, h('div.h-info', this.lap = h('span.h-lap'), this.time = h('span.h-time'), this.best = h('span.h-best')), this.map());
+    this.tl = h('div.h-tl', pos ? h('div.h-pos', this.pos = h('b'), this.ofs = h('i')) : null, h('div.h-info', this.lap = h('span.h-lap'), this.time = h('span.h-time'), this.best = h('span.h-best')), h('div.h-mini', this.map(), (this.plan = new Plan(s)).el));
     this.sc = scored ? h('div.h-score', this.total = h('b', '0'), h('div.h-run', this.run = h('span'), this.mult = h('em'))) : m === 'tandem' ? this.duel() : m === 'time' ? h('div.h-score.t', this.big = h('b', '0:00.00'), this.delta = h('span.h-delta')) : null;
     if (scored && cfg.goals) this.sc.append(this.goal = h('div.h-goal', h('u'), cfg.goals.map(() => h('i', icon('star')))));
-    this.dash = h('div.h-dash', h('div.h-ang', this.arc = this.gauge(), this.ang = h('b')), h('div.h-rev', this.rev = h('i')), h('div.h-spd', this.gear = h('em', 'N'), this.spd = h('b', '0'), h('span', s.app.opt.unit === 'mph' ? 'mph' : 'km/h')), this.nosb = h('div.h-nos', this.nos = h('i')));
-    const calls = this.calls(); this.el.append(this.tl, h('div.h-tc', this.sc), this.dash, ...calls); this.nosb.hidden = !s.me.car.d.nitro; this.k = 0;
+    this.dash = new Dash(s);
+    const calls = this.calls(); this.el.append(this.tl, h('div.h-tc', this.sc), this.dash.el, ...calls); this.k = 0;
   }
   // Track outline with a dot for every car.
   map() {
@@ -31,13 +33,10 @@ export class Hud extends Calls {
     const e = svg('svg', { viewBox: '0 0 100 100', class: 'h-map' }); e.append(svg('path', { d: d + 'Z', class: 'a' }), svg('path', { d: d + 'Z', class: 'b' })); const [a, b] = this.mp(t.X[0], t.Z[0]); e.append(svg('circle', { cx: a, cy: b, r: 2.6, class: 's' }));
     this.dots = [...this.s.others, this.s.me].map((o) => { const c = svg('circle', { r: o === this.s.me ? 5 : 3.6, class: o === this.s.me ? 'me' : 'ot' }); e.append(c); return [o, c]; }); return e;
   }
-  gauge() { const e = svg('svg', { viewBox: '0 0 120 40' }); e.append(svg('path', { d: 'M8 36A74 74 0 0 1 112 36', class: 'g0' })); this.need = svg('path', { d: 'M8 36A74 74 0 0 1 112 36', class: 'g1', pathLength: 100, 'stroke-dasharray': '0 100' }); e.append(this.need); return e; }
   duel() { const s = this.s, side = (n, c) => h('div.d-' + c, h('small', n), this['d' + c] = h('b', '0.0')); return h('div.h-duel', side(s.app.opt.name || 'YOU', 'me'), h('div.d-mid', this.role = h('em'), h('div.d-bar', this.bar = h('i')), this.near = h('span')), side(s.others[0]?.name ?? '', 'ot')); }
 
   update(dt) {
-    const s = this.s, c = s.me.car, o = s.app.opt; this.k++; const mph = o.unit === 'mph', v = Math.abs(c.vx) < 0.3 && c.speed < 0.5 ? 0 : c.kmh * (mph ? 0.6214 : 1); set(this.spd, String(Math.round(v))); set(this.gear, c.reverse ? 'R' : s.state === 'count' ? 'N' : String(c.gear + 1)); const r = clamp(c.rpm / c.d.red, 0, 1); this.rev.style.transform = `scaleX(${r.toFixed(3)})`; this.dash.classList.toggle('red', r > 0.93);
-    if (!this.nosb.hidden) this.nos.style.transform = `scaleX(${c.nos.toFixed(3)})`;
-    const a = Math.abs(deg(c.beta)), on = a > 9 && a < 110 && c.speed > 5; this.dash.classList.toggle('drift', on); if (on) { set(this.ang, Math.round(a) + '°'); this.need.setAttribute('stroke-dasharray', `${clamp(a / 70, 0, 1) * 100} 100`); }
+    const s = this.s, c = s.me.car; this.k++; this.dash.update(c.reverse ? 'R' : s.state === 'count' ? 'N' : String(c.gear + 1), Math.abs(c.vx) < 0.3 && c.speed < 0.5 ? 0 : c.kmh); this.help(this.plan.update());
     if (this.k % 3 === 0) for (const [q, e] of this.dots) { const [x, y] = this.mp(q.car.x, q.car.z); e.setAttribute('cx', x.toFixed(1)); e.setAttribute('cy', y.toFixed(1)); }
     if (this.pos && this.k % 6 === 0) { set(this.pos, String(s.me.place)); set(this.ofs, ordinal(s.me.place).slice(String(s.me.place).length) + ' / ' + (s.others.length + 1)); }
     if (s.laps) set(this.lap, `LAP ${clamp(s.me.lap + 1, 1, s.laps)}/${s.laps}`); else if (s.cfg.mode === 'free') set(this.lap, 'FREE RUN');

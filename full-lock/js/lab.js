@@ -42,7 +42,7 @@ export class LabSession extends Session {
   reset() { if (!this.crash) { this.state = 'run'; this.T = 0; this.acc = 0; this.cd = 0; this.swoop = 0; this.camA = 0; this.auto = null; this.me.car.reset(0, -40, 0); this.fx.clear(); this.others.forEach((o, k) => o.car.reset(-120 - k * 6, -60, 0)); this.hud?.clear(); return; } this.set(this.test, this.kmh); }
   // Puts everything back for a test. go: starts it at once.
   set(id = this.test, kmh = this.kmh, go = false) {
-    const t = TESTS[id], { me, crash: C } = this, v = kmh / 3.6; this.test = id; this.kmh = kmh; this.free = false; this.T = 0; this.acc = 0; this.state = 'run'; this.over = 0; this.fx.clear(); this.app.input.clear(); this.orb = this.orbY = 0; this.kick = 0; this.slowT = 0; C.reset(); this.log = null; this.ready = !go; this.peak = 0;
+    const t = TESTS[id], { me, crash: C } = this, v = kmh / 3.6; this.test = id; this.kmh = kmh; this.free = false; this.T = 0; this.acc = 0; this.state = 'run'; this.over = 0; this.fx.clear(); this.app.input.clear(); this.orb = this.orbY = 0; this.kick = 0; this.slowT = 0; C.reset(); this.log = null; this.ready = true; this.peak = 0;
     const x = LANES[id], hit = t.z ?? HIT, L = me.def.L / 2 + 0.2, z = id === 'drop' ? 0 : hit - L - (t.gap + v * 0.5), y = id === 'drop' ? 0 : t.y ?? 0; this.start = [x + (id === 'roll' ? 0.1 : 0), y, z, 0]; this.put(me, ...this.start, 0);
     this.others.forEach((o, k) => { const c = t.cars?.[k], n = c ? [x + c[0], 0, c[1] + (c[3] ? v * 0.5 + t.gap - 26 : 0), c[2]] : [-140 - k * 7, 0, -90, 0]; o.view.group.visible = !!c; o.park = !c; o.away = !c; o.drive = !!c?.[3]; this.put(o, ...n, 0); });
     this.camA = 0; this.cy = null; this.camAt = null; this.wild = 0; this.hud?.clear(); this.hud?.refresh?.(); if (go) this.go();
@@ -50,13 +50,15 @@ export class LabSession extends Session {
   put(e, x, y, z, a, v) { const c = e.car, C = this.crash; c.reset(x, z, a, v); Object.assign(e.q, FLAT); e.q.y = y; e.trail.w = [{}, {}, {}, {}]; C.wake(e); C.stir(e); e.idle = e === this.me ? 0 : 1; }
   // Off it goes: the car leaves with its speed; from then on it is the driver's.
   go() {
-    if (!this.ready) { this.set(this.test, this.kmh, true); return; } this.ready = false; const t = TESTS[this.test], v = this.kmh / 3.6, { me } = this; this.T = 0; this.log = { v: 0, g: 0, t: null }; if (this.test === 'drop') { const h = clamp(this.kmh || t.drop, 2, 90), a = this.nose ?? 0.5, q = [Math.sin(a / 2), 0, 0, Math.cos(a / 2)]; this.crash.sleep(me); me.soft.wake([this.start[0], h, this.start[2]], q, [0, 0, 0], [0, 0, 0]); me.soft.on = true; this.crash.live.push(me); me.pose = { p0: [this.start[0], h, this.start[2]], q0: q, p1: [this.start[0], h, this.start[2]], q1: q }; me.vPrev = [0, 0, 0]; me.wreck.show(true); return; }
+    if (!this.ready) { this.set(this.test, this.kmh, true); return; } this.ready = false; this.hud?.refresh?.(); const t = TESTS[this.test], v = this.kmh / 3.6, { me } = this; this.T = 0; this.log = { v: 0, g: 0, t: null }; if (this.test === 'drop') { const h = clamp(this.kmh || t.drop, 2, 90), a = this.nose ?? 0.5, q = [Math.sin(a / 2), 0, 0, Math.cos(a / 2)]; this.crash.sleep(me); me.soft.wake([this.start[0], h, this.start[2]], q, [0, 0, 0], [0, 0, 0]); me.soft.on = true; this.crash.live.push(me); me.pose = { p0: [this.start[0], h, this.start[2]], q0: q, p1: [this.start[0], h, this.start[2]], q1: q }; me.vPrev = [0, 0, 0]; me.wreck.show(true); return; }
     this.fling(me, v); for (const o of this.others) if (o.drive) this.fling(o, v); this.app.snd.ui('go');
   }
   // Gives a standing car a speed straight ahead.
   fling(e, v) { const { soft: s, car: c } = e, V = s.V, f = turn(s.q, 0, 0, 1); for (let i = 0; i < V.length; i += 3) { V[i] = f[0] * v; V[i + 1] = f[1] * v; V[i + 2] = f[2] * v; } s.motion(); e.vPrev = [...s.v]; c.wf = c.wr = v; c.gear = 0; while (c.gear < c.d.vg.length - 1 && v > c.d.vg[c.gear] * 0.8) c.gear++; this.crash.stir(e); e.idle = 0; }
   roam() { this.set(this.test, this.kmh); this.free = true; this.ready = false; this.put(this.me, -8, 0, -60, 0, 0); this.camA = 0; this.cy = null; this.hud?.refresh?.(); }
   recover() { this.set(this.test, this.kmh); }
+  // The camera button goes round the lab's own views.
+  look2() { this.view1 = (this.view1 + 1) % VIEWS.length; this.camAt = null; this.orb = this.orbY = 0; this.hud.say(`${VIEWS[this.view1]} view`, 1.2); }
 
   // ---------- running ----------
   tick() {

@@ -1,5 +1,5 @@
 // The account page: join, sign in, and what you can do with an account afterwards. Also the question which garage to keep.
-import { h, icon, set } from './dom.js';
+import { h, icon, modal, set } from './dom.js';
 import { btn, iconBtn, seg } from './widgets.js';
 import { grown } from './age.js';
 import { money } from './util.js';
@@ -35,5 +35,5 @@ function inside(ui, A) {
 // Two garages that both went on without the other. Resolves to 'mine' or 'theirs'.
 export const clash = (ui, there, here) => new Promise((res) => {
   let pick = null; const yes = btn('Keep this one', () => { d.close(); d.remove(); res(pick); }, { kind: 'red', off: true }), card = (k, t, g, sub) => h('button.gar', { type: 'button', role: 'radio', 'aria-checked': 'false', onclick: (e) => { pick = k; yes.disabled = false; for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-checked', String(b === e.currentTarget)); } }, h('b', t), h('span', much(g)), h('small', sub));
-  const d = h('dialog.dlg', h('h2', 'Which garage?'), h('p', 'The garage on this device and the one in your account are different. Pick the one to keep. The other one is replaced for good.'), h('div.gars', { role: 'radiogroup', 'aria-label': 'Garage' }, card('mine', 'This device', here, 'What you see here now'), card('theirs', 'Your account', there, `Saved ${ago(there.at)}`)), h('div.dlg-b', yes)); d.addEventListener('cancel', (e) => e.preventDefault()); d.addEventListener('click', (e) => { if (e.target.closest('button')) ui.app.snd.ui('tap'); }); document.body.append(d); d.showModal();
+  const d = h('dialog.dlg', h('h2', 'Which garage?'), h('p', 'The garage on this device and the one in your account are different. Pick the one to keep. The other one is replaced for good.'), h('div.gars', { role: 'radiogroup', 'aria-label': 'Garage' }, card('mine', 'This device', here, 'What you see here now'), card('theirs', 'Your account', there, `Saved ${ago(there.at)}`)), h('div.dlg-b', yes)); d.addEventListener('cancel', (e) => e.preventDefault()); d.addEventListener('click', (e) => { if (e.target.closest('button')) ui.app.snd.ui('tap'); }); modal(d);
 });

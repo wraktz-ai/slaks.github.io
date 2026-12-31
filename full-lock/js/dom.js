@@ -20,4 +20,6 @@ export const soon = (f) => { if (!beat.q) return requestAnimationFrame(f); beat.
 export const drop = (id) => { if (id < 0) beat.q?.delete(id); else cancelAnimationFrame(id); };
 // Lets the browser draw before the next heavy step.
 export const paint = () => new Promise((r) => soon(() => setTimeout(r, 0)));
+// Opens a window over the page. On a touch screen no button in it starts out marked.
+export const modal = (d) => { document.body.append(d); d.showModal(); if (matchMedia('(pointer: coarse)').matches) document.activeElement?.blur?.(); d.scrollTop = 0; };
 export const set = (e, v) => { if (e && e._t !== v) { e._t = v; e.textContent = v; } };

@@ -11,7 +11,7 @@ export const flat = (map, extra = {}) => new THREE.ShaderMaterial({
   uniforms: { map: { value: map }, op: { value: 1 }, hot: { value: new THREE.Vector4(-1, -1, -1, -1) }, px: { value: new THREE.Vector2(1, 1) }, dn: { value: 0 } },
   vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
   fragmentShader: `varying vec2 vU; uniform sampler2D map; uniform float op, dn; uniform vec4 hot; uniform vec2 px;
-void main(){ vec4 c = texture2D(map, vU); if (hot.z > hot.x) { vec2 a = (vU - hot.xy)/px, b = (hot.zw - vU)/px; float d = min(min(a.x, a.y), min(b.x, b.y)); if (d > -.5) { float e = 1. - smoothstep(2.6, 3.4, d); c.rgb = mix(c.rgb*(1. - .1*dn) + c.a*.05*(1. - dn), vec3(.878, .063, .173), e*smoothstep(-.5, .5, d)); c.a = max(c.a, e*smoothstep(-.5, .5, d)); } } gl_FragColor = c*op; }`,
+void main(){ vec4 c = texture2D(map, vU); if (hot.z > hot.x) { vec2 a = (vU - hot.xy)/px, b = (hot.zw - vU)/px; float d = min(min(a.x, a.y), min(b.x, b.y)); if (d > -.5) { float e = 1. - smoothstep(2.6, 3.4, d); c.rgb = mix(c.rgb*(1. - .1*dn) + c.a*.05*(1. - dn), vec3(1., .294, .153), e*smoothstep(-.5, .5, d)); c.a = max(c.a, e*smoothstep(-.5, .5, d)); } } gl_FragColor = c*op; }`,
 });
 export function sheet(w, h1, mips = true) { const c = document.createElement('canvas'); c.width = w; c.height = h1; const g = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = true; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = mips ? 4 : 1; return { c, g, t }; }
 

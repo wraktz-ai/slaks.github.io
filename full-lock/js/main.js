@@ -24,7 +24,7 @@ const PRESET = {
   med: { id: 'med', pr: 1.6, aa: true, small: false, cheap: false, tex: 0.75, stageTex: 1, world: { shadows: true, shadowMap: 1024, trees: 0.8, chunk: 1.6, std: true, sky: 0, air: 0.8 }, fx: { smoke: 320, marks: 1200, rate: 0.85 } },
   high: { id: 'high', pr: 2, aa: true, small: false, cheap: false, tex: 1, stageTex: 1, world: { shadows: true, shadowMap: 2048, trees: 1, std: true, sky: 0, air: 1 }, fx: { smoke: 460, marks: 1800, rate: 1 } },
 };
-const FONTS = ["italic 900 40px 'Barlow Condensed'", "700 40px 'Barlow Condensed'", "600 16px 'Barlow Semi Condensed'", "40px 'Racing Sans One'", "40px 'Permanent Marker'", "40px 'Black Ops One'", "40px 'Dela Gothic One'", "40px 'Anton'", "40px 'Monoton'", "40px 'Press Start 2P'"];
+const FONTS = ["500 16px 'Saira'", "700 16px 'Saira'", "700 40px 'Saira Tall'", "italic 900 40px 'Barlow Condensed'", "700 40px 'Barlow Condensed'", "40px 'Racing Sans One'", "40px 'Permanent Marker'", "40px 'Black Ops One'", "40px 'Dela Gothic One'", "40px 'Anton'", "40px 'Monoton'", "40px 'Press Start 2P'"];
 
 /*web*/// Whether a headset was used in this tab before: then the picture is made on the graphics chip the headset hangs on.
 const xrBefore = () => { try { return !!sessionStorage.getItem('fl-xr'); } catch { return false; } };/*end*/
@@ -54,7 +54,7 @@ class App {
     this.q = q; const st = this.stage; if (st.view) { st.view.dispose(); st.view = null; } st.show(store.def, store.setup);
   }/*end*/
   async start() {
-    const bar = document.getElementById('bar'), msg = document.getElementById('boot-msg'), step = async (p, t) => { bar.style.transform = `scaleX(${p})`; if (t) msg.textContent = t; await paint(); };
+    const bar = document.getElementById('bar'), msg = document.getElementById('boot-msg'), step = async (p, t) => { bar.style.transform = `translateX(${(p * 100 - 100).toFixed(1)}%)`; if (t) msg.textContent = t; await paint(); };
     await step(0.15, 'Unpacking the paint'); await Promise.race([Promise.allSettled(FONTS.map((f) => document.fonts.load(f, 'FULL LOCK 86'))).then(() => document.fonts.load("40px 'FL Kanji'", '全開峠')), new Promise((r) => setTimeout(r, 6000))]);
     /*web*/if (Cloud.here) { await step(0.35, 'Looking for your garage'); const c = new Cloud(store), found = c.open().then((d) => (d ? this.adopt(d) : null), () => {}).then(() => c.start()); await Promise.race([found, wait(6000)]); addEventListener('pagehide', () => c.push()); document.addEventListener('visibilitychange', () => document.hidden && c.push()); }/*app store.sync = () => APP.keep('fulllock.v1', JSON.stringify(store.d)); end*/
     if (Account.can/*web*/ && !Cloud.here/*end*/) this.acct = new Account({ change: () => this.ui?.cur?.tick?.(), free: () => this.idle(), take: (d) => this.adopt(d), out: (t) => this.ui?.toast(t, 'bad'), clash: (there, here) => clash(this.ui, there, here) });
@@ -128,7 +128,7 @@ class App {
   retry() { this.held = false; this.awake(true); this.session.reset(); this.input.live = true; this.hudRoot.className = 'on'; this.ui.driving(); }
   pause(auto) { const s = this.session; if (!s || this.held || this.loading || s.state === 'done' || s.state === 'hold') return; this.held = true; this.input.clear(); s.hush(); this.ui.go('pause', { auto }, true); }
   resume() { this.held = false; this.awake(true); this.last = performance.now(); this.ui.driving(); }
-  camera() { const s = this.session; if (!s || this.held) return; if (this.vr?.on) { this.vr.cycle(); return; } this.opt.cam = (this.opt.cam + 1) % CAMS.length; store.save(); s.hud.say(CAMS[this.opt.cam] + ' camera', 1.2); this.snd.ui('tap'); }
+  camera() { const s = this.session; if (!s || this.held) return; if (this.vr?.on) { this.vr.cycle(); return; } if (s.look2) { s.look2(); this.snd.ui('tap'); return; } this.opt.cam = (this.opt.cam + 1) % CAMS.length; store.save(); s.hud.say(CAMS[this.opt.cam] + ' camera', 1.2); this.snd.ui('tap'); }
   shift(d) { const s = this.session; if (s?.tap) { if (d > 0 && !this.held && !this.loading) s.tap(); return; } if (s && this.opt.manual && s.state === 'run') s.me.car.shift?.(d); }
   onFinish(r) { this.input.live = false; this.hudRoot.className = 'over'; this.ui.go('results', { r }, true); }
   onPass(p) { this.hudRoot.className = 'over'; this.ui.go('pass', p, true); }

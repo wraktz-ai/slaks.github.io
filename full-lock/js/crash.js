@@ -111,6 +111,12 @@ export class Crash {
     const r1 = F.ring[1], rad = mean([r1[1], r1[2], r1[F.C + 2 + (F.C >> 1)]].filter((i) => i != null), 2); H.leak = clamp((rad - 0.14) / 0.4, 0, 1); H.power = H.engine * (1 - smooth(0.62, 1, e.heat)); if (H.power < 0.12) { H.power = 0; e.dead = true; } else e.dead = false;
   }
 
+  // What is broken, in shares, for the plan of the car on the display. Wheels: 0 fine, 1 bent or flat, 2 gone. stuck: it will not get anywhere on its own.
+  status(e) {
+    const { soft: s, wreck: w } = e; if (!s || !w) return null; const F = s.F, Q = w.Q, end = (r, m) => clamp(r.reduce((a, i) => a + Q[i * 3 + 2] * m, 0) / r.length / 0.75, 0, 1), side = (m) => { let v = 0; for (let i = 0; i < F.n; i++) if (F.zone[i] === 2 && s.P0[i * 3] * m > F.W2 * 0.75) v = Math.max(v, -Q[i * 3] * m); return clamp(v / 0.4, 0, 1); };
+    const wheels = s.hub.map((h, k) => (h.off ? 2 : h.flat || (e.view.bent?.[k]?.m ?? 0) > 0.07 ? 1 : 0)), H = e.car.hurt, d = { f: end(F.ring[0], -1), b: end(F.ring[F.NR - 1], 1), l: side(1), r: side(-1), engine: H ? Math.max(1 - H.power, H.leak * 0.5) : 0, wheels }; d.worst = Math.max(d.f, d.b, d.l, d.r, d.engine, ...wheels); d.stuck = !!(H && H.power < 0.05) || wheels.filter((k) => k === 2).length > 1 || !!(s.on && e.tilt < 0.35 && Math.hypot(...s.v) < 1.5); return d;
+  }
+
   // ---------- what breaks ----------
   damage(e) {
     const { soft: s, wreck: w } = e, F = s.F, S = s.S, hard = e.jolt ?? 0; w.update(s); e.view.bent = this.stance(e); const mean = (L) => L.reduce((a, i) => a + S[i], 0) / L.length, half = (r, m) => r.filter((i) => s.P0[i * 3] * m > 0.1), C = F.C, N = F.NR; const Q = (F.sets ??= this.sets(F)), full = this.level > 1;
