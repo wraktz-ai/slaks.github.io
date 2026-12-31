@@ -190,7 +190,7 @@ method("Instance", "WaitForChild", function(self, name, t)
 	return c
 end)
 method("Instance", "GetPropertyChangedSignal", function(self, name)
-	assert(name == "ViewportSize" or pcall(function() return self[name] end), "no property " .. name)
+	local _ = self[name]
 	return Fake.event(self, "~" .. name)
 end)
 method("Instance", "GetAttributeChangedSignal", function(self, name)
@@ -204,7 +204,7 @@ method("DataModel", "IsLoaded", function()
 end)
 prop("DataModel", "PlaceId", function() return Fake.placeId or 0 end, function() end)
 prop("DataModel", "GameId", function() return Fake.placeId or 0 end, function() end)
-prop("DataModel", "JobId", function() return if Fake.unpublished then "" else "fake-server" end, function() end)
+prop("DataModel", "JobId", function() return "fake-server" end, function() end)
 prop("DataModel", "PrivateServerId", function() return "" end, function() end)
 
 -- places that are worked out from the CFrame
@@ -213,13 +213,6 @@ prop("BasePart", "Orientation", function(self) local x, y, z = self.CFrame:ToEul
 prop("Attachment", "Position", function(self) return self.CFrame.Position end, function(self, v) self.CFrame = R.CFrame.new(v) * self.CFrame.Rotation end)
 prop("Attachment", "WorldPosition", function(self) return (self.Parent.CFrame * self.CFrame).Position end, function() end)
 prop("Model", "WorldPivot", function(self) return R.CFrame.new() end, function() end)
-method("Model", "GetPivot", function(self) return if self.PrimaryPart then self.PrimaryPart.CFrame else R.CFrame.new() end)
-method("Model", "PivotTo", function(self, to)
-	local from = self:GetPivot():Inverse()
-	for _, d in self:GetDescendants() do
-		if d:IsA("BasePart") then d.CFrame = to * (from * d.CFrame) end
-	end
-end)
 service("Lighting").ClockTime = 14
 -- ---------- the clock ----------
 local bound = {}
@@ -422,14 +415,7 @@ local function data(v, path)
 		assert(v == v, "NaN in save at " .. path)
 	end
 end
--- A file opened in Studio that was never published: Roblox refuses to hand out any store.
-local function published()
-	if Fake.unpublished then
-		error("You must publish this place to the web to access DataStore.")
-	end
-end
 method("DataStoreService", "GetDataStore", function(self, name)
-	published()
 	Fake.disk[name] = Fake.disk[name] or {}
 	local D = Fake.disk[name]
 	return {
@@ -439,7 +425,6 @@ method("DataStoreService", "GetDataStore", function(self, name)
 	}
 end)
 method("DataStoreService", "GetOrderedDataStore", function(self, name)
-	published()
 	Fake.disk[name] = Fake.disk[name] or {}
 	local D = Fake.disk[name]
 	return {
@@ -610,7 +595,6 @@ cam.Parent = ws
 prop("Workspace", "CurrentCamera", function() return cam end, function() end)
 Fake.view = R.Vector2.new(1280, 720)
 prop("Camera", "ViewportSize", function() return Fake.view end, function() end)
-pcall(function() ws.CurrentCamera = cam end)
 method("Camera", "WorldToViewportPoint", function(self, p)
 	local q = self.CFrame:PointToObjectSpace(p)
 	local k = Fake.view.Y / 2 / math.tan(math.rad(self.FieldOfView / 2))
@@ -631,13 +615,6 @@ prop("UserInputService", "KeyboardEnabled", function() return not Fake.touch end
 prop("UserInputService", "GamepadEnabled", function() return Fake.pad end, function() end)
 prop("UserInputService", "VREnabled", function() return Fake.vr == true end, function() end)
 prop("VRService", "VREnabled", function() return Fake.vr == true end, function() end)
-pcall(prop, "UserInputService", "PreferredInput", function() return if Fake.touch then Enum.PreferredInput.Touch elseif Fake.pad then Enum.PreferredInput.Gamepad else Enum.PreferredInput.KeyboardAndMouse end, function() end)
-method("UserInputService", "GetFocusedTextBox", function() return nil end)
-method("UserInputService", "GetDeviceGravity", function() return { Position = Fake.gravity or R.Vector3.new(9.5, -2, 0) } end)
-method("Players", "GetNameFromUserIdAsync", function(self, id) return "Player" .. id end)
-method("GuiObject", "TweenPosition", function() end)
-method("HapticEffect", "Play", function(self) Fake.buzzes = (Fake.buzzes or 0) + 1 end)
-method("Path2D", "SetControlPoints", function(self, L) assert(#L <= 50, "too many control points: " .. #L) for _, p in L do assert(p.Position, "not a control point") end keep(self, "pts", L) end)
 prop("UserInputService", "AccelerometerEnabled", function() return Fake.touch end, function() end)
 method("VRService", "GetUserCFrame", function(self, w) return (Fake.pose and Fake.pose[w.Name]) or R.CFrame.new() end)
 method("VRService", "GetUserCFrameEnabled", function(self, w) return Fake.vr == true end)
@@ -714,9 +691,6 @@ local env = {
 	elapsedTime = function() return Fake.now end,
 	Vector3 = setmetatable({ xAxis = R.Vector3.new(1, 0, 0), yAxis = R.Vector3.new(0, 1, 0), zAxis = R.Vector3.new(0, 0, 1), zero = R.Vector3.new(), one = R.Vector3.new(1, 1, 1) }, { __index = R.Vector3 }),
 }
-env.Path2DControlPoint = { new = function(p, l, r) return { Position = p, LeftTangent = l or R.UDim2.new(), RightTangent = r or R.UDim2.new() } end }
-env._G = {}
-Fake.G = env._G
 for _, k in { "CFrame", "Vector2", "Color3", "UDim", "UDim2", "Rect", "Font", "NumberRange", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "ColorSequenceKeypoint", "BrickColor", "Ray", "Region3", "PhysicalProperties" } do
 	env[k] = R[k]
 end
@@ -744,36 +718,10 @@ local function mount(path, parent)
 	end
 end
 local compiled = {}
--- Lune answers some properties by itself and gets them wrong, so the game's text asks here instead.
-local ASK = {
-	LocalPlayer = function() return if side == "client" then me else nil end,
-	DisplayName = function(p) return p.Name end,
-	UserId = function(p) return kept(p, "uid") or 1 end,
-	JobId = function() return if Fake.unpublished then "" else Fake.job or "fake-server" end,
-	VREnabled = function() return Fake.vr == true end,
-	ViewportSize = function() return Fake.view end,
-	TouchEnabled = function() return Fake.touch end,
-	KeyboardEnabled = function() return not Fake.touch end,
-	GamepadEnabled = function() return Fake.pad end,
-	PreferredInput = function() return if Fake.touch then Enum.PreferredInput.Touch else Enum.PreferredInput.KeyboardAndMouse end,
-	TopbarInset = function() return R.Rect.new(Fake.lead or 104, 0, Fake.view.X - 10, 50) end,
-	IsLoaded = function() return true end,
-	AbsoluteSize = function(g) return if g.ClassName == "ScreenGui" then Fake.view else R.Vector2.new(200, 60) end,
-	AbsolutePosition = function(g) return R.Vector2.new(0, 0) end,
-}
-env.__ask = function(i, k) return ASK[k](i) end
-local function ask(text)
-	for k in ASK do
-		for _, who_ in { "([%a_][%w_%.]*%[%d+%])%.", "([%a_][%w_%.]*)%." } do
-			text = text:gsub(who_ .. k .. "([^%w_])", function(who, after) return "__ask(" .. who .. ', "' .. k .. '")' .. after end)
-		end
-	end
-	return text
-end
 local function load_(s, inst)
 	local e = table.clone(env)
 	e.script, e.require = inst, Fake.require
-	compiled[s.path] = compiled[s.path] or luau.compile(ask(s.text), { optimizationLevel = 1, debugLevel = 1 })
+	compiled[s.path] = compiled[s.path] or luau.compile(s.text, { optimizationLevel = 1, debugLevel = 1 })
 	return luau.load(compiled[s.path], { debugName = s.path:match("src/(.+)$") or s.path, environment = e, injectGlobals = true, codegenEnabled = Fake.fast ~= false })
 end
 function Fake.require(m)
@@ -925,36 +873,16 @@ function Fake.snapshot(file)
 	-- the screen: a plain tree the browser lays out
 	local function u2(u) return { u.X.Scale, u.X.Offset, u.Y.Scale, u.Y.Offset } end
 	local function u1(u) return { u.Scale, u.Offset } end
-	-- values nobody has set, where Lune does not know what Roblox would say
-	local NONE = { IgnoreGuiInset = false, RichText = false, Rotation = 0, LayoutOrder = 0, ZIndex = 1, Wraps = false, ShrinkRatio = 0, GrowRatio = 0, Closed = false, Visible = true, Transparency = 0, Thickness = 1, ScaleType = Enum.ScaleType.Stretch, TextTruncate = Enum.TextTruncate.None, AutomaticSize = Enum.AutomaticSize.None, TextStrokeTransparency = 1, TextTransparency = 0, ImageTransparency = 0, ClipsDescendants = false, HorizontalFlex = Enum.UIFlexAlignment.None, MinSize = R.Vector2.new(0, 0), MaxSize = R.Vector2.new(math.huge, math.huge), Color = R.ColorSequence.new(R.Color3.new(1, 1, 1)), Offset = R.Vector2.new(0, 0), CanvasPosition = R.Vector2.new(0, 0), PlaceholderText = "", ImageRectOffset = R.Vector2.new(0, 0), ImageRectSize = R.Vector2.new(0, 0), AnchorPoint = R.Vector2.new(0, 0), CornerRadius = R.UDim.new(0, 8) }
-	local function node(real)
-		local g = setmetatable({}, { __index = function(_, k)
-			if k == "IsA" then return function(_, c) return real:IsA(c) end elseif k == "GetChildren" then return function() return real:GetChildren() end end
-			local ok, v = pcall(function() return real[k] end)
-			if ok and v ~= nil then return v end
-			if NONE[k] == nil then error("no value for " .. real.ClassName .. "." .. k) end
-			return NONE[k]
-		end })
+	local function node(g)
 		local n = { c = g.ClassName, n = g.Name }
 		if g:IsA("GuiObject") then
 			n.z, n.p, n.a, n.bg, n.bt, n.v, n.zi, n.lo, n.rot, n.clip, n.auto = u2(g.Size), u2(g.Position), { g.AnchorPoint.X, g.AnchorPoint.Y }, c3(g.BackgroundColor3), g.BackgroundTransparency, g.Visible, g.ZIndex, g.LayoutOrder, g.Rotation, g.ClipsDescendants, g.AutomaticSize.Name
 			if g:IsA("TextLabel") or g:IsA("TextButton") or g:IsA("TextBox") then
 				n.text, n.ink, n.tt, n.ts, n.scaled, n.wrap, n.xa, n.ya, n.font, n.style, n.weight, n.rich, n.trunc = g.Text, c3(g.TextColor3), g.TextTransparency, g.TextSize, g.TextScaled, g.TextWrapped, g.TextXAlignment.Name, g.TextYAlignment.Name, g.FontFace.Family, g.FontFace.Style.Name, g.FontFace.Weight.Name, g.RichText, g.TextTruncate.Name
-				n.stk = g.TextStrokeTransparency
 				if g:IsA("TextBox") then n.text = if g.Text == "" then g.PlaceholderText else g.Text end
 			end
 			if g:IsA("ImageLabel") or g:IsA("ImageButton") then
-				n.it, n.ic, n.st = g.ImageTransparency, c3(g.ImageColor3), g.ScaleType.Name
-				local im = Fake.contentOf(g.ImageContent)
-				if im then
-					if not im.id then
-						table.insert(Fake.images, im)
-						im.id = #Fake.images
-						fs.writeFile(file .. ".i" .. im.id, buffer.tostring(im.px))
-						out["img" .. im.id] = { im.w, im.h }
-					end
-					n.im = { im.id, g.ImageRectOffset.X, g.ImageRectOffset.Y, g.ImageRectSize.X, g.ImageRectSize.Y }
-				end
+				n.img, n.it, n.ic = g.Image, g.ImageTransparency, c3(g.ImageColor3)
 			end
 			if g.ClassName == "ScrollingFrame" then
 				n.canvas, n.scroll, n.acs, n.sd = u2(g.CanvasSize), { g.CanvasPosition.X, g.CanvasPosition.Y }, g.AutomaticCanvasSize.Name, g.ScrollingDirection.Name
@@ -968,7 +896,7 @@ function Fake.snapshot(file)
 		elseif g.ClassName == "UICorner" then
 			n.r = u1(g.CornerRadius)
 		elseif g.ClassName == "UIStroke" then
-			n.k, n.w, n.t, n.mode = c3(g.Color), g.Thickness, if g.Enabled then g.Transparency else 1, g.ApplyStrokeMode.Name
+			n.k, n.w, n.t, n.mode = c3(g.Color), g.Thickness, g.Transparency, g.ApplyStrokeMode.Name
 		elseif g.ClassName == "UIGradient" then
 			n.rot, n.off, n.cs, n.tr = g.Rotation, { g.Offset.X, g.Offset.Y }, {}, {}
 			for _, k in g.Color.Keypoints do table.insert(n.cs, { k.Time, c3(k.Value) }) end
@@ -982,12 +910,6 @@ function Fake.snapshot(file)
 			for _, t in { n.max, n.min } do for i = 1, 2 do if t[i] == math.huge then t[i] = 99999 end end end
 		elseif g.ClassName == "UITextSizeConstraint" then
 			n.tmax, n.tmin = g.MaxTextSize, g.MinTextSize
-		elseif g.ClassName == "Path2D" then
-			n.k, n.w, n.t, n.closed, n.v, n.zi, n.pts = c3(g.Color3), g.Thickness, g.Transparency, g.Closed, g.Visible, g.ZIndex, {}
-			for _, p in kept(real, "pts") or {} do
-				local a, l, r = p.Position, p.LeftTangent, p.RightTangent
-				table.insert(n.pts, { a.X.Scale, a.X.Offset, a.Y.Scale, a.Y.Offset, l.X.Scale, l.X.Offset, l.Y.Scale, l.Y.Offset, r.X.Scale, r.X.Offset, r.Y.Scale, r.Y.Offset })
-			end
 		elseif g.ClassName == "UIFlexItem" then
 			n.fm, n.grow = g.FlexMode.Name, g.GrowRatio
 		elseif g.ClassName == "ScreenGui" then
@@ -995,7 +917,7 @@ function Fake.snapshot(file)
 		end
 		local kids = {}
 		for _, k in g:GetChildren() do
-			if k:IsA("GuiObject") or k:IsA("UIBase") or k.ClassName == "Path2D" then
+			if k:IsA("GuiObject") or k:IsA("UIBase") then
 				table.insert(kids, node(k))
 			end
 		end

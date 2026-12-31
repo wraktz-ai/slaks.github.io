@@ -65,7 +65,7 @@ function Garage.new(app)
 			p.CFrame = CFrame.new(V(-6 + k * 0.32 * 10, Y + 0.4 + h * 0.72, -16.2) * S)
 		end
 	end
-	w:board(CFrame.new(V(-7.5, Y + 5, 16.6) * S), 9.5, 1.9, "SLIDE CO. WORKSHOP", rgb(224, 16, 44), rgb(255, 255, 255), 0.7)
+	w:board(CFrame.new(V(0, Y + 5, 16.6) * S), 12, 2.4, "FULL LOCK", rgb(224, 16, 44), rgb(255, 255, 255), 1)
 	w:board(CFrame.new(V(0, Y + 5, -16.6) * S) * CFrame.Angles(0, pi, 0), 12, 2.4, "FULL LOCK", rgb(224, 16, 44), rgb(255, 255, 255), 1)
 	for i, sp in World.SPONSORS do
 		if i > 1 and i < 8 then
@@ -130,7 +130,7 @@ function Garage:show(def, setup)
 end
 function Garage:place()
 	local v = self.view
-	v:pose(CFrame.new(0, UP * S, 0) * CFrame.Angles(0, self.turn, 0), if self.shot == "wheel" then 0.35 else 0.12, 0, 0, 0, 0, 0)
+	v:pose(CFrame.new(0, UP * S, 0) * CFrame.Angles(0, pi + self.turn, 0), if self.shot == "wheel" then 0.35 else 0.12, 0, 0, 0, 0, 0)
 	v:lights(self.shot == "lights", false, false)
 end
 function Garage:focus(shot: string)
@@ -169,18 +169,11 @@ function Garage:frame(dt: number)
 	for i = 2, 6 do
 		c[i] = damp(c[i], t[i], 5, dt)
 	end
-	-- a page may cover the lower part of the picture: the car moves up and away
-	self.up = damp(self.up or 0, self.app.pageLift or 0, 6, dt)
-	self.away = damp(self.away or self.app.pageShift or 0.2, self.app.pageShift or 0.2, 6, dt)
-	local a, d = self.yaw, c[3] * L * (1 + self.up * 2.2)
+	local a, d = self.yaw, c[3] * L * (if self.app.narrow then 1.25 else 1)
 	local eye = V(sin(a) * d, UP + c[2] + (self.lift or 0), cos(a) * d)
-	if self.app.vr and self.app.vr.on then
-		self.app.vr:garage(sin(a) * 4.2, UP, cos(a) * 4.2, 0, UP, 0)
-		return
-	end
-	-- the car stands beside the middle, clear of the page
-	local aim = V(0, UP + c[5], -c[6])
-	local cf = CFrame.lookAt(eye * S, aim * S) * CFrame.Angles(0, -self.away, 0) * CFrame.Angles(-self.up, 0, 0)
+	-- the car stands left of the middle, clear of the page
+	local aim = V(0, UP + c[5], c[6])
+	local cf = CFrame.lookAt(eye * S, aim * S) * CFrame.Angles(0, -(self.app.pageShift or 0.2), 0)
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.CFrame, cam.Focus, cam.FieldOfView = cf, CFrame.new(aim * S), c[4]

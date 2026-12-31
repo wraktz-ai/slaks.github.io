@@ -65,7 +65,7 @@ function Tuner.sliders(def, s, goal: string, help_: number?)
 	elseif goal == "drift" then
 		return { gear = 0, bal = if help < 1 then 0.5 else 1, bias = 0, steer = 0.5, boost = boost }
 	end
-	return with(t, { gear = 0, bal = if def.spec.drive == "RWD" then -1 else 1, boost = boost })
+	return with(t, { gear = 0, bal = if def.spec.drive == "AWD" then 1 else -1, boost = boost })
 end
 
 -- One lap in a slide, driven with the game's own controls. Returns the points for angle, speed and corners before the chain multiplies them.
@@ -279,7 +279,7 @@ local function paperLap(def, s, T): number
 	local d = Physics.derive(def, s)
 	local mu, pw = d.mu * T.grip, (d.hp + d.nosHp * (2.6 + d.nitro) / 90) * 745.7 * 0.73
 	local gear = d.kg * 215 / pw
-	local pull, hook = pw * gear / (gear + d.shift), mu * G * (if d.awdF == 1 then 0.46 elseif d.awdF > 0 then 0.825 else 0.503)
+	local pull, hook = pw * gear / (gear + d.shift), mu * G * (if d.awdF > 0 then 0.825 else 0.503)
 	local v = T:speedProfile(Ai.lineFor(T).k, { ay = mu * G * 1.058, brake = G * min(mu * 0.505, d.brake * 0.5), top = d.top, acc = function(v)
 		return min(hook, max(0.3, (pull / max(v, 6) - d.drag * v * v * 2.33) / d.kg))
 	end })

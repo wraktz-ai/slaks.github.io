@@ -99,7 +99,7 @@ end
 
 -- Builds a rival's car up to a target rating, then dresses it.
 local KEYS = { "engine", "turbo", "ecu", "gearbox", "weight", "tyres", "susp", "brakes", "diff" }
-local RIMSET = { "stock", "stock", "m:ae86", "m:s15", "m:r34", "m:rx7", "m:supra", "m:m3", "m:c8", "m:gt3", "m:hellcat", "m:f40", "m:huracan", "m:p720", "m:mx5", "m:e30", "m:s30", "m:nsx", "m:delta", "m:gt3rs" }
+local RIMSET = { "stock", "stock", "m:ae86", "m:s15", "m:r34", "m:rx7", "m:supra", "m:m3", "m:c8", "m:gt3", "m:hellcat", "m:f40", "m:huracan", "m:p720" }
 local SPONSORS = 10
 function Career.rivalSetup(def, target: number, seed: number, look)
 	local r, s, L = rng(seed * 7919 + #def.id * 31 + 11), Career.stockSetup(def), look or {}
@@ -153,24 +153,22 @@ end
 -- Picks cars whose stock rating sits just under the target.
 local stock: { [string]: number } = {}
 function Career.rivals(n: number, target: number, seed: number, skill: number)
-	local r, all, pool, names, out = rng(seed * 131 + 7), {}, {}, table.clone(S.NAMES), {}
+	local r, pool, names, out = rng(seed * 131 + 7), {}, table.clone(S.NAMES), {}
 	for i, d in CARS do
 		if d.lux then
 			continue
 		end
 		stock[d.id] = stock[d.id] or rating(d, { parts = {}, tune = Physics.defaultTune() })
-		table.insert(all, { d = d, k = stock[d.id], i = i })
-	end
-	table.sort(all, function(a, b)
-		return if a.k == b.k then a.i < b.i else a.k > b.k
-	end)
-	for _, c in all do
-		if c.k <= target + 12 and c.k > target - 260 and #pool < 10 then
-			table.insert(pool, c)
+		local k = stock[d.id]
+		if k <= target + 12 and k > target - 260 then
+			table.insert(pool, { d = d, k = k, i = i })
 		end
 	end
-	if #pool == 0 then
-		pool = { all[#all - 1], all[#all] }
+	table.sort(pool, function(a, b)
+		return if a.k == b.k then a.i < b.i else a.k > b.k
+	end)
+	while #pool > 7 do
+		table.remove(pool)
 	end
 	local left = table.clone(pool)
 	for i = 1, n do

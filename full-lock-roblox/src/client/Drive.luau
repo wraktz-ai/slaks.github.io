@@ -811,10 +811,9 @@ function Drive:camera(dt: number)
 	end
 	self.fov = if dt > 0 then damp(self.fov or fov, fov, 5, dt) else fov
 	-- with a results sheet open the car moves into the free part of the screen
-	local open = if self.state == "hold" or self.held or (self.state == "done" and self.told) then 1 else 0
-	self.sheet = if self.held then open else damp(self.sheet or 0, open, 5, dt)
+	self.sheet = damp(self.sheet or 0, if self.state == "hold" or (self.state == "done" and self.told) then 1 else 0, 5, dt)
 	if self.sheet > 0.01 then
-		cf *= CFrame.Angles(0, -0.24 * self.sheet, 0)
+		cf *= CFrame.Angles(0, -0.2 * self.sheet, 0)
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.CFrame, cam.Focus, cam.FieldOfView = cf, CFrame.new(gx * S, gy * S, gz * S), clamp(self.fov, 20, 110)

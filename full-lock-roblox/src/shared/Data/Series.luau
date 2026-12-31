@@ -7,6 +7,7 @@ return {
 			id = "lot",
 			pace = 0.8,
 			name = "Lot Rats",
+			jp = "駐車場",
 			track = "park",
 			blurb = "Cones, cheap tyres and no witnesses.",
 			boss = {
@@ -26,6 +27,7 @@ return {
 			id = "minami",
 			pace = 0.84,
 			name = "Minami Cup",
+			jp = "ミナミ杯",
 			track = "minami",
 			blurb = "Your first real circuit. Kerbs, crowds and a stopwatch.",
 			boss = {
@@ -52,6 +54,7 @@ return {
 			id = "sakura",
 			pace = 0.86,
 			name = "Sakura Touge",
+			jp = "桜峠",
 			track = "sakura",
 			blurb = "A mountain pass at dawn. The guardrail does not forgive.",
 			boss = {
@@ -71,6 +74,7 @@ return {
 			id = "harbor",
 			pace = 0.87,
 			name = "Harbor Nights",
+			jp = "港の夜",
 			track = "harbor",
 			blurb = "Containers on both sides. No runoff at all.",
 			boss = {
@@ -97,6 +101,7 @@ return {
 			id = "neon",
 			pace = 0.88,
 			name = "Neon Expressway",
+			jp = "首都高",
 			track = "neon",
 			blurb = "Raised road, tall towers, very long straights.",
 			boss = {
@@ -116,7 +121,7 @@ return {
 				},
 			},
 			ev = {
-				{ name = "After Hours", kind = "race", laps = 2, n = 5, r = 490, pay = 28000 },
+				{ name = "Midnight Club", kind = "race", laps = 2, n = 5, r = 490, pay = 28000 },
 				{ name = "Last Train Home", kind = "time", laps = 2, r = 510, pay = 30000 },
 				{ name = "Light Trails", kind = "drift", r = 525, pay = 33000 },
 				{ name = "Kage", kind = "race", boss = 1, laps = 2, n = 1, r = 545, skill = 0.72, pay = 48000 },
@@ -126,6 +131,7 @@ return {
 			id = "canyon",
 			pace = 0.83,
 			name = "Canyon Run",
+			jp = "大峡谷",
 			track = "canyon",
 			blurb = "Desert heat, big power and bigger drops.",
 			boss = {
@@ -152,6 +158,7 @@ return {
 			id = "snow",
 			pace = 0.7,
 			name = "Snow King",
+			jp = "雪の王",
 			track = "snow",
 			blurb = "Half the grip. Twice the angle.",
 			boss = {
@@ -171,12 +178,13 @@ return {
 			id = "final",
 			pace = 0.8,
 			name = "Full Lock",
+			jp = "全開",
 			track = "neon",
 			blurb = "Four nights. Four roads. One of you goes home with both keys.",
 			boss = {
 				name = "Zero",
 				car = "svj",
-				line = "Win, and the keys are yours.",
+				line = "Win, and the bull is yours.",
 				look = {
 					design = "endurance",
 					colors = { "#14151a", "#e0102c", "#ff7a00", "#ffffff" },
@@ -213,6 +221,7 @@ return {
 			id = "drag",
 			side = 1,
 			name = "Strip Kings",
+			jp = "ゼロヨン",
 			track = "strip",
 			blurb = "Ten names on a wall. Beat one and yours moves up.",
 			boss = {
@@ -374,13 +383,13 @@ return {
 		snow = { 20, 45, 80 },
 	} :: any,
 	KINDS = {
-		race = { name = "Race", icon = "flag" },
-		drift = { name = "Drift run", icon = "wheel" },
-		tandem = { name = "Tandem", icon = "swap" },
-		time = { name = "Time attack", icon = "clock" },
-		drag = { name = "Drag", icon = "bolt" },
-		free = { name = "Free run", icon = "car" },
-		meet = { name = "Car meet", icon = "car" },
+		race = { name = "Race", jp = "勝負", icon = "flag" },
+		drift = { name = "Drift Run", jp = "単走", icon = "wheel" },
+		tandem = { name = "Tandem", jp = "追走", icon = "swap" },
+		time = { name = "Time Attack", jp = "計時", icon = "clock" },
+		drag = { name = "Drag", jp = "ゼロヨン", icon = "bolt" },
+		free = { name = "Free Run", jp = "自由", icon = "car" },
+		meet = { name = "Car meet", jp = "集会", icon = "car" },
 	} :: any,
 	PAR = {
 		{ 264, 16.5 },

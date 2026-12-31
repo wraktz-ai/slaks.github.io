@@ -61,7 +61,7 @@ function Racer:plan()
 		brake = mu * G * lerp(0.55, 0.82, sk),
 		top = d.top,
 		acc = function(v)
-			return min(mu * G * (if d.awdF == 1 then 0.5 elseif d.awdF ~= 0 then 0.9 else 0.55), max(0.3, (d.hp * 745.7 * 0.8 / max(v, 6) - d.drag * v * v) / d.kg))
+			return min(mu * G * (if d.awdF ~= 0 then 0.9 else 0.55), max(0.3, (d.hp * 745.7 * 0.8 / max(v, 6) - d.drag * v * v) / d.kg))
 		end,
 	})
 end

@@ -79,7 +79,7 @@ local function derive(def, setup: Setup?, drift: boolean?)
 		a = def.WB * (1 - bal), b = def.WB * bal, WB = def.WB, h = 0.46 + (def.H - 1.2) * 0.3 - (st.height or 0) * 0.5, L = def.L, W = def.W, FO = def.FO,
 		mu = mu, muF = muF * (1 + t.bal * 0.03), muR = muR * (1 - t.bal * 0.03), lock = rad(LOCK[lv("angle") + 1]), drag = hp * 745.7 * 0.86 / top ^ 3, downF = 0.25 + frontAero, downR = 0.3 + wing,
 		shift = SHIFT[lv("gearbox") + 1], brake = (if drift then 1.0 else 1.1) + lv("brakes") * 0.16, bias = 0.6 + t.bias * 0.08, diff = lv("diff"), susp = lv("susp"),
-		nitro = NITRO[lv("nitro") + 1], nosHp = NOSHP[lv("nitro") + 1], steer = t.steer, drift = not not drift, awdF = if sp.drive == "AWD" then (if drift then 0.05 else 0.38) elseif sp.drive == "FWD" and not drift then 1 else 0, stiff = lv("susp") / 3, spin = 1.14 + 0.3 * clamp(hp / kg / 0.42, 0, 1) + 0.02 * lv("diff"),
+		nitro = NITRO[lv("nitro") + 1], nosHp = NOSHP[lv("nitro") + 1], steer = t.steer, drift = not not drift, awdF = if sp.drive == "AWD" then (if drift then 0.05 else 0.38) else 0, stiff = lv("susp") / 3, spin = 1.14 + 0.3 * clamp(hp / kg / 0.42, 0, 1) + 0.02 * lv("diff"),
 	}
 end
 Physics.derive = derive
@@ -88,8 +88,7 @@ Physics.derive = derive
 function Physics.rating(def, setup: Setup?): number
 	local d = derive(def, setup)
 	local pw = d.hp / d.kg * 1000
-	-- pulling with the steered wheels costs two per cent of a lap
-	return floor(clamp((100 + 260 * log(1 + pw / 130) + (d.mu - 1) * 520 + (d.brake - 1.1) * 90 + (d.downF + d.downR - 0.55) * 28 + (if d.drive == "AWD" then 18 else 0) + d.nosHp * 0.12) * (if d.drive == "FWD" then 0.9 else 1), 100, 999) + 0.5)
+	return floor(clamp(100 + 260 * log(1 + pw / 130) + (d.mu - 1) * 520 + (d.brake - 1.1) * 90 + (d.downF + d.downR - 0.55) * 28 + (if d.drive == "AWD" then 18 else 0) + d.nosHp * 0.12, 100, 999) + 0.5)
 end
 function Physics.klass(r: number): string
 	local c = "D"
@@ -323,9 +322,9 @@ function Car:step(dt_: number?)
 	-- ---- wheels ----
 	local kpR, apR, fallR, fallF, kpF = if drift then 0.17 else 0.13, if drift then 0.165 else 0.135, if drift then 0.1 elseif S then 0.34 else 0.16, 0.1, 0.13
 	local Me, brakeF, LX = 0.16 * (if d.nm > 700 then 1.8 else 1) * k * k * (if hand or (free and sliding == 0) then 0 else 1), m * G * d.brake * 1.05 * brk, if drift then 1 else 1.16
-	local wf = spinUp(self.wf, drive * awdF, brakeF * d.bias + (if awdF == 1 then engBrake else 0) + 30, vlf, vtf, NF, muF, kpF, apF, fallF, 30 + Me * awdF, not o.abs, LX, dt)
-	local wr = spinUp(self.wr, drive * (1 - awdF), brakeF * (1 - d.bias) + (if awdF == 1 then 0 else engBrake) + (if hand then m * 26 else 0) + 30, vlr, vtr, NR, muR, kpR, apR, fallR, 34 + Me * (1 - awdF), hand or not o.abs, LX, dt)
-	if awdF ~= 0 and awdF < 1 and not hand and brk == 0 then
+	local wf = spinUp(self.wf, drive * awdF, brakeF * d.bias + 30, vlf, vtf, NF, muF, kpF, apF, fallF, 30 + Me * awdF, not o.abs, LX, dt)
+	local wr = spinUp(self.wr, drive * (1 - awdF), brakeF * (1 - d.bias) + engBrake + (if hand then m * 26 else 0) + 30, vlr, vtr, NR, muR, kpR, apR, fallR, 34 + Me * (1 - awdF), hand or not o.abs, LX, dt)
+	if awdF ~= 0 and not hand and brk == 0 then
 		local c = (wr - wf) * dt * 6 * awdF
 		wf += c
 		wr -= c * 0.5
@@ -539,8 +538,8 @@ local function overlap(a: Box, b: Box): (number?, number, number, number, number
 end
 -- Pushes two overlapping cars apart. Returns how hard they met.
 function Physics.collide(A, B): number
-	local dx, dz, r = B.x - A.x, B.z - A.z, (A.d.L + B.d.L) / 2 + 1
-	if dx * dx + dz * dz > max(30, r * r) then
+	local dx, dz = B.x - A.x, B.z - A.z
+	if dx * dx + dz * dz > 30 then
 		return 0
 	end
 	local d, nx, nz, px, pz = overlap(boxOf(A), boxOf(B))
@@ -583,7 +582,7 @@ function Physics.sprint(def, setup: Setup?): number
 end
 function Physics.stats(def, setup: Setup?)
 	local d = derive(def, setup)
-	return { power = d.hp, weight = d.kg - 75, top = d.top * 3.6, zero = Physics.sprint(def, setup), grip = d.mu, lock = deg(d.lock), rating = Physics.rating(def, setup), brake = d.brake, nm = d.nm, drift = clamp((d.lock / rad(62)) * 55 + clamp(d.hp / d.kg / 0.35, 0, 1) * 30 + d.diff * 5 + (if d.drive == "AWD" then -12 elseif d.drive == "FWD" then -20 else 0) + (if d.bal > 0.48 then 5 else 0), 5, 100) }
+	return { power = d.hp, weight = d.kg - 75, top = d.top * 3.6, zero = Physics.sprint(def, setup), grip = d.mu, lock = deg(d.lock), rating = Physics.rating(def, setup), brake = d.brake, nm = d.nm, drift = clamp((d.lock / rad(62)) * 55 + clamp(d.hp / d.kg / 0.35, 0, 1) * 30 + d.diff * 5 + (if d.drive == "AWD" then -12 else 0) + (if d.bal > 0.48 then 5 else 0), 5, 100) }
 end
 
 return Physics
