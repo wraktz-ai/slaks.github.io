@@ -6,7 +6,6 @@ return {
 		{
 			id = "park",
 			name = "Drift Park",
-			jp = "練習場",
 			place = "Practice lot, Fukushima",
 			kind = "Practice",
 			env = "park",
@@ -20,7 +19,6 @@ return {
 		{
 			id = "minami",
 			name = "Minami Circuit",
-			jp = "南コース",
 			place = "Mountain circuit, Japan",
 			kind = "Circuit",
 			env = "day",
@@ -51,7 +49,6 @@ return {
 		{
 			id = "sakura",
 			name = "Sakura Pass",
-			jp = "桜峠",
 			place = "Touge, Gunma",
 			kind = "Touge",
 			env = "sakura",
@@ -92,7 +89,6 @@ return {
 		{
 			id = "harbor",
 			name = "Harbor Nights",
-			jp = "港湾",
 			place = "Container docks, Yokohama",
 			kind = "Street",
 			env = "harbor",
@@ -131,7 +127,6 @@ return {
 		{
 			id = "neon",
 			name = "Neon City",
-			jp = "都心環状",
 			place = "Expressway loop, Tokyo",
 			kind = "Street",
 			env = "neon",
@@ -164,7 +159,6 @@ return {
 		{
 			id = "canyon",
 			name = "Mojave Canyon",
-			jp = "砂漠",
 			place = "Desert highway, California",
 			kind = "Highway",
 			env = "canyon",
@@ -197,7 +191,6 @@ return {
 		{
 			id = "snow",
 			name = "Hokkaido Snow",
-			jp = "北海道",
 			place = "Snow pass, Hokkaido",
 			kind = "Snow",
 			env = "snow",
@@ -230,7 +223,6 @@ return {
 	STRIP = {
 		id = "strip",
 		name = "Kaminari Dragway",
-		jp = "ゼロヨン",
 		place = "Dead-straight quarter mile, Ibaraki",
 		kind = "Drag strip",
 		env = "strip",
@@ -244,7 +236,6 @@ return {
 	MEET = {
 		id = "meet",
 		name = "Kaminari Parking",
-		jp = "雷PA",
 		place = "Rest area under the bay expressway, Yokohama",
 		kind = "Car meet",
 		env = "meet",

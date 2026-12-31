@@ -544,7 +544,7 @@ function DragRun:camera(dt: number)
 		eye += Vector3.new(sin(n * 71), sin(n * 83 + 2) * 0.7, 0) * sh
 	end
 	self.fov = if dt > 0 then damp(self.fov or fov, fov, 4, dt) else fov
-	self.sheet = damp(self.sheet or 0, if self.told then 1 else 0, 5, dt)
+	self.sheet = if self.held then 1 else damp(self.sheet or 0, if self.told then 1 else 0, 5, dt)
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.CFrame = CFrame.lookAt(eye * S, (self.cl + rel) * S) * CFrame.Angles(0, -0.2 * self.sheet, 0)
 	cam.Focus, cam.FieldOfView = CFrame.new(gx * S, 0, gz * S), clamp(self.fov, 20, 110)
