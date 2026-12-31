@@ -114,7 +114,25 @@ export class Crash {
   // What is broken, in shares, for the plan of the car on the display. Wheels: 0 fine, 1 bent or flat, 2 gone. stuck: it will not get anywhere on its own.
   status(e) {
     const { soft: s, wreck: w } = e; if (!s || !w) return null; const F = s.F, Q = w.Q, end = (r, m) => clamp(r.reduce((a, i) => a + Q[i * 3 + 2] * m, 0) / r.length / 0.75, 0, 1), side = (m) => { let v = 0; for (let i = 0; i < F.n; i++) if (F.zone[i] === 2 && s.P0[i * 3] * m > F.W2 * 0.75) v = Math.max(v, -Q[i * 3] * m); return clamp(v / 0.4, 0, 1); };
-    const wheels = s.hub.map((h, k) => (h.off ? 2 : h.flat || (e.view.bent?.[k]?.m ?? 0) > 0.07 ? 1 : 0)), H = e.car.hurt, d = { f: end(F.ring[0], -1), b: end(F.ring[F.NR - 1], 1), l: side(1), r: side(-1), engine: H ? Math.max(1 - H.power, H.leak * 0.5) : 0, wheels }; d.worst = Math.max(d.f, d.b, d.l, d.r, d.engine, ...wheels); d.stuck = !!(H && H.power < 0.05) || wheels.filter((k) => k === 2).length > 1 || !!(s.on && e.tilt < 0.35 && Math.hypot(...s.v) < 1.5); return d;
+    const wheels = s.hub.map((h, k) => (h.off ? 2 : h.flat || (e.view.bent?.[k]?.m ?? 0) > 0.07 ? 1 : 0)), H = e.car.hurt, Z = (F.sets ??= this.sets(F)), bent = (L, k) => L.reduce((a, i) => a + s.S[i], 0) / L.length / k, most = (a, b) => clamp(Math.max(a, b), 0, 1), d = { f: most(end(F.ring[0], -1), bent(Z.nose, 0.4)), b: most(end(F.ring[F.NR - 1], 1), bent(Z.tail, 0.4)), l: most(side(1), bent(Z.left, 0.5)), r: most(side(-1), bent(Z.right, 0.5)), engine: H ? Math.max(1 - H.power, H.leak * 0.5) : 0, wheels }; d.worst = Math.max(d.f, d.b, d.l, d.r, d.engine, ...wheels); d.stuck = !!(H && H.power < 0.05) || wheels.filter((k) => k === 2).length > 1 || !!(s.on && e.tilt < 0.35 && Math.hypot(...s.v) < 1.5); return d;
+  }
+
+  // ---------- damage for the other players ----------
+  // The state of a car in a few hundred letters: how far each point of the small skeleton has moved, and what is gone, open, dark or flat. '' for a sound car.
+  pack(e) {
+    const { soft: s, wreck: w } = e; if (!s || !w.on || !(w.worst > 0.02 || w.gone)) return ''; const f = frame(e.view.d, e.def, e.view.pr, false), n = f.n, m = Math.ceil(n / 8), P = f.P, o = [0, 0, 0, 0], B = new Uint8Array(6 + m + n * 4); let gone = 0, open = 0, k = 6 + m;
+    for (const [i, p] of e.loose) if (i < 10) { if (p.off) gone |= 1 << (i - 1); else open |= 1 << (i - 1); } B[0] = 1; B[1] = gone; B[2] = gone >> 8 | w.lit.reduce((a, on, i) => a | (on ? 0 : 1 << (4 + i)), 0); B[3] = open; B[4] = w.panes.reduce((a, v, i) => a | (v >= 1.9 ? 2 : v > 0 ? 1 : 0) << (i * 2), 0); B[5] = s.hub.reduce((a, h, i) => a | (h.off ? 1 << i : 0) | (h.flat ? 16 << i : 0), 0);
+    for (let i = 0; i < n; i++) { const h = f.hubs.indexOf(i); if (h >= 0) { const j = s.hub[h].h; o[0] = w.Q[j]; o[1] = w.Q[j + 1]; o[2] = w.Q[j + 2]; o[3] = 0; } else w.at(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], o); const v = [o[0], o[1], o[2]].map((x) => clamp(Math.round(x * 90), -127, 127)), d = Math.round(clamp(o[3], 0, 1) * 255); if (!v[0] && !v[1] && !v[2] && d < 8) continue; B[6 + (i >> 3)] |= 1 << (i & 7); B[k] = v[0]; B[k + 1] = v[1]; B[k + 2] = v[2]; B[k + 3] = d; k += 4; }
+    return btoa(String.fromCharCode(...B.subarray(0, k)));
+  }
+  // Puts such a state on somebody else's car. It comes from outside, so anything that does not add up is left alone.
+  dress(e, t) {
+    if (!this.level || (e.worn ?? '') === t) return; if (!t) { e.worn = ''; this.mend(e); return; } let B; try { B = Uint8Array.from(atob(t), (x) => x.charCodeAt(0)); } catch { return; }
+    const f = frame(e.view.d, e.def, e.view.pr, false), n = f.n, m = Math.ceil(n / 8); if (B[0] !== 1 || B.length < 6 + m) return; const on = (i) => i < n && B[6 + (i >> 3)] >> (i & 7) & 1; let c = 0; for (let i = 0; i < n; i++) c += on(i); if (B.length !== 6 + m + c * 4) return;
+    const s = this.equip(e), w = e.wreck; if (s.n !== n || s.on) return; const had = new Set(e.loose.keys()); this.mend(e); e.worn = t; w.show(true); let j = 6 + m; for (let i = 0; i < n; i++) if (on(i)) { for (let a = 0; a < 3; a++) s.P[i * 3 + a] = s.P0[i * 3 + a] + (B[j + a] << 24 >> 24) / 90; s.S[i] = B[j + 3] / 255 * 0.3; j += 4; }
+    w.update(s); s.dressed = true; const gone = B[1] | (B[2] & 1) << 8; for (let k = 1; k < 10; k++) if (gone >> (k - 1) & 1) { w.hide(k); e.loose.set(k, { off: true, free() {} }); } else if (B[3] >> (k - 1) & 1) this.hang(e, k);
+    for (let k = 0; k < 4; k++) { if (B[2] >> (4 + k) & 1) { w.lampOut(k); this.dim(e, k); } const g = B[4] >> (k * 2) & 3, h = s.hub[k]; if (g) w.crack(k, g > 1 ? 2 : 1.4, ...(f.reg.pane ??= this.panes(e))[k]); if (B[5] >> (4 + k) & 1) h.flat = 0.045; if (B[5] >> k & 1) { h.off = true; const x = e.view.wheel?.(k); e.loose.set(20 + k, { off: true, free() { if (x) e.view.wheelFree?.(x); } }); } }
+    e.view.bent = this.stance(e); this.outline(e); e.att = null; return [...e.loose.keys()].some((k) => !had.has(k));
   }
 
   // ---------- what breaks ----------

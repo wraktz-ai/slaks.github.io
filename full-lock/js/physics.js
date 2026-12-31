@@ -40,17 +40,17 @@ for (const k in ENGINES) { ENGINES[k].id = k; ENGINES[k].voice ??= k; }
 export const SWAPS = { SR20: 9000, '13B': 14000, '2JZ': 24000, RB26: 26000, COYOTE: 28000, HEMI: 60000, N74: 95000, V10: 110000, V12: 160000 };
 
 export const PARTS = {
-  engine: { name: 'Engine', jp: 'エンジン', fx: 'Power', cost: 0.05, base: 900, lv: ['Stock', 'Cams + Head', 'Forged Internals', 'Stroker', 'Full Race'] },
-  turbo: { name: 'Turbo', jp: 'ターボ', fx: 'Power, boost lag', cost: 0.06, base: 1400, lv: ['Stock', 'Bigger Turbo', 'Big Single', 'Anti-lag Monster'] },
-  ecu: { name: 'ECU + Exhaust', jp: '排気', fx: 'Power, louder', cost: 0.022, base: 450, lv: ['Stock', 'Cat-back', 'Straight Pipe', 'Race Map'] },
-  gearbox: { name: 'Gearbox', jp: '変速機', fx: 'Shift speed', cost: 0.025, base: 600, lv: ['Stock', 'Short Shift', 'Dogbox', 'Sequential'] },
-  weight: { name: 'Weight Cut', jp: '軽量化', fx: 'Lighter, faster changes', cost: 0.035, base: 700, lv: ['Stock', 'Strip Interior', 'Carbon Panels', 'Full Shell + Cage'] },
-  tyres: { name: 'Tyres', jp: 'タイヤ', fx: 'Grip', cost: 0.03, base: 500, lv: ['Street', 'Sport', 'Semi-slick', 'Slick', 'Race Slick'] },
-  susp: { name: 'Suspension', jp: '足回り', fx: 'Grip, less body roll', cost: 0.028, base: 650, lv: ['Stock', 'Springs', 'Coilovers', 'Pro Coilovers'] },
-  brakes: { name: 'Brakes', jp: 'ブレーキ', fx: 'Stopping power', cost: 0.02, base: 400, lv: ['Stock', 'Pads', 'Big Brake Kit', 'Carbon'] },
-  angle: { name: 'Steering Angle Kit', jp: '切れ角', fx: 'More drift angle', cost: 0.02, base: 800, lv: ['Stock 40°', '47°', '54°', 'Full Lock 62°'] },
-  diff: { name: 'Differential', jp: 'デフ', fx: 'Traction, easier slides', cost: 0.025, base: 600, lv: ['Stock', '1.5-way', '2-way', 'Welded'] },
-  nitro: { name: 'Nitro', jp: 'ニトロ', fx: 'Boost button', cost: 0.03, base: 900, lv: ['None', '50 Shot', '100 Shot', '200 Shot'] },
+  engine: { name: 'Engine', fx: 'Power', cost: 0.05, base: 900, lv: ['Stock', 'Cams + Head', 'Forged Internals', 'Stroker', 'Full Race'] },
+  turbo: { name: 'Turbo', fx: 'Power, boost lag', cost: 0.06, base: 1400, lv: ['Stock', 'Bigger Turbo', 'Big Single', 'Anti-lag Monster'] },
+  ecu: { name: 'ECU + Exhaust', fx: 'Power, louder', cost: 0.022, base: 450, lv: ['Stock', 'Cat-back', 'Straight Pipe', 'Race Map'] },
+  gearbox: { name: 'Gearbox', fx: 'Shift speed', cost: 0.025, base: 600, lv: ['Stock', 'Short Shift', 'Dogbox', 'Sequential'] },
+  weight: { name: 'Weight Cut', fx: 'Lighter, faster changes', cost: 0.035, base: 700, lv: ['Stock', 'Strip Interior', 'Carbon Panels', 'Full Shell + Cage'] },
+  tyres: { name: 'Tyres', fx: 'Grip', cost: 0.03, base: 500, lv: ['Street', 'Sport', 'Semi-slick', 'Slick', 'Race Slick'] },
+  susp: { name: 'Suspension', fx: 'Grip, less body roll', cost: 0.028, base: 650, lv: ['Stock', 'Springs', 'Coilovers', 'Pro Coilovers'] },
+  brakes: { name: 'Brakes', fx: 'Stopping power', cost: 0.02, base: 400, lv: ['Stock', 'Pads', 'Big Brake Kit', 'Carbon'] },
+  angle: { name: 'Steering Angle Kit', fx: 'More drift angle', cost: 0.02, base: 800, lv: ['Stock 40°', '47°', '54°', 'Full Lock 62°'] },
+  diff: { name: 'Differential', fx: 'Traction, easier slides', cost: 0.025, base: 600, lv: ['Stock', '1.5-way', '2-way', 'Welded'] },
+  nitro: { name: 'Nitro', fx: 'Boost button', cost: 0.03, base: 900, lv: ['None', '50 Shot', '100 Shot', '200 Shot'] },
 };
 export const partPrice = (def, key, lv) => { const p = PARTS[key]; return Math.round((p.base + p.cost * Math.min(def.price, 400000)) * [0, 1, 2.1, 3.8, 6.2][lv] / 50) * 50; };
 export const defaultTune = () => ({ gear: 0, bal: 0, bias: 0, steer: 0.5, boost: 0.5 });

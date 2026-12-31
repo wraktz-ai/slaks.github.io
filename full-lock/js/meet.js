@@ -30,7 +30,7 @@ export class MeetSession extends Session {
   join(e) { this.others.push(e); this.moving.push(e); }
   // Takes a car away for good.
   drop(e) { for (const L of [this.others, this.moving]) { const i = L.indexOf(e); if (i >= 0) L.splice(i, 1); } if (this.eye?.e === e) this.look(null); this.quiet(e); this.scrap(e); if (this.near === e) { this.near = null; this.hud.card(null); } this.hud.gone(e); this.met.delete(e); }
-  scrap(e) { this.hush1(e); if (e.rich) e.lite.dispose(); if (e.tagS) { e.tagS.material.map.dispose(); e.tagS.material.dispose(); } e.view.group.removeFromParent(); e.view.dispose(); }
+  scrap(e) { this.hush1(e); if (e.rich) e.lite.dispose(); if (e.tagS) { e.tagS.material.map.dispose(); e.tagS.material.dispose(); } if (e.soft) this.crash?.forget(e); e.view.group.removeFromParent(); e.view.dispose(); }
   // No engine, horn or words from a car that is not here right now.
   quiet(e) { this.toot(e, false); this.hush1(e); const v = this.rv?.get(e); if (v) { v.stop(); this.app.snd.engines.delete(v); this.rv.delete(e); } }
   toot(e, on) { if (!on && !e.horn) return; e.horn = on; const d = this.dist(e); this.app.snd.horn(e, on, e.def, 0.9 / (1 + d * d / 260), clamp(-((e.car.x - this.camP.x) * Math.cos(this.camA) - (e.car.z - this.camP.z) * Math.sin(this.camA)) / Math.max(5, d), -0.8, 0.8)); }

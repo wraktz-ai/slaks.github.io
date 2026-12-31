@@ -4,9 +4,9 @@ import { Session } from './session.js';
 import { DragSession } from './dragrace.js';
 import { MARKS } from './drag.js';
 import { Racer } from './ai.js';
-import { HZ } from './net.js';
+import { HZ, Net } from './net.js';
 import { how } from './wire.js';
-import { FLAG, GEAR, numbers, ride } from './ride.js';
+import { FLAG, GEAR, numbers, ride, tumble } from './ride.js';
 import { DT } from './physics.js';
 import { clamp, damp, wrapPi } from './util.js';
 
@@ -14,7 +14,7 @@ const R = Math.round, PH = ['box', 'roll', 'line', 'run', 'stop'], LATE = 0.45, 
 
 // What both kinds of race have in common: saying we are ready, sending our own car, and noticing that the other one has gone.
 const Online = (Base) => class extends Base {
-  constructor(app, cfg) { super(app, cfg); this.online = true; this.D = cfg.duel; this.net = app.net; this.D.feed = (f, now) => this.feed(f, now); }
+  constructor(app, cfg) { super(app, cfg); this.online = true; this.D = cfg.duel; this.net = app.net; this.D.feed = (f, now) => this.feed(f, now); this.D.wear = (t) => { if (this.foe) this.crash?.dress(this.foe, t); }; }
   get foe() { return this.others[0]; }
   // The other one's real time came in after the result was shown.
   fresh() { const u = this.app.ui; if (u.cur?.name === 'results') u.refresh(); }
@@ -23,7 +23,7 @@ const Online = (Base) => class extends Base {
     const now = performance.now(), gap = now - (this.fr ?? now); this.fr = now; if (gap > 2500) { this.heard = Math.max(this.heard ?? 0, now); if (gap > SILENT * 0.7) this.slept = now; }
     if (!this.ready) { this.ready = true; this.heard = now + 38000; this.net.tell({ rd: 1 }); } if (this.D.their?.rd && !this.both) { this.both = true; this.heard = Math.max(now, Math.min(this.heard, now + 8000)); }
     if (this.gone1 && !this.D.their?.f && this.state !== 'done') { if (this.bye == null) { const late = now - (this.slept ?? -1e9) < 5000; this.won = this.both && !late; this.bye = 0; this.hud.shout(this.won ? 'YOU WIN' : 'NO RACE', this.won ? 'win' : 'sm'); this.hud.say(late ? 'You were away for too long' : this.both ? `${this.foe.name} has gone` : `${this.foe.name} did not make it`, 9); } if ((this.bye += dt) > 2.4) { this.app.walkover(this.won); return; } }
-    super.frame(dt, H); if (now - (this.sentAt ?? 0) >= 1000 / HZ[how()] - 4) { this.sentAt = now; this.net.send(this.packet()); } this.settle();
+    super.frame(dt, H); if (now - (this.sentAt ?? 0) >= 1000 / HZ[how()] - 4) { this.sentAt = now; this.net.send(this.packet()); } this.net.wear(this); this.settle();
   }
 };
 
@@ -44,15 +44,15 @@ export class RaceDuel extends Online(Session) {
   }
 
   // ---------- the other car ----------
-  packet() { const f = this.net.state(this); f[0] = 1; f[1] = R(this.now); f.push(this.me.lap); return f; }
+  packet() { const f = this.net.state(this); f[0] = 1; f[1] = R(this.now); f.splice(12, 0, this.me.lap); return f; }
   feed(f, now) {
-    if (!numbers(f, 13, 13)) return; const F0 = this.far, t = f[1]; if (F0 && t <= F0.t) return; this.heard = now; const F = { t, x: clamp(f[2] / 100, -5000, 5000), z: clamp(f[3] / 100, -5000, 5000), psi: f[4] / 1000, vx: clamp(f[5] / 100, -60, 130), vy: clamp(f[6] / 100, -60, 60), r: clamp(f[7] / 1000, -9, 9), d: clamp(f[8] / 100, -1.2, 1.2), rpm: clamp(f[9] * 20, 0, 12000), slip: clamp(f[10] / 10, 0, 40), f: f[11], lap: clamp(R(f[12]), -2, 99), ax: 0 };
+    if (!numbers(f, 13, 18)) return; const F0 = this.far, t = f[1]; if (F0 && t <= F0.t) return; this.heard = now; const F = { t, x: clamp(f[2] / 100, -5000, 5000), z: clamp(f[3] / 100, -5000, 5000), psi: f[4] / 1000, vx: clamp(f[5] / 100, -60, 130), vy: clamp(f[6] / 100, -60, 60), r: clamp(f[7] / 1000, -9, 9), d: clamp(f[8] / 100, -1.2, 1.2), rpm: clamp(f[9] * 20, 0, 12000), slip: clamp(f[10] / 10, 0, 40), f: f[11], lap: clamp(R(f[12]), -2, 99), up: Net.up(f, 13), ax: 0 };
     if (F0 && t - F0.t > 20 && t - F0.t < 400) F.ax = clamp((F.vx - F0.vx) / (t - F0.t) * 1000, -14, 12); this.far = F; if (!F0) return; const at = this.now, a = this.guess(F0, at), b = this.guess(F, at), e = this.err, d = [a[0] + e[0] - b[0], a[1] + e[1] - b[1], wrapPi(a[2] + e[2] - b[2])]; this.err = Math.hypot(d[0], d[1]) < 9 ? d : [0, 0, 0];
   }
   // Where it is at this moment of the race, going on (or back a little) from its last message.
   guess(F, at) { const s = clamp((at - F.t) / 1000, -0.3, LATE), a = F.psi + F.r * s / 2, v = F.vx + F.ax * s / 2, S = Math.sin(a), C = Math.cos(a); return [F.x + (S * v + C * F.vy) * s, F.z + (C * v - S * F.vy) * s, F.psi + F.r * s, F.vx + F.ax * s]; }
   show(dt, u) {
-    const o = this.foe, c = o.car, F = this.far, T = this.track; if (!F) return; const k = Math.exp(-7 * dt), e = this.err = this.err.map((v) => v * k), [x, z, psi, vx] = this.guess(F, this.now + (u - 1) * DT * 1000); ride(c, x + e[0], z + e[1], psi + e[2], { ...F, vx }, dt); T.locate(c.x, c.z, o.q); c.off = Math.abs(o.q.lat) > o.q.hw + 0.9 && T.def.off < 0.9; this.track1(o); if (o.q.s > T.len * 0.3 && o.q.s < T.len * 0.7) { o.lap = F.lap; o.prog = o.lap * T.len + o.q.s; }
+    const o = this.foe, c = o.car, F = this.far, T = this.track; if (!F) return; const k = Math.exp(-7 * dt), e = this.err = this.err.map((v) => v * k), [x, z, psi, vx] = this.guess(F, this.now + (u - 1) * DT * 1000); ride(c, x + e[0], z + e[1], psi + e[2], { ...F, vx }, dt); tumble(o, F.up); T.locate(c.x, c.z, o.q); c.off = Math.abs(o.q.lat) > o.q.hw + 0.9 && T.def.off < 0.9; this.track1(o); if (o.q.s > T.len * 0.3 && o.q.s < T.len * 0.7) { o.lap = F.lap; o.prog = o.lap * T.len + o.q.s; }
   }
 
   // ---------- who won ----------

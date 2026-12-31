@@ -32,7 +32,7 @@ class LinkWire {
   // k and b count the slow and the fast states, c names the car, w says that we are missing somebody's car. Nobody is asked for long: their page may be asleep.
   put() {
     const { room, lot, k, c, s, b, f, until, lack } = this, now = performance.now(); if (this.shut || !s) return; let w = null; for (const t of lack.values()) if (now - t < 8000) w = 1;
-    room.presence({ lot, k, c, w, s: now < until ? s : { ...s, l: 0 }, b, f: f ?? null }).catch(() => {});
+    room.presence({ lot, k, c, w, s: now < until ? { ...s, w: undefined } : { ...s, l: 0 }, b, f: f ?? null }).catch(() => {});
   }
   slow(s) { const c = short(s.l); this.s = s; this.k++; if (c !== this.c) { this.c = c; this.until = Math.max(this.until, performance.now() + 2500); } this.put(); }
   fast(f) { this.f = f; this.b++; this.put(); }

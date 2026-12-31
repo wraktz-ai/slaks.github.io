@@ -15,7 +15,7 @@ const job = (b, out, f) => async () => { if (b.disabled) return; b.disabled = tr
 const oops = () => h('p.oops', { role: 'alert', hidden: true });
 
 export function account(ui, { way = 'new' } = {}) { return ui.app.acct.in ? inside(ui, ui.app.acct) : outside(ui, ui.app.acct, way); }
-const page = (ui, left, right) => ({ el: h('div', ui.bar('Account', null, { cash: false }), h('div.scroll.acc', h('div.acc-g', left, right))), solid: true });
+const page = (ui, left, right) => ({ el: h('div', ui.bar('Account', { cash: false }), h('div.scroll.acc', h('div.acc-g', left, right))), solid: true });
 function outside(ui, A, way) {
   const fresh = way === 'new', [mail, m] = field('E-mail address', { type: 'email', name: 'email', autocomplete: fresh ? 'email' : 'username', inputMode: 'email', enterKeyHint: 'next', value: ui.mail ?? '', oninput: () => { ui.mail = mail.value; } }), [word, w] = secret('Password', { name: 'password', autocomplete: fresh ? 'new-password' : 'current-password', enterKeyHint: 'go' }), out = oops(), go = btn(fresh ? 'Create account' : 'Sign in', () => {}, { kind: 'red' }); go.type = 'submit';
   const run = job(go, out, async () => { const at = mail.value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(at)) { mail.focus(); throw Object.assign(new Error('That does not look like an e-mail address.'), { kind: 'mail' }); } document.activeElement?.blur?.(); if (fresh && !(await grown(ui, 'Accounts are not open to you at the moment. You can play everything without one.'))) return; try { await A[fresh ? 'create' : 'enter'](at, word.value); } finally { if (A.in) { ui.mail = ''; if (ui.cur?.name === 'account') ui.refresh(); } } if (fresh) ui.toast('Your account is ready', 'good'); });

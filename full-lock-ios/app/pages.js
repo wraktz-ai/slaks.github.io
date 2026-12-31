@@ -10,7 +10,7 @@ import { APP, RULES, SOURCE, VERSION } from './edition.js';
 // Turns addresses inside a sentence into links.
 const line = (app, t) => t.split(/(https:\/\/[^\s]+[^\s.,]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/).map((s, i) => (i % 2 ? h('a', s.includes('://') ? { href: s, target: '_blank', rel: 'noopener' } : { href: 'mailto:' + s, onclick: (e) => { e.preventDefault(); mail(app, 'Full Lock'); } }, s) : s));
 const body = (app, page) => TEXT[page][1].map(([head, ...parts]) => h('section', head ? h('h2', head) : null, parts.map((p) => (Array.isArray(p) ? h('ul', p.map((x) => h('li', line(app, x)))) : h('p', line(app, p))))));
-export const doc = (ui, { page }) => ({ el: h('div', ui.bar(TEXT[page][0], null, { cash: false }), h('div.scroll.doc', body(ui.app, page))), solid: true });
+export const doc = (ui, { page }) => ({ el: h('div', ui.bar(TEXT[page][0], { cash: false }), h('div.scroll.doc', body(ui.app, page))), solid: true });
 export const read = (ui, page) => ui.ask({ title: TEXT[page][0], body: h('div.doc.in', body(ui.app, page)), yes: 'Close', no: null });
 
 // The last part of Settings.
