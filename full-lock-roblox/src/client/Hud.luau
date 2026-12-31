@@ -215,7 +215,9 @@ function Hud.new(s, class: any?)
 	if m == "race" and #s.others > 0 then
 		self.place, self.of = label("", { font = "num", ts = 28, size = { 0, 0, 0, 34 }, auto = "X" }), label("", { font = "num", ts = 16, ink = C.dim })
 	end
-	glass({ auto = "XY", pos = { 0, max(15, lead), 0, 8 }, row = 12, pad = { 5, 12, 5, 12 } }, { if self.place then new("Frame", { auto = "XY", row = 4 }, { self.place, self.of }) else false, self.lap, self.time, self.best }).Parent = self.gui
+	if m ~= "tandem" then
+		glass({ auto = "XY", pos = { 0, max(15, lead), 0, 8 }, row = 12, pad = { 5, 12, 5, 12 } }, { if self.place then new("Frame", { auto = "XY", row = 4 }, { self.place, self.of }) else false, self.lap, self.time, self.best }).Parent = self.gui
+	end
 	self:map()
 	if scored then
 		self.total = label("0", { font = "num", ts = 30, xa = "Center", size = { 0, 0, 0, 40 }, auto = "X" })

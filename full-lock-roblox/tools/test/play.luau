@@ -10,7 +10,7 @@ F.log = process.env.LOG ~= nil
 if process.env.SAVE then
 	F.disk.FullLock1 = { p1 = { data = require("@lune/serde").decode("json", fs.readFile(process.env.SAVE)) } }
 end
-F.offline = process.env.OFFLINE ~= nil
+F.offline, F.vr = process.env.OFFLINE ~= nil, process.env.VR ~= nil
 fs.writeDir(out)
 F.install(root)
 F.script("server", F.server["Main"])
@@ -374,6 +374,88 @@ function S.free()
 	F.step(120)
 	print("free run paid", app().d.cash - cash)
 	check("free run")
+end
+-- Beats a boss who then has to hand over the keys. Needs a save that has come that far: SAVE=<file>
+function S.prize()
+	local id = process.env.BOSS or "minami4"
+	local e = Career.EVENT[id]
+	on("career", { id = id })
+	snap("prize_event")
+	press("Go")
+	if not wait(function()
+		return app().session ~= nil
+	end, 240, "the boss race to load") then
+		return
+	end
+	local s = app().session
+	wait(function()
+		return s.state == "run"
+	end, 20, "the start")
+	autopilot()
+	s.others[1].ai.go = false
+	wait(function()
+		return app().page ~= nil and app().page.name == "results"
+	end, 400, "the finish")
+	F.step(60)
+	snap("prize_result")
+	local b = Career.bossRival(e)
+	press(`Take {(e.who or e.series.boss).name}’s keys`)
+	F.step(200)
+	snap("prize_car")
+	press("Drive this one")
+	F.step(60)
+	if app().d.cur ~= b.id or not app().d.cars[b.id] then
+		fail("the boss's car is not ours")
+	end
+	if app().page.name ~= "career" then
+		fail("no way back to the career")
+	end
+	F.as("client", function()
+		app():sync()
+	end)
+	F.step(30)
+	if app().d.cur ~= b.id or app().d.cars[b.id].kit.wing ~= b.setup.kit.wing then
+		fail("the server knows nothing of the new car")
+	end
+	print("won", b.id, "cash", app().d.cash)
+end
+-- The window changes its size in the garage, in the middle of a drive and while the game is paused.
+function S.resize()
+	local function to(w_: number, h_: number)
+		F.view = F.R.Vector2.new(w_, h_)
+		local e = F.event(F.service("Workspace").CurrentCamera, "~ViewportSize")
+		F.as("client", function()
+			e:Fire()
+		end)
+		F.step(60)
+	end
+	on("career")
+	to(1280, 720)
+	snap("size_career")
+	if app().page.name ~= "career" then
+		fail("the page was lost")
+	end
+	F.as("client", function()
+		app():drive({ mode = "race", track = "park", laps = 2, quick = true, rivals = Career.rivals(3, 280, 3, 0.5) })
+	end)
+	wait(function()
+		return app().session ~= nil
+	end, 240, "the race to load")
+	F.step(400)
+	to(844, 390)
+	snap("size_race")
+	F.as("client", function()
+		app():pause()
+	end)
+	F.step(5)
+	to(1024, 600)
+	snap("size_pause")
+	press("Resume")
+	F.step(60)
+	if app().page or app().session.held then
+		fail("the race did not go on")
+	end
+	home()
 end
 for _, s in scenes do
 	if S[s] then

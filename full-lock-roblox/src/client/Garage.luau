@@ -65,7 +65,7 @@ function Garage.new(app)
 			p.CFrame = CFrame.new(V(-6 + k * 0.32 * 10, Y + 0.4 + h * 0.72, -16.2) * S)
 		end
 	end
-	w:board(CFrame.new(V(0, Y + 5, 16.6) * S), 12, 2.4, "FULL LOCK", rgb(224, 16, 44), rgb(255, 255, 255), 1)
+	w:board(CFrame.new(V(0, Y + 5, 16.6) * S), 12, 2.4, "SLIDE CO. WORKSHOP", rgb(224, 16, 44), rgb(255, 255, 255), 0.7)
 	w:board(CFrame.new(V(0, Y + 5, -16.6) * S) * CFrame.Angles(0, pi, 0), 12, 2.4, "FULL LOCK", rgb(224, 16, 44), rgb(255, 255, 255), 1)
 	for i, sp in World.SPONSORS do
 		if i > 1 and i < 8 then
@@ -174,6 +174,10 @@ function Garage:frame(dt: number)
 	self.away = damp(self.away or self.app.pageShift or 0.2, self.app.pageShift or 0.2, 6, dt)
 	local a, d = self.yaw, c[3] * L * (1 + self.up * 2.2)
 	local eye = V(sin(a) * d, UP + c[2] + (self.lift or 0), cos(a) * d)
+	if self.app.vr and self.app.vr.on then
+		self.app.vr:garage(sin(a) * 4.2, UP, cos(a) * 4.2, 0, UP, 0)
+		return
+	end
 	-- the car stands beside the middle, clear of the page
 	local aim = V(0, UP + c[5], -c[6])
 	local cf = CFrame.lookAt(eye * S, aim * S) * CFrame.Angles(0, -self.away, 0) * CFrame.Angles(-self.up, 0, 0)

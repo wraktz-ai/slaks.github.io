@@ -742,6 +742,7 @@ local ASK = {
 	DisplayName = function(p) return p.Name end,
 	UserId = function(p) return kept(p, "uid") or 1 end,
 	JobId = function() return Fake.job or "fake-server" end,
+	VREnabled = function() return Fake.vr == true end,
 	ViewportSize = function() return Fake.view end,
 	TouchEnabled = function() return Fake.touch end,
 	KeyboardEnabled = function() return not Fake.touch end,

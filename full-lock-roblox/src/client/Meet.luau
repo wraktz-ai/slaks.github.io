@@ -564,7 +564,7 @@ end
 function LotHud:call()
 	local q = self.want or { track = "minami", rev = false, laps = 2 }
 	self.want = q
-	local tracks, cells, draw = {}, new("Frame", { size = { 1, 0, 0, 0 }, auto = "Y", grid = { { 1 / 3, -6 }, 44, 8, 8 } }), nil
+	local tracks, cells, draw = {}, new("Frame", { size = { 1, 0, 0, 0 }, auto = "Y", grid = { { 1 / 3, -7 }, 44, 8, 8 } }), nil
 	for i, t in Courses.TRACKS do
 		tracks[i] = t
 	end
