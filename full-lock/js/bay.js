@@ -1,10 +1,11 @@
 // What lies under the skin: engine, radiator, bumper beams, rails and boot. Only drawn once a car is damaged and parts of the body may be missing.
 import * as THREE from '../vendor/three.module.min.js';
 import { Soup } from './carbody.js';
+import { ENGINES } from './physics.js';
 import { clamp, lerp, rng } from './util.js';
 
 const K = [0.012, 0.012, 0.013], IRON = [0.055, 0.056, 0.06], ALU = [0.42, 0.43, 0.45], STEEL = [0.2, 0.205, 0.215], WHITE = [0.55, 0.55, 0.5];
-const COVER = { '4AGE': [0.35, 0.02, 0.02], SR20: [0.3, 0.03, 0.03], '13B': [0.1, 0.1, 0.11], S54: [0.02, 0.02, 0.022], '2JZ': [0.03, 0.03, 0.034], RB26: [0.32, 0.03, 0.03], COYOTE: [0.02, 0.05, 0.2], HEMI: [0.4, 0.09, 0.01], V10: [0.04, 0.04, 0.045], V12: [0.5, 0.5, 0.5], F120: [0.45, 0.02, 0.02], F136: [0.45, 0.02, 0.02], M158: [0.03, 0.03, 0.03] };
+const COVER = { '4AGE': [0.35, 0.02, 0.02], SR20: [0.3, 0.03, 0.03], '13B': [0.1, 0.1, 0.11], S54: [0.02, 0.02, 0.022], '2JZ': [0.03, 0.03, 0.034], RB26: [0.32, 0.03, 0.03], COYOTE: [0.02, 0.05, 0.2], HEMI: [0.4, 0.09, 0.01], V10: [0.04, 0.04, 0.045], V12: [0.5, 0.5, 0.5], F120: [0.45, 0.02, 0.02], F136: [0.45, 0.02, 0.02], M158: [0.03, 0.03, 0.03], B16B: [0.42, 0.03, 0.03], '4G63': [0.4, 0.05, 0.03], VR38: [0.34, 0.03, 0.03], F2L: [0.4, 0.4, 0.4], LT1: [0.42, 0.12, 0.01], C30A: [0.35, 0.35, 0.35], F113: [0.45, 0.02, 0.02], L24: [0.3, 0.3, 0.3], S14: [0.35, 0.35, 0.35] };
 
 // F: the crash skeleton, for the car's measures. Everything is built in the car's own frame, like the bolt-on parts.
 export function bay(def, pr, F) {
@@ -31,7 +32,7 @@ export function bay(def, pr, F) {
 
   // An engine with its top at height t; way: which way its belts point.
   function motor(x, z, t, way) {
-    const eng = def.spec.engine, col = COVER[eng] ?? [0.05, 0.05, 0.055], vee = /V|HEMI|COYOTE|F1|F136|LT2|M8|M1|M2|N7|W1|EA|AE|FLAT/.test(eng), len = /V12|W1|N7|F1/.test(eng) ? 0.66 : 0.54, y0 = fl + 0.1, h = Math.max(0.24, t - y0 - 0.06); box(0.36, h * 0.72, len, IRON, x, y0 + h * 0.36, z); box(0.3, 0.1, len * 0.9, STEEL, x, y0 + 0.02, z);
+    const eng = def.spec.engine, col = COVER[eng] ?? [0.05, 0.05, 0.055], kind = ENGINES[eng].name, vee = /\bV\d|W1|Flat/.test(kind), len = /V12|W1|Flat T/.test(kind) ? 0.66 : 0.54, y0 = fl + 0.1, h = Math.max(0.24, t - y0 - 0.06); box(0.36, h * 0.72, len, IRON, x, y0 + h * 0.36, z); box(0.3, 0.1, len * 0.9, STEEL, x, y0 + 0.02, z);
     if (vee) both((s) => { box(0.17, 0.11, len * 0.96, col, x + s * 0.17, y0 + h * 0.86, z, 0, 0, -s * 0.5); for (let i = 0; i < 4; i++) rod(0.018, 0.2, STEEL, x + s * 0.3, y0 + h * 0.6, z + (i - 1.5) * len * 0.22, 0, 0, s * 1.1, 6); }); else { box(0.24, 0.11, len * 0.98, col, x, y0 + h * 0.94, z); for (let i = 0; i < 6; i++) rod(0.018, 0.16, STEEL, x + 0.2, y0 + h * 0.66, z + (i - 2.5) * len * 0.16, 0, 0, 1.0, 6); }
     box(vee ? 0.2 : 0.09, 0.08, len * 0.7, ALU, vee ? x : x - 0.2, y0 + h * (vee ? 0.92 : 0.8), z); rod(0.04, 0.3, ALU, x - 0.16, y0 + h * 0.8, z + way * len * 0.4, 0, 0, 1.2, 8); rod(0.085, 0.04, IRON, x, y0 + h * 0.25, z + way * (len / 2 + 0.03), Math.PI / 2, 0, 0, 14); rod(0.05, 0.04, STEEL, x + 0.14, y0 + h * 0.55, z + way * (len / 2 + 0.03), Math.PI / 2, 0, 0, 12); rod(0.05, 0.04, STEEL, x - 0.14, y0 + h * 0.6, z + way * (len / 2 + 0.03), Math.PI / 2, 0, 0, 12); if (def.spec.engine && r() < 2) rod(0.075, 0.09, ALU, x - 0.25, y0 + h * 0.5, z + way * 0.05, 0, 0, Math.PI / 2, 12);
   }

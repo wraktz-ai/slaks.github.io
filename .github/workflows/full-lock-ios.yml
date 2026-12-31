@@ -20,7 +20,7 @@ jobs:
           - { on: xcode-27, device: 'iPad Pro 13-inch', name: tablet }
           - { on: macos-26, device: 'iPhone 17 Pro', name: phone-26 }
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 35
+    timeout-minutes: 50
     defaults:
       run:
         working-directory: full-lock-ios

@@ -1,6 +1,6 @@
 # Full Lock for iPhone and iPad
 
-The App Store edition of Full Lock: the web game in `../full-lock`, with made-up cars and without the parts that only make sense on a web page, inside a native app.
+The App Store edition of Full Lock: the web game in `../full-lock`, without the parts that only make sense on a web page and without vehicles whose licence does not allow a shop, inside a native app.
 
 You do not need a Mac. GitHub builds the app and sends it to Apple.
 
@@ -40,13 +40,12 @@ You do not need a Mac. GitHub builds the app and sends it to Apple.
 
 | | |
 | --- | --- |
-| `app/names.mjs` | the made-up makers, cars and engines |
+| `app/names.mjs` | which cars, motorcycles and engines are in, and what their files are called |
 | `app/legal.js` | privacy policy, house rules and help, for the app and the website |
 | `app/config.json` | name, version, addresses |
-| `cars/`, `img/`, `sky/`, `tex/` | models without badges, and pictures made from them |
+| `img/`, `sky/`, `tex/` | the few pictures that differ from the web game |
 | `FullLock/`, `Config/` | the native app |
 | `tools/build.mjs` | makes `Game/` out of all that and stops if a real brand or web wording is left |
-| `tools/debadge.mjs` | takes the badges off the models |
 | `tools/pictures.mjs`, `screenshots.mjs`, `art.mjs` | shoot the pictures |
 | `tools/site.mjs`, `rights.mjs` | write the public pages and the list of rights |
 | `tools/simtest.sh` | lets the app test itself in the simulator |

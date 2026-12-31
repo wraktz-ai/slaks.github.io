@@ -60,24 +60,25 @@ enum SelfTest {
         if wanted("home") { await shot(web, "home") }
         await turn(controller, .landscapeRight)
         if wanted("home") { await shot(web, "home_wide") }
-        for page in ["garage", "tune", "paint", "career", "quick", "meet", "settings", "credits"] where wanted(page) {
+        for page in ["garage", "tune", "paint", "career", "quick", "roam", "moto", "meet", "settings", "credits"] where wanted(page) {
             _ = await js(web, "FL.ui.go('\(page)', {}, true); return 1")
             try? await Task.sleep(for: .seconds(2))
             await shot(web, page)
         }
-        for (name, plan) in [("drift", "{ mode: 'free', track: 'sakura' }"), ("race", "{ mode: 'race', track: 'neon', laps: 1, rivals: [] }"), ("snow", "{ mode: 'free', track: 'snow' }"), ("crash", "{ mode: 'lab', track: 'lab', test: 'offset', kmh: 95 }")] where wanted(name) {
+        for (name, plan) in [("drift", "{ mode: 'free', track: 'sakura' }"), ("race", "{ mode: 'race', track: 'neon', laps: 1, rivals: [] }"), ("snow", "{ mode: 'free', track: 'snow' }"), ("crash", "{ mode: 'lab', track: 'lab', test: 'offset', kmh: 95 }"), ("bay", "{ mode: 'roam', track: 'roam', rivals: [] }"), ("ride", "(FL.store.addCar('scarlatta', null, true), { mode: 'free', track: 'park' })")] where wanted(name) {
             await load(web, "before \(name)")
             say("\(name) " + (await js(web, """
             // how long the graphics chip takes to learn the scene: [materials, all] for each part, in milliseconds
             const learnt = [], own = FL.__proto__.warm.bind(FL); FL.warm = async (a, b, c, on) => { const t = performance.now(); let half = 0; await own(a, b, c, async (k) => { if (k >= 0.5 && !half) half = performance.now(); return on ? on(k) : new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); }); learnt.push([Math.round((half || performance.now()) - t), Math.round(performance.now() - t)]); };
-            const t0 = performance.now(); await FL.drive(\(plan)); const load = Math.round(performance.now() - t0), s = FL.session, { DriftBot } = await import('./js/ai.js'); if (s.look2) { s.view1 = 2; s.go(); } else if ('\(name)' !== 'race') s.auto = new DriftBot(s.me.car, s.track);
-            await new Promise((r) => setTimeout(r, 6000)); let n = 0, on = true; const t1 = performance.now(), f = () => { n++; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise((r) => setTimeout(r, 5000)); on = false;
-            return JSON.stringify({ load, learnt, fps: +(n / (performance.now() - t1) * 1000).toFixed(1), scale: +FL.scale.toFixed(2), speed: +s.me.car.speed.toFixed(1), state: s.state, crash: s.report?.() });
+            const t0 = performance.now(); await FL.drive(\(plan)); const load = Math.round(performance.now() - t0), s = FL.session, { DriftBot, Racer } = await import('./js/ai.js'); if (s.look2) { s.view1 = 2; s.go(); } else if (s.jobs) FL.input.keys.add('ArrowUp'); else if (s.bike) s.auto = new Racer(s.me.car, s.track, { skill: 0.7 }); else if ('\(name)' !== 'race') s.auto = new DriftBot(s.me.car, s.track);
+            await new Promise((r) => setTimeout(r, 6000)); let n = 0, on = true; const t1 = performance.now(), f = () => { n++; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise((r) => setTimeout(r, 5000)); on = false; FL.input.keys.clear();
+            return JSON.stringify({ load, learnt, fps: +(n / (performance.now() - t1) * 1000).toFixed(1), scale: +FL.scale.toFixed(2), speed: +s.me.car.speed.toFixed(1), state: s.state, crash: s.report?.(), traffic: s.traffic?.flow.cars.length });
             """)))
             await shot(web, name)
             _ = await js(web, "FL.leave('home'); return 1")
             try? await Task.sleep(for: .seconds(1))
         }
+        _ = await js(web, "FL.store.pick(FL.store.kind(false)); return 1")
         say("online " + (await js(web, """
         const { meetCfg } = await import('./js/lobby.js'), p = FL.toMeet(null, meetCfg(FL, 'code')); FL.net.open('code', 'SELFTEST'); await p; const seen = new Set(); for (let i = 0; i < 40; i++) { seen.add(FL.net.status + (FL.net.why ? ':' + FL.net.why : '')); await new Promise((r) => setTimeout(r, 500)); } return JSON.stringify({ states: [...seen], cars: FL.session.others.length });
         """)))

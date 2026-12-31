@@ -1,7 +1,7 @@
-// Shoots the small pictures of the App Store edition from its own models: node tools/pictures.mjs [cars] [ids,...] | tracks [names,...]
+// Shoots small pictures of what looks different in the App Store edition: node tools/pictures.mjs [cars] [ids,...] | tracks [names,...]
 // Needs Playwright and a finished Game/ folder (tools/build.mjs). Writes to img/, from where the next build takes them.
 import { createServer } from 'node:http'; import { createRequire } from 'node:module'; import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
-import { CARS } from '../app/names.mjs';
+import { CARS, LOOKS } from '../app/names.mjs';
 const ios = dirname(dirname(fileURLToPath(import.meta.url))), G = process.env.GAME ?? join(ios, 'Game'), OUT = process.env.OUT ?? join(ios, 'img'); let chromium; try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright')); }
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.txt': 'text/plain' }, PAGE = '<!doctype html><meta charset=utf8><canvas id=c></canvas>';
 const s = createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]); if (p === '/shoot.html') { r.writeHead(200, { 'content-type': 'text/html' }); r.end(PAGE); return; } const f = join(G, p === '/' ? 'index.html' : p); if (p.includes('..') || !existsSync(f)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': TYPE[extname(f)] ?? 'application/octet-stream' }); r.end(readFileSync(f)); }); await new Promise((r) => s.listen(0, r));
@@ -25,7 +25,7 @@ async function setup() {
 }
 const say = (pg) => { pg.on('pageerror', (e) => console.log('ERR', e.message.slice(0, 300))); pg.on('console', (m) => m.type() === 'error' && !/favicon|404/.test(m.text()) && console.log(m.text().slice(0, 300))); };
 if (what === 'cars') {
-  const ids = list ? list.split(',') : Object.values(CARS).map((c) => c[0]), NO_RIM = new Set(['summit']), jobs = ids.flatMap((id) => [[id, 'car', `cars/${id}.webp`], [id, 'lit', `side/${id}.webp`], [id, 'mask', `side/${id}-m.webp`], ...(NO_RIM.has(id) ? [] : [[id, 'rim', `rims/${id}.webp`]])]);
+  const ids = list ? list.split(',') : Object.keys(LOOKS).map((id) => CARS[id]), jobs = ids.map((id) => [id, 'car', `cars/${id}.webp`]);
   await Promise.all(Array.from({ length: 4 }, async () => { const pg = await br.newPage(); say(pg); await pg.goto(url + 'shoot.html'); await pg.evaluate(setup); while (jobs.length) { const [id, k, f] = jobs.shift(); save(f, await pg.evaluate(([a, b]) => shoot(a, b), [id, k])); } })); console.log('cars done');
 }
 

@@ -1,36 +1,22 @@
-// The made-up makers, cars and engines of the App Store edition. The key is what the web game calls the car.
-// Each car: [id in the app, maker, model, note, { plate, color, colors, price }]. Cars that are not listed are left out.
+// What the App Store edition takes from the web game, and what its files are called inside the app. Makers, models and notes are the web game's
+// own: they are invented there. The key is what the web game calls a car or motorcycle in its files, the value what the app calls it.
+// A vehicle that is in neither list stops the build, so a new one has to be looked at first.
 export const CARS = {
-  ae86: ['kaede', 'Tomoe', 'Kaede 1600', 'Light, simple and rear-driven. It does not take corners, it dances through them.', { plate: 'TK 1600', color: '#a32a22', colors: ['#a32a22', '#17181b', '#f4f4f1', '#ffd400'] }],
-  rx7: ['tonbo', 'Suisei', 'Tonbo R', 'Two turbos, one after the other, on a rotary that weighs almost nothing.', { price: 22000 }],
-  m3: ['kay6', 'Brandauer', 'K6 Coupé', 'A straight six that sings to eight thousand.'],
-  supra: ['kagura', 'Tomoe', 'Kagura Twin Turbo', 'The straight six up front will take nearly anything you bolt to it.'],
-  r34: ['tenrai', 'Shirogane', 'Tenrai AWD', 'All-wheel drive and a twin-turbo six. The one from the bedroom wall.'],
-  mustang: ['outlaw', 'Halloran', 'Outlaw V8', 'Five litres of V8 and a tail that wants to play.'],
-  hellcat: ['brawler', 'Stroud', 'Brawler 717', 'Seven hundred and seventeen horsepower. Two driven wheels.'],
-  gt3: ['sechs', 'Falkenried', 'Sechs Turbo', 'Two turbos hung out behind the axle, all four wheels pulling. Grips on anything.'],
-  c8: ['kestrel', 'Merrick', 'Kestrel V8', 'An old V8 recipe, now served from behind the seats.'],
-  huracan: ['saetta', 'Torriani', 'Saetta V10', 'A V10 with no turbos, driving all four wheels.'],
-  p720: ['peregrine', 'Wexcombe', 'Peregrine', 'A carbon tub, doors cut into the roof and a twin-turbo V8.'],
-  chiron: ['seize', 'Delacourt', 'Seize', 'Sixteen cylinders, four turbos, nearly fifteen hundred horsepower.'],
-  ghost: ['whisper', 'Ashcombe', 'Whisper', 'Two and a half tonnes of silence, with a V12 that only clears its throat when asked.', { plate: 'AC 1' }],
-  cullinan: ['summit', 'Ashcombe', 'Summit', 'A limousine that climbs mountains. The umbrellas are still in the doors.', { plate: 'AC 7' }],
-  wraith: ['nocturne', 'Ashcombe', 'Nocturne', 'The fast one. Twin-turbo V12, two long doors and a ceiling full of stars.', { plate: 'AC 624' }],
-  s600: ['kanzler', 'Hohenfels', 'Kanzler 12', 'The boss sits in the back. Tonight the boss drives.', { plate: 'HK 12' }],
-  g63: ['berg', 'Hohenfels', 'Berg V8', 'A brick with a V8 and side pipes. Drifts on its door handles.', { plate: 'HB 8' }],
-  urus: ['colosso', 'Torriani', 'Colosso', 'Six hundred and forty horsepower and room for the shopping.'],
-  db11: ['regent', 'Ravensholt', 'Regent V12', 'Long nose, twin-turbo V12, immaculate manners.', { plate: 'RV 12' }],
-  mcs: ['lido', 'Vassari', 'Lido S', 'The best-sounding way to miss an apex.'],
-  sl300: ['fluegel', 'Hohenfels', 'Flügel', 'Doors that open to the sky. Worth more than the street it is parked on.', { plate: 'HF 1955' }],
-  huayra: ['aliseo', 'Orsini', 'Aliseo', 'Named after a wind. Seven hundred and twenty horsepower, four tailpipes, one signature.', { plate: 'OA 720' }],
-  sian: ['astrale', 'Torriani', 'Astrale V12', 'Fifty built. The name means starlight, and the price is up there with it.', { plate: 'TA 50' }],
+  ae86: 'kaede', rx7: 'tonbo', m3: 'kay6', supra: 'kagura', r34: 'tenrai', mustang: 'outlaw', hellcat: 'brawler', gt3: 'sechs', c8: 'kestrel', huracan: 'saetta', p720: 'peregrine', chiron: 'seize',
+  ghost: 'whisper', cullinan: 'summit', wraith: 'nocturne', s600: 'kanzler', g63: 'berg', urus: 'colosso', db11: 'regent', mcs: 'lido', sl300: 'fluegel', huayra: 'aliseo', sian: 'astrale',
+  nsx: 'tsurugi', mx5: 'mikan', delta: 'fango', ek9: 'kobushi', camaro: 'catamount', evo9: 'naginata', rs5: 'anzug', r35: 'oni5', gt3rs: 'sprinter9', sv: 'spavento', p1: 'shrike',
 };
-// Left out, with the reason. See RIGHTS.md.
-export const OUT = { s15: 'gone', svj: 'nc', f40: 'gone', phantom: 'gone', laferrari: 'gone', sarthe: 'nc' };
-// Engines of the cars that are left out go too.
-export const NO_ENGINE = ['F120', 'N73', 'W12', 'F140'];
-// Engines: [id in the app, name, or null where the name is already plain].
+export const BIKES = { vespa: 'nonna', yz250: 'doro', r3: 'kodama', vfr400: 'kiba', iron: 'anvil', mt09: 'trio', z1000: 'kamae', gsxr: 'hayase', ssport: 'domenica', panigale: 'scarlatta' };
+// Left out, with the reason. 'gone': the page the model came from no longer exists or shows no licence. 'nc': it now says non-commercial. See store/RIGHTS.md.
+export const OUT = { s15: 'gone', f40: 'gone', phantom: 'gone', laferrari: 'gone', testa: 'gone', diablo: 'gone', svj: 'nc', sarthe: 'nc', s30: 'nc', e30: 'nc', r32: 'nc' };
+export const NO_BIKE = { cb500: 'gone', r1: 'gone', xdiavel: 'gone', imola: 'gone', h2r: 'gone' };
+// Cars that look different here. The white and black one is best known from a comic.
+export const LOOKS = { ae86: { color: '#a32a22', colors: ['#a32a22', '#17181b', '#f4f4f1', '#ffd400'] } };
+// Engines, and the recordings they sound like. Those only the vehicles left out have go too.
 export const ENGINES = {
-  '4AGE': ['I4', '1.6 Twin Cam'], SR20: ['I4T', '2.0 Turbo Four'], '13B': ['ROT', 'Twin Turbo Rotary'], S54: ['I6', '3.2 Six'], '2JZ': ['I6T', '3.0 Twin Turbo Six'], RB26: ['I6R', '2.6 Twin Turbo Six'], COYOTE: ['V8A', '5.0 V8'], HEMI: ['V8S', '6.2 Supercharged V8'], LT2: ['V8B', '6.2 V8'],
-  M840: ['V8C', null], N74: ['V12Q', null], N74S: ['V12U', null], M279: ['V12K', null], M157: ['V8K', null], EA825: ['V8G', null], AE31: ['V12R', null], F136: ['V8L', null], M198: ['I6C', null], M158: ['V12O', null],
+  '4AGE': 'I4', SR20: 'I4T', '13B': 'ROT', S54: 'I6', '2JZ': 'I6T', RB26: 'I6R', COYOTE: 'V8A', HEMI: 'V8S', LT2: 'V8B', M840: 'V8C', N74: 'V12Q', N74S: 'V12U', M279: 'V12K', M157: 'V8K', EA825: 'V8G', AE31: 'V12R', F136: 'V8L', M198: 'I6C', M158: 'V12O',
+  C30A: 'V6A', B6: 'I4L', F2L: 'I4D', B16B: 'I4H', LT1: 'V8D', '4G63': 'I4R', EA839: 'V6T', VR38: 'V6R', MA176: 'F6N', L539: 'V12S', M838: 'V8H',
+  V150: 'ONE', YZ2T: 'ONE2', R3: 'TWO3', NC30: 'V4S', XL883: 'V2A', CP3: 'TRI', Z1K: 'FOUR10', GSXR: 'FOUR7', L937: 'V2L', DV4: 'V4R',
 };
+export const VOICES = { vespa: 'scoot', harley: 'bigtwin' };
+export const NO_ENGINE = ['F120', 'N73', 'W12', 'F140', 'L24', 'S14', 'F113', 'L522', 'CB5', 'R1', 'L1262', 'L750', 'H2'], NO_VOICE = ['F120', 'cross4'];

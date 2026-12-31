@@ -58,7 +58,7 @@ export class Session {
   get damage() { return this.cfg.damage ?? LEVELS.indexOf(this.app.opt.damage ?? 'full'); }
   wrecks() {
     const { app, cfg } = this, level = cfg.duel ? Math.min(1, this.damage) : this.damage; if (level < 1 || cfg.mode === 'drag' || this.bike) return; const low = app.q.id === 'low' || app.q.small; this.crash = new Crash(this, this.solids(), { level, fine: !low, most: low ? 2 : app.q.id === 'med' ? 4 : 6 });
-    app.snd.load?.('wreck'); const L = [this.me, ...this.others.filter((o) => !o.still && !o.net)]; for (const e of L) this.crash.equip(e); const T = [this.me, L[1] ?? this.others.find((o) => o.still)].filter(Boolean); for (const e of T) this.crash.equip(e); this.models = T;
+    app.snd.load?.('wreck'); const four = this.others.filter((o) => !o.def.bike), L = [this.me, ...four.filter((o) => !o.still && !o.net)]; for (const e of L) this.crash.equip(e); const T = [this.me, L[1] ?? four.find((o) => o.still)].filter(Boolean); for (const e of T) this.crash.equip(e); this.models = T;
   }
   async learn() { for (const e of this.models ?? []) { const w = e.wreck, was = w.on; w.show(true); await this.app.warm(this.scene, this.cam, e.view.group); if (!was && !e.soft?.on) w.show(false); } this.models = null; }
   // A blow to the player's own car: shakes the picture, and slows time down for a moment when it is a big one.
