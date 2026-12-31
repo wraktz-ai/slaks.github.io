@@ -2,9 +2,59 @@
 	"name": "Full Lock",
 	"tree": {
 		"$className": "DataModel",
-		"ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
-		"ServerScriptService": { "FullLock": { "$path": "src/server" } },
-		"ServerStorage": { "CarData": { "$path": "data/cars" } },
-		"StarterPlayer": { "StarterPlayerScripts": { "FullLock": { "$path": "src/client" } } }
+		"ReplicatedStorage": {
+			"Shared": {
+				"$path": "src/shared"
+			}
+		},
+		"ServerScriptService": {
+			"FullLock": {
+				"$path": "src/server"
+			}
+		},
+		"ServerStorage": {
+			"CarData": {
+				"$path": "data/cars"
+			}
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"DevTouchMovementMode": "Scriptable",
+				"DevComputerMovementMode": "Scriptable",
+				"EnableMouseLockOption": false
+			},
+			"StarterPlayerScripts": {
+				"FullLock": {
+					"$path": "src/client"
+				}
+			}
+		},
+		"Players": {
+			"$properties": {
+				"CharacterAutoLoads": false
+			}
+		},
+		"StarterGui": {
+			"$properties": {
+				"ScreenOrientation": "LandscapeSensor",
+				"ShowDevelopmentGui": false
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"StreamingEnabled": false
+			}
+		},
+		"Lighting": {
+			"$properties": {
+				"LightingStyle": "Realistic",
+				"PrioritizeLightingQuality": false
+			}
+		},
+		"SoundService": {
+			"$properties": {
+				"DistanceFactor": 3.5
+			}
+		}
 	}
 }

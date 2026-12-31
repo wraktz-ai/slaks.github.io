@@ -14,6 +14,7 @@ local Physics = require(Shared.Physics)
 local Pics = require(Shared.Data.Pics)
 local Outlines = require(Shared.Data.Outlines)
 local Icons = require(script.Parent.Icons)
+local MeshKit = require(script.Parent.MeshKit)
 local Snd = require(script.Parent.Snd)
 local clamp, round = Util.clamp, Util.round
 local hex, floor, max, min = Color3.fromHex, math.floor, math.max, math.min
@@ -142,8 +143,14 @@ local NOTE = { alpha = true, lw = true, la = true, ha = true, va = true, wraps =
 -- o: properties, with short names for the common ones. kids: a list; false leaves one out.
 function Ui.new(class: string, o, kids: { any }?): any
 	local i: any = Instance.new(class)
+	-- a clean start: no size, no border, no sample words or pictures
 	if i:IsA("GuiObject") then
-		i.BorderSizePixel, i.BackgroundTransparency = 0, 1
+		i.BorderSizePixel, i.BackgroundTransparency, i.Size = 0, 1, UDim2.new()
+		if class == "TextButton" or class == "TextBox" then
+			i.Text = ""
+		elseif class == "ImageLabel" then
+			i.Image = ""
+		end
 	end
 	for k, v in o do
 		if NOTE[k] then
@@ -265,14 +272,17 @@ local function sheet(name: string): any
 	while sheets[name] == "busy" do
 		task.wait()
 	end
-	if sheets[name] == nil then
+	if sheets[name] == nil and not MeshKit.ok() then
+		sheets[name] = false
+	elseif sheets[name] == nil then
 		sheets[name] = "busy"
 		local good, out = pcall(function()
 			local b = EncodingService:DecompressBuffer(Net.CarFile:InvokeServer(name), Enum.CompressionAlgorithm.Zstd)
 			local w, h, o = buffer.readu16(b, 0), buffer.readu16(b, 2), 6
 			local px_ = buffer.create(w * h * 4)
 			local r8, r32, w32 = buffer.readu8, buffer.readu32, buffer.writeu32
-			for n = 1, buffer.readu16(b, 4) do
+			local done = 0
+			for _ = 1, buffer.readu16(b, 4) do
 				local x, y, pw, ph = buffer.readu16(b, o), buffer.readu16(b, o + 2), buffer.readu16(b, o + 4), buffer.readu16(b, o + 6)
 				local pal = o + 8
 				o = pal + 1024
@@ -282,9 +292,12 @@ local function sheet(name: string): any
 						w32(px_, to + i * 4, r32(b, pal + r8(b, o + i) * 4))
 					end
 					o += pw
-				end
-				if n % 4 == 0 then
-					task.wait()
+					-- a little at a time, so the page keeps moving
+					done += pw
+					if done > 24000 then
+						done = 0
+						task.wait()
+					end
 				end
 			end
 			local img = AssetService:CreateEditableImage({ Size = Vector2.new(w, h) })
@@ -631,21 +644,21 @@ end
 -- What a car can do. was: the set-up before a change, to show what got better.
 function Ui.bars(def, setup, was, unit: string, o): any
 	local s, b = Physics.stats(def, setup), if was then Physics.stats(def, was) else nil
-	local mph = unit == "mph"
+	local mph, tight = unit == "mph", Ui.W < 780
 	local function speed(v: number): string
 		return if mph then round(v * 0.6214) .. " mph" else round(v) .. " km/h"
 	end
 	local function row(t: string, v: number, top: number, words: string, old: number?, up: number?)
 		local d = if old then (v - old) * (up or 1) else 0
 		local k = clamp((if (up or 1) > 0 then v else top - v) / top, 0.03, 1)
-		return new("Frame", { size = { 0, 0, 0, 19 }, row = 8 }, {
-			label(t, { ts = 14, ink = C.dim, size = { 0, 66, 1, 0 } }),
-			new("Frame", { bg = C.ctl2, size = { 0, 40, 0, 5 }, grow = 1, round = "full" }, { new("Frame", { bg = C.fg, size = { k, 0, 1, 0 }, round = "full" }) }),
-			label(words, { font = "semi", ts = 14, size = { 0, 74, 1, 0 }, xa = "Right", ink = if math.abs(d) < 1e-3 then C.fg elseif d > 0 then C.ok else C.bad }),
+		return new("Frame", { size = { 0, 0, 0, 19 }, row = if tight then 4 else 8 }, {
+			label(t, { ts = if tight then 13 else 14, ink = C.dim, size = { 0, if tight then 57 else 66, 1, 0 } }),
+			new("Frame", { bg = C.ctl2, size = { 0, 10, 0, 5 }, grow = 1, round = "full" }, { new("Frame", { bg = C.fg, size = { k, 0, 1, 0 }, round = "full" }) }),
+			label(words, { font = "semi", ts = if tight then 13 else 14, size = { 0, if tight then 56 else 74, 1, 0 }, xa = "Right", ink = if math.abs(d) < 1e-3 then C.fg elseif d > 0 then C.ok else C.bad }),
 		})
 	end
 	o = o or {}
-	o.auto, o.grid = "Y", { { 0.5, -8 }, 19, 16, 3 }
+	o.auto, o.grid = "Y", { { 0.5, -10 }, 19, 16, 3 }
 	o.size = o.size or { 1, 0, 0, 0 }
 	return new("Frame", o, {
 		row("Power", s.power, 1500, round(s.power) .. " hp", b and b.power), row("Weight", s.weight, 2600, Util.fmt(s.weight) .. " kg", b and b.weight, -1),

@@ -540,7 +540,7 @@ function Shop.tune(app, a)
 			end
 		end
 		return {
-			new("Frame", { size = { 1, 0, 0, 0 }, auto = "Y", grid = { { 1 / 3, -6 }, 98, 8, 8 } }, cells), section("Wheel colour", { Ui.colours({ val = S().rim.color, list = WHEELS, on = paint("rim") }) }),
+			new("Frame", { size = { 1, 0, 0, 0 }, auto = "Y", grid = { { 1 / 3, -7 }, 98, 8, 8 } }, cells), section("Wheel colour", { Ui.colours({ val = S().rim.color, list = WHEELS, on = paint("rim") }) }),
 			section("Caliper colour", { Ui.colours({ val = S().caliper, list = { "#c8102e", "#ff7a00", "#ffd400", "#0c7a43", "#1f6fd6", "#8e2fd0", "#f2f2ee", "#1a1b1e" }, on = paint("caliper") }) }),
 		}
 	end
@@ -703,7 +703,7 @@ function Shop.paint(app, a)
 				draw()
 			end, { over = C.ctl2 })
 		end
-		return { new("Frame", { size = { 1, 0, 0, 0 }, auto = "Y", grid = { { 0.5, -4 }, 60, 8, 8 } }, cells) }
+		return { new("Frame", { size = { 1, 0, 0, 0 }, auto = "Y", grid = { { 0.5, -6 }, 60, 8, 8 } }, cells) }
 	end
 	function views.colour()
 		local V = S().livery
@@ -788,7 +788,7 @@ function Shop.paint(app, a)
 				change({ num = if v > 0 then tostring(v) else false })
 				app.garage:focus("side")
 			end) }),
-			section("Number plate", { plate, note("Other players can read it, so Roblox checks the words.") }), section("Sponsors", { new("Frame", { size = { 1, 0, 0, 0 }, auto = "Y", grid = { { 0.5, -4 }, 40, 8, 8 } }, chips), note("Up to two at a time.") }),
+			section("Number plate", { plate, note("Other players can read it, so Roblox checks the words.") }), section("Sponsors", { new("Frame", { size = { 1, 0, 0, 0 }, auto = "Y", grid = { { 0.5, -6 }, 40, 8, 8 } }, chips), note("Up to two at a time.") }),
 		}
 	end
 	function draw()

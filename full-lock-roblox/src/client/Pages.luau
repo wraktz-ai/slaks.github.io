@@ -266,7 +266,7 @@ function Pages.career(app, a)
 			local head = new("TextButton", { size = { 1, 0, 0, 54 }, row = 12, Active = ok, Selectable = ok, Name = e.name }, {
 				Ui.icon(if ok then KINDS[e.kind].icon else "lock", 22, if ok then (if e.boss then C.red else C.fg) else C.off),
 				new("Frame", { size = { 0, 0, 0, 0 }, auto = "Y", grow = 1, col = 0 }, { label(e.name, { font = "bold", ts = 18, ink = if ok then C.fg else C.off }), label(metaText(e), { ts = 14, ink = if ok then C.dim else C.off, size = { 1, 0, 0, 17 }, auto = "None", trunc = true }) }),
-				Ui.stars(got, 3, 14), label(money(e.pay), { font = "num", ts = 15, ink = if ok then C.amb else C.off, size = { 0, 70, 0, 20 }, auto = "None", xa = "Right" }),
+				Ui.stars(got, 3, 14), label(money(e.pay), { font = "num", ts = 15, ink = if ok then C.amb else C.off, size = { 0, 70, 0, 24 }, auto = "None", xa = "Right" }),
 			})
 			if ok then
 				Ui.press(head, function()
@@ -409,7 +409,7 @@ function Pages.quick(app)
 			end)
 		end
 		Ui.empty(left)
-		Ui.scroll({ grid = { { 0.5, -5 }, clamp((Ui.W * 0.6 - 40) / 2 * 0.56, 96, 170), 10, 10 }, pad = { 2, 8, 12, 2 } }, cards).Parent = left
+		Ui.scroll({ grid = { { 0.5, -7 }, clamp((Ui.W * 0.6 - 40) / 2 * 0.56, 96, 170), 10, 10 }, pad = { 2, 8, 12, 2 } }, cards).Parent = left
 	end
 	local function laps(small: boolean?)
 		return Ui.stepper("Laps", if q.laps > 0 then q.laps elseif q.mode == "drift" then Career.driftLaps(q.track) else TRACK[q.track].laps, 1, 9, function(v)

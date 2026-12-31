@@ -21,6 +21,7 @@ local DragRun = require(script.Parent.DragRun)
 local Meet = require(script.Parent.Meet)
 local Hud = require(script.Parent.Hud)
 local Snd = require(script.Parent.Snd)
+local Vr = require(script.Parent.Vr)
 local C, CAR, floor, min = Ui.C, Physics.CAR, math.floor, math.min
 
 local me = Players.LocalPlayer
@@ -434,7 +435,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-app.input = Input.new(app)
+app.input, app.vr = Input.new(app), Vr.new(app)
 if not app:sync() then
 	Ui.toast("The server did not answer. This visit will not be saved.", "bad")
 end
@@ -508,16 +509,17 @@ Net.Crowd.OnClientEvent:Connect(function(what, a)
 		end
 	end
 end)
--- A new window size: everything is laid out again.
-local sized = 0
-workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+-- A new window size, or Roblox's own buttons take more or less room: everything is laid out again.
+local sized, lead = 0, Ui.lead()
+local function again()
 	sized += 1
 	local n = sized
 	task.delay(0.35, function()
-		if n ~= sized then
+		if n ~= sized or Ui.asking() then
 			return
 		end
 		Ui.fit(workspace.CurrentCamera.ViewportSize)
+		lead = Ui.lead()
 		local s = app.session
 		if s then
 			s.hud:destroy()
@@ -529,8 +531,19 @@ workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(functio
 			app:refresh()
 		end
 	end)
+end
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(again)
+pcall(function()
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(function()
+		if math.abs(Ui.lead() - lead) > 5 then
+			again()
+		end
+	end)
 end)
 
+-- the window may only now have its real size
+Ui.fit(workspace.CurrentCamera.ViewportSize)
+lead = Ui.lead()
 app:mount("home")
 local broke = 0
 RunService:BindToRenderStep("FullLock", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
