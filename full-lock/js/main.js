@@ -106,12 +106,14 @@ class App {
   }
 
   // ---------- going out on track ----------
-  // Has the graphics chip learn the looks of a scene a few at a time, and then draws the scene in growing parts behind the loading page. All of it
-  // at once can hold up a slow phone for so long that the system takes the chip away. part: the piece of the scene that is new.
-  async warm(scene, cam, part = scene) {
-    const { r } = this, seen = new Set(), L = []; part.traverse((o) => { if (!o.material) return; const k = [].concat(o.material).map((x) => x.uuid).join() + (o.isInstancedMesh ? 'i' : ''); if (!seen.has(k)) { seen.add(k); L.push(o); } }); for (let i = 0; i < L.length; i += 4) await Promise.all(L.slice(i, i + 4).map((o) => r.compileAsync(o, cam, scene)));
+  // Has the graphics chip learn the looks of a scene in batches, and then draws the scene in growing parts behind the loading page. All of it at once
+  // can hold up a slow phone for so long that the system takes the chip away. part: the piece of the scene that is new. on(share): how far it is.
+  async warm(scene, cam, part = scene, on = paint) {
+    const { r } = this, seen = new Set(), L = []; part.traverse((o) => { if (!o.material) return; const k = [].concat(o.material).map((x) => x.uuid).join() + (o.isInstancedMesh ? 'i' : ''); if (!seen.has(k)) { seen.add(k); L.push(o); } }); const n = L.length * 2;
+    // a batch is large enough to keep every core of the phone busy; asking after it costs time, so only the first ones still missing are asked for
+    for (let i = 0; i < L.length; i += 14) { const M = new Set(); for (const o of L.slice(i, i + 14)) for (const x of r.compile(o, cam, scene)) M.add(x); for (;;) { let open = 0; for (const x of M) { if (r.properties.get(x).currentProgram?.isReady() !== false) M.delete(x); else if (++open > 1) break; } if (!M.size) break; await wait(20); } await on((i + 14) / n); }
     if (/*web*/this.vr?.on/*app false end*/) return; const S = r.shadowMap, was = S.autoUpdate, up = [], first = new Set(L); part.traverse((o) => { if (o.material && o.visible) up.push(o); }); const news = up.filter((o) => first.has(o)); for (const o of up) o.visible = false; S.autoUpdate = false; r.setViewport(0, 0, this.w / 8, this.h / 8); // small, because only the learning counts
-    try { for (let i = 0; i < news.length; i += 8) { for (const o of news.slice(i, i + 8)) o.visible = true; r.render(scene, cam); await paint(); } } finally { for (const o of up) o.visible = true; S.autoUpdate = was; r.setViewport(0, 0, this.w, this.h); }
+    try { for (let i = 0; i < news.length; i += 12) { for (const o of news.slice(i, i + 12)) o.visible = true; r.render(scene, cam); await on(0.5 + (i + 12) / news.length / 2); } } finally { for (const o of up) o.visible = true; S.autoUpdate = was; r.setViewport(0, 0, this.w, this.h); }
   }
   async drive(cfg) {
     if (this.loading) return; this.loading = true; if (this.opt.wide && this.wide && self === top && this.input.touch && !document.fullscreenElement && !this.vr?.on) this.full(true); this.tune(); this.held = false; const step = this.step = this.ui.loader(cfg); await step(0.02, 'Signing the waiver'); if (this.session) { this.session.dispose(); this.session = null; } this.hudRoot.replaceChildren();
