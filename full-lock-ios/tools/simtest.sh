@@ -19,7 +19,8 @@ xcrun simctl launch --console-pty --terminate-running-process "$DEV" "$ID" -self
   case "$line" in FLTEST*) echo "$line" | tee -a "$OUT/log.txt" ;; *) echo "$line" >> "$OUT/console.txt" ;; esac
   case "$line" in
     "FLTEST shot "*) sleep 1.5; xcrun simctl io "$DEV" screenshot "$OUT/${line#FLTEST shot }.png" >/dev/null 2>&1 || true ;;
-    "FLTEST done"*) break ;;
+    # the console stays open for as long as the app runs, so the app has to go first
+    "FLTEST done"*) xcrun simctl terminate "$DEV" "$ID" >/dev/null 2>&1 || true; break ;;
   esac
 done || true
 xcrun simctl terminate "$DEV" "$ID" || true
