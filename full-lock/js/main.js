@@ -36,11 +36,17 @@ class App {
     // three.js reads once how the context was made. That note is kept, so a headset can have smooth edges even where the flat picture goes without.
     try { if (ask) P.getContextAttributes = function () { return (app.glA = ask.call(this)); }; const app = this; /*web*/if (xrBefore()) this.canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: this.q.aa, premultipliedAlpha: true, powerPreference: 'high-performance', xrCompatible: true }); /*end*/r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.q.aa, powerPreference: 'high-performance', stencil: false }); } catch { throw new Error('webgl'); } finally { if (ask) P.getContextAttributes = ask; }
     this.r = r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.CustomToneMapping; r.info.autoReset = true;
-    this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => location.reload());
+    // Phones take the graphics chip away now and then, above all while another app is in front. Then the page starts afresh, where the player was.
+    const again = () => { if (document.hidden) { document.addEventListener('visibilitychange', again, { once: true }); return; } this.mark(); location.reload(); }; this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!this.lost) setTimeout(again, 6000); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', again);
     this.snd = new Sound({ master: this.opt.master, engine: this.opt.engine, fx: this.opt.fx, music: this.opt.music }); this.snd.onSong = (s) => this.ui?.song(s); this.input = new Input(this.opt); this.net = new Net(this); this.lot = null;
     Object.assign(this.input.on, { camera: () => this.camera(), pause: () => { if (!this.held) this.pause(); else if (this.ui.cur?.name === 'pause') this.resume(); }, reset: () => this.session?.state === 'run' && this.session.recover(), up: () => this.shift(1), down: () => this.shift(-1) });
   }
   get opt() { return store.opt; }
+  // Notes where the player is, and finds the way back there after the page has started again.
+  mark() {
+    const c = this.session?.cfg, u = this.ui?.cur, at = c ? (c.event ? ['career', { id: c.event }] : c.test ? ['garage', { tab: 'shop', sel: c.test }] : c.lot || c.mode === 'meet' ? ['meet', {}] : c.mode === 'lab' ? ['home', {}] : ['quick', {}]) : ['career', 'quick', 'garage', 'tune', 'paint', 'meet', 'settings'].includes(u?.name) ? [u.name, u.keep?.() ?? {}] : ['home', {}]; store.flush(); try { sessionStorage.setItem('fulllock.back', JSON.stringify([...at, !!c])); } catch {}
+  }
+  back() { let b; try { b = JSON.parse(sessionStorage.getItem('fulllock.back')); sessionStorage.removeItem('fulllock.back'); } catch {} if (!b) return; if (b[0] !== 'home') this.ui.go(b[0], b[1]); if (b[2]) this.ui.toast('The picture was gone for a moment. Start again when you are ready.'); }
   /*web*/// Whether a headset can be used here, and the part of the game that runs in it, fetched when its page is opened.
   async headset() { try { return !!(await navigator.xr?.isSessionSupported?.('immersive-vr')); } catch { return false; } }
   async readyVR() { const m = await import('./vr.js'); return (this.vr ??= new m.VR(this)); }/*end*/
@@ -63,7 +69,7 @@ class App {
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { if (this.vr?.on && this.vr.kind === 'xr') return; this.snd.suspend(document.hidden); if (document.hidden) this.pause(true); }); addEventListener('blur', () => { if (this.session?.state === 'run' && !document.hasFocus() && !this.vr?.on) this.pause(true); });
     const wake = () => { this.snd.unlock(); this.tune(); }; for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     /*web*/const code = new URLSearchParams(location.search).get('meet'); if (code) { try { history.replaceState(history.state, '', location.pathname); } catch {} this.ui.go('meet', { code }); } this.trap(); /*app APP.ready(this); wake(); end*/for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
-    document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t)); this.garage();
+    document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t)); this.back(); this.garage();
     /*web*/if (isSecureContext && self === top && navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').then(() => { Offline.first(); Offline.auto(); }, () => {});/*end*/
   }
   // A newer save turned up. While the game is starting it simply loads; later it waits for the title screen.

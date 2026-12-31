@@ -126,7 +126,12 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     /// iOS may close the page while the app is in the background. It simply starts again; the garage has been saved.
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { load() }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        #if DEBUG
+        SelfTest.note("the page was closed by the system")
+        #endif
+        load()
+    }
 
     @objc(webView:requestDeviceOrientationAndMotionPermissionForOrigin:initiatedByFrame:decisionHandler:)
     func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) {

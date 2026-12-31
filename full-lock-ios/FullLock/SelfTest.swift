@@ -14,19 +14,34 @@ enum SelfTest {
     }
 
     private static func say(_ text: String) { print("FLTEST \(text)"); fflush(stdout) }
+    static func note(_ text: String) { if running { say("NOTE \(text)") } }
+
+    /// "-only drift,online" leaves the rest out.
+    private static let only = UserDefaults.standard.string(forKey: "only")?.split(separator: ",").map(String.init)
+    private static func wanted(_ name: String) -> Bool { only?.contains(name) ?? true }
 
     private static func js(_ web: WKWebView, _ code: String) async -> String {
         do { return String(describing: try await web.callAsyncJavaScript(code, arguments: [:], in: nil, contentWorld: .page) ?? "nothing") } catch { return "ERROR \((error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error.localizedDescription)" }
     }
 
     /// The script outside waits for this line, takes a picture and leaves a file with that name in Documents. Until then nothing moves on.
-    private static func shot(_ name: String) async {
+    /// The game stands still meanwhile, because a simulated graphics chip leaves the computer no time for anything else.
+    private static func shot(_ web: WKWebView, _ name: String) async {
+        _ = await js(web, "self.__hold?.(true); return 1")
         let done = URL.documentsDirectory.appending(path: "shot-\(name)")
         try? FileManager.default.createDirectory(at: .documentsDirectory, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: done)
         say("shot \(name)")
         for _ in 0..<150 where !FileManager.default.fileExists(atPath: done.path(percentEncoded: false)) { try? await Task.sleep(for: .milliseconds(600)) }
+        _ = await js(web, "self.__hold?.(false); return 1")
     }
+
+    /// What the graphics chip holds, to see whether something piles up.
+    private static func load(_ web: WKWebView, _ when: String) async {
+        say("held \(when) " + (await js(web, "if (!self.__eye) { self.__eye = 1; FL.canvas.addEventListener('webglcontextlost', () => sessionStorage.setItem('lost', (sessionStorage.getItem('lost') ?? '') + Math.round(performance.now() / 1000) + 's ')); } const m = FL.r.info; return JSON.stringify({ shapes: m.memory.geometries, pictures: m.memory.textures, programs: m.programs.length, up: Math.round(performance.now() / 1000) })")))
+    }
+
+    private static let hold = "const R = requestAnimationFrame.bind(self); self.__q = null; self.requestAnimationFrame = (f) => (self.__q ? (self.__q.push(f), 0) : R((t) => (self.__q ? self.__q.push(f) : f(t)))); self.__hold = (on) => { if (on) self.__q ??= []; else { const L = self.__q ?? []; self.__q = null; for (const f of L) R(f); } }; return 1"
 
     private static func turn(_ controller: UIViewController, _ way: UIInterfaceOrientationMask) async {
         controller.view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: way)) { say("turning failed: \($0.localizedDescription)") }
@@ -40,28 +55,33 @@ enum SelfTest {
         const peer = new RTCPeerConnection({ iceServers: [] }); peer.createDataChannel('x'); const offer = await peer.createOffer(); peer.close();
         return JSON.stringify({ secure: isSecureContext, subtle: !!crypto.subtle, peer: offer.sdp.length > 100, socket: typeof WebSocket, pack: typeof CompressionStream, gl: g instanceof WebGL2RenderingContext, gpu: x && g.getParameter(x.UNMASKED_RENDERER_WEBGL), size: [innerWidth, innerHeight, devicePixelRatio], edges: ['--st', '--sr', '--sb', '--sl'].map((k) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;height:var(${k})`; document.body.append(d); const h = d.offsetHeight; d.remove(); return h; }), ram: FLPhone.ram, quality: FL.q.id, sound: navigator.audioSession?.type, audio: FL.snd.ctx?.state, song: FL.snd.now?.title, buzz: typeof navigator.vibrate, agent: navigator.userAgent });
         """)))
-        await shot("home")
+        _ = await js(web, hold)
+        await load(web, "at the start")
+        if wanted("home") { await shot(web, "home") }
         await turn(controller, .landscapeRight)
-        await shot("home_wide")
-        for page in ["garage", "tune", "paint", "career", "quick", "meet", "settings", "credits"] {
+        if wanted("home") { await shot(web, "home_wide") }
+        for page in ["garage", "tune", "paint", "career", "quick", "meet", "settings", "credits"] where wanted(page) {
             _ = await js(web, "FL.ui.go('\(page)', {}, true); return 1")
             try? await Task.sleep(for: .seconds(2))
-            await shot(page)
+            await shot(web, page)
         }
-        for (name, plan) in [("drift", "{ mode: 'free', track: 'sakura' }"), ("race", "{ mode: 'race', track: 'neon', laps: 1, rivals: [] }"), ("snow", "{ mode: 'free', track: 'snow' }"), ("crash", "{ mode: 'lab', track: 'lab', test: 'offset', kmh: 95 }")] {
+        for (name, plan) in [("drift", "{ mode: 'free', track: 'sakura' }"), ("race", "{ mode: 'race', track: 'neon', laps: 1, rivals: [] }"), ("snow", "{ mode: 'free', track: 'snow' }"), ("crash", "{ mode: 'lab', track: 'lab', test: 'offset', kmh: 95 }")] where wanted(name) {
+            await load(web, "before \(name)")
             say("\(name) " + (await js(web, """
             const t0 = performance.now(); await FL.drive(\(plan)); const load = Math.round(performance.now() - t0), s = FL.session, { DriftBot } = await import('./js/ai.js'); if (s.look2) { s.view1 = 2; s.go(); } else if ('\(name)' !== 'race') s.auto = new DriftBot(s.me.car, s.track);
             await new Promise((r) => setTimeout(r, 6000)); let n = 0, on = true; const t1 = performance.now(), f = () => { n++; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise((r) => setTimeout(r, 5000)); on = false;
             return JSON.stringify({ load, fps: +(n / (performance.now() - t1) * 1000).toFixed(1), scale: +FL.scale.toFixed(2), speed: +s.me.car.speed.toFixed(1), state: s.state, crash: s.report?.() });
             """)))
-            await shot(name)
+            await shot(web, name)
             _ = await js(web, "FL.leave('home'); return 1")
             try? await Task.sleep(for: .seconds(1))
         }
         say("online " + (await js(web, """
         const { meetCfg } = await import('./js/lobby.js'), p = FL.toMeet(null, meetCfg(FL, 'code')); FL.net.open('code', 'SELFTEST'); await p; const seen = new Set(); for (let i = 0; i < 40; i++) { seen.add(FL.net.status + (FL.net.why ? ':' + FL.net.why : '')); await new Promise((r) => setTimeout(r, 500)); } return JSON.stringify({ states: [...seen], cars: FL.session.others.length });
         """)))
-        await shot("lot")
+        await shot(web, "lot")
+        await load(web, "at the end")
+        say("graphics lost " + (await js(web, "return sessionStorage.getItem('lost') ?? 'never'")))
         say("kept " + (await js(web, "FL.leave('home'); FL.store.earn(1234); FL.store.flush(); return JSON.stringify({ cash: FL.store.cash, stored: localStorage.getItem('fulllock.v1')?.length })")))
         Vault.set("test"); say("keychain \(Vault.get() == "test")"); Vault.set(nil)
         say("errors " + (await js(web, "return JSON.stringify(window.__bad ?? ['the page was reloaded'])")))

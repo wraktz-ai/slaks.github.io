@@ -25,6 +25,12 @@ xcrun simctl launch --console-pty --terminate-running-process "$DEV" "$ID" -self
   esac
 done || true
 xcrun simctl terminate "$DEV" "$ID" || true
+# If the page went down, the system knows why.
+if grep -q "FLTEST NOTE\|ERROR" "$OUT/log.txt"; then
+  xcrun simctl spawn "$DEV" log show --style compact --last 40m --predicate '(process BEGINSWITH "com.apple.WebKit" OR process == "FullLock") AND (messageType == error OR messageType == fault OR eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "memory pressure" OR eventMessage CONTAINS[c] "unresponsive")' 2>/dev/null | tail -n 4000 > "$OUT/system.txt" || true
+  sleep 5; mkdir -p "$OUT/crashes"; find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -mmin -60 -exec cp {} "$OUT/crashes/" \; 2>/dev/null || true
+  python3 tools/crashes.py "$OUT/crashes" || true
+fi
 xcrun simctl shutdown "$DEV" || true
 grep -q "FLTEST done" "$OUT/log.txt" || { echo "The test did not reach its end"; tail -40 "$OUT/console.txt" || true; exit 1; }
 grep -q '^FLTEST errors \[\]' "$OUT/log.txt" || { echo "The game reported errors"; exit 1; }
