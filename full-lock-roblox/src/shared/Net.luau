@@ -7,8 +7,9 @@ local LIST = {
 	-- asked by players, answered by the server
 	CarFile = "RemoteFunction", -- name -> packed car model
 	Load = "RemoteFunction", -- -> the player's save
-	Buy = "RemoteFunction", -- what, … -> ok, save
-	Finish = "RemoteFunction", -- result of an outing -> what it paid, save
+	Buy = "RemoteFunction", -- what, … -> ok, why not, cash
+	Finish = "RemoteFunction", -- result of an outing -> what it paid
+	Top = "RemoteFunction", -- mode, course -> the ten best of all players
 	-- told by players
 	Keep = "RemoteEvent", -- settings and looks to remember
 	Spot = "RemoteEvent", -- where the player is: garage, a track, the meet
