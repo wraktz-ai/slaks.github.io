@@ -14,11 +14,12 @@ echo "Using $DEV"; DEV=${DEV%% *}
 xcrun simctl boot "$DEV" 2>/dev/null || true
 xcrun simctl bootstatus "$DEV" -b >/dev/null
 xcrun simctl install "$DEV" "$APP"
+DATA=$(xcrun simctl get_app_container "$DEV" "$ID" data); mkdir -p "$DATA/Documents"
 xcrun simctl launch --console-pty --terminate-running-process "$DEV" "$ID" -selftest 2>&1 | while IFS= read -r line; do
   line=${line%$'\r'}
   case "$line" in FLTEST*) echo "$line" | tee -a "$OUT/log.txt" ;; *) echo "$line" >> "$OUT/console.txt" ;; esac
   case "$line" in
-    "FLTEST shot "*) sleep 1.5; xcrun simctl io "$DEV" screenshot "$OUT/${line#FLTEST shot }.png" >/dev/null 2>&1 || true ;;
+    "FLTEST shot "*) sleep 1.5; N=${line#FLTEST shot }; xcrun simctl io "$DEV" screenshot "$OUT/$N.png" >/dev/null 2>&1 || true; touch "$DATA/Documents/shot-$N" ;;
     # the console stays open for as long as the app runs, so the app has to go first
     "FLTEST done"*) xcrun simctl terminate "$DEV" "$ID" >/dev/null 2>&1 || true; break ;;
   esac

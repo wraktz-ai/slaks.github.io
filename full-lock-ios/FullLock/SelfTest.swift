@@ -19,8 +19,14 @@ enum SelfTest {
         do { return String(describing: try await web.callAsyncJavaScript(code, arguments: [:], in: nil, contentWorld: .page) ?? "nothing") } catch { return "ERROR \((error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error.localizedDescription)" }
     }
 
-    /// The script outside waits for this line and takes a picture.
-    private static func shot(_ name: String) async { say("shot \(name)"); try? await Task.sleep(for: .seconds(4)) }
+    /// The script outside waits for this line, takes a picture and leaves a file with that name in Documents. Until then nothing moves on.
+    private static func shot(_ name: String) async {
+        let done = URL.documentsDirectory.appending(path: "shot-\(name)")
+        try? FileManager.default.createDirectory(at: .documentsDirectory, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: done)
+        say("shot \(name)")
+        for _ in 0..<150 where !FileManager.default.fileExists(atPath: done.path(percentEncoded: false)) { try? await Task.sleep(for: .milliseconds(600)) }
+    }
 
     private static func turn(_ controller: UIViewController, _ way: UIInterfaceOrientationMask) async {
         controller.view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: way)) { say("turning failed: \($0.localizedDescription)") }
@@ -42,11 +48,11 @@ enum SelfTest {
             try? await Task.sleep(for: .seconds(2))
             await shot(page)
         }
-        for (name, plan) in [("drift", "{ mode: 'free', track: 'sakura' }"), ("race", "{ mode: 'race', track: 'neon', laps: 1, rivals: [] }"), ("snow", "{ mode: 'free', track: 'snow' }")] {
+        for (name, plan) in [("drift", "{ mode: 'free', track: 'sakura' }"), ("race", "{ mode: 'race', track: 'neon', laps: 1, rivals: [] }"), ("snow", "{ mode: 'free', track: 'snow' }"), ("crash", "{ mode: 'lab', track: 'lab', test: 'offset', kmh: 95 }")] {
             say("\(name) " + (await js(web, """
-            const t0 = performance.now(); await FL.drive(\(plan)); const load = Math.round(performance.now() - t0), s = FL.session, { DriftBot } = await import('./js/ai.js'); if ('\(name)' !== 'race') s.auto = new DriftBot(s.me.car, s.track);
+            const t0 = performance.now(); await FL.drive(\(plan)); const load = Math.round(performance.now() - t0), s = FL.session, { DriftBot } = await import('./js/ai.js'); if (s.look2) { s.view1 = 2; s.go(); } else if ('\(name)' !== 'race') s.auto = new DriftBot(s.me.car, s.track);
             await new Promise((r) => setTimeout(r, 6000)); let n = 0, on = true; const t1 = performance.now(), f = () => { n++; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise((r) => setTimeout(r, 5000)); on = false;
-            return JSON.stringify({ load, fps: +(n / (performance.now() - t1) * 1000).toFixed(1), scale: +FL.scale.toFixed(2), speed: +s.me.car.speed.toFixed(1), state: s.state });
+            return JSON.stringify({ load, fps: +(n / (performance.now() - t1) * 1000).toFixed(1), scale: +FL.scale.toFixed(2), speed: +s.me.car.speed.toFixed(1), state: s.state, crash: s.report?.() });
             """)))
             await shot(name)
             _ = await js(web, "FL.leave('home'); return 1")
