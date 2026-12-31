@@ -27,7 +27,7 @@ const fromHsv = (H, s, v) => { const f = (n) => { const k = (n + H / 60) % 6; re
 // on(hex, done): done is false while a slider is still moving
 export function colours({ label, val, on, list = PAINTS, none }) {
   let cur = val, open = false; const el = h('div.cols'), grid = h('div.sw', { role: 'radiogroup', 'aria-label': label }), mix = h('div.mix'), hexI = h('input.hex', { type: 'text', maxLength: 7, spellcheck: false, autocapitalize: 'off', autocomplete: 'off', 'aria-label': `${label} hex code` });
-  const pick = (c, done = true, from) => { cur = c; mark(); if (from !== 'mix' && c) sync(); on(c, done); }, mark = () => { for (const b of grid.children) { const s = (b._c ?? null) === (cur ?? null); b.classList.toggle('on', s); if (b._c !== undefined) b.setAttribute('aria-checked', String(s)); } };
+  const pick = (c, done = true, from) => { cur = c; mark(); if (from !== 'mix' && c) sync(); on(c, done); }, mark = () => { for (const b of grid.children) { const s = b._c === undefined ? !!cur && !list.includes(cur) : b._c === (cur ?? null); b.classList.toggle('on', s); if (b._c !== undefined) b.setAttribute('aria-checked', String(s)); } };
   if (none) { const b = h('button.none', { type: 'button', role: 'radio', 'aria-label': none, onclick: () => pick(null) }, icon('x')); b._c = null; grid.append(b); }
   for (const c of list) { const b = h('button', { type: 'button', role: 'radio', 'aria-label': c, style: { background: c, color: luma(c) > 0.55 ? '#14151a' : '#fff' }, onclick: () => pick(c) }, icon('check')); b._c = c; grid.append(b); }
   const more = h('button.more', { type: 'button', 'aria-expanded': 'false', 'aria-label': 'Mix a colour', onclick: () => { open = !open; mix.hidden = !open; more.setAttribute('aria-expanded', String(open)); if (open) { sync(); mix.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } } }, icon('plus')); grid.append(more); mix.hidden = true;
@@ -39,7 +39,7 @@ export function colours({ label, val, on, list = PAINTS, none }) {
 
 // The song that is playing, with a button for the next one. The game fills in every bar on the page when the song changes.
 export function songBar(app, kind = '') {
-  const t = h('span'), el = h('div.song' + (kind ? '.' + kind : ''), icon('note'), t, iconBtn('skip', 'Next song', () => app.snd.skip())); el.put = (s) => { el.hidden = !s; if (s) t.replaceChildren(h('b', s.title), h('small', s.artist)); }; el.put(app.snd.now); return el;
+  const t = h('span'), el = h('div.song' + (kind ? '.' + kind : ''), icon('note'), t, iconBtn('skip', 'Next song', () => app.snd.skip())); el.put = (s) => { el.hidden = !s; if (s) t.replaceChildren(h('b', s.title), ...(s.artist ? [h('small', s.artist)] : [])); }; el.put(app.snd.now); return el;
 }
 
 // ---------- badges and pictures ----------
@@ -48,7 +48,7 @@ export const stars = (n, of = 3, cls = '') => h('span.stars' + (cls ? '.' + cls 
 export const cash = (n) => h('span.cash', money(n));
 const paths = new Map();
 export function trackPath(id, rev) {
-  if (trackById[id].open) return { d: 'M32 98V2M68 98V2M50 76V64M50 52V40M50 28V16', s: [50, 90], a: -90, len: 402.34 }; const key = id + !!rev; if (!paths.has(key)) { const t = new Track(trackById[id], !!rev); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < t.n; i++) { x0 = Math.min(x0, t.X[i]); x1 = Math.max(x1, t.X[i]); z0 = Math.min(z0, t.Z[i]); z1 = Math.max(z1, t.Z[i]); } const k = 88 / Math.max(x1 - x0, z1 - z0), ox = 50 + (x0 + x1) / 2 * k, oy = 50 + (z0 + z1) / 2 * k; let d = ''; for (let i = 0; i < t.n; i += 3) d += (i ? 'L' : 'M') + (ox - t.X[i] * k).toFixed(1) + ' ' + (oy - t.Z[i] * k).toFixed(1); paths.set(key, { d: d + 'Z', s: [ox - t.X[0] * k, oy - t.Z[0] * k], a: Math.atan2(-t.TZ[0], -t.TX[0]) * 180 / Math.PI, len: t.len }); } return paths.get(key);
+  if (trackById[id].map) return { d: trackById[id].map.join(''), s: [-20, -20], a: 0, len: 0 }; if (trackById[id].open) return { d: 'M32 98V2M68 98V2M50 76V64M50 52V40M50 28V16', s: [50, 90], a: -90, len: 402.34 }; const key = id + !!rev; if (!paths.has(key)) { const t = new Track(trackById[id], !!rev); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < t.n; i++) { x0 = Math.min(x0, t.X[i]); x1 = Math.max(x1, t.X[i]); z0 = Math.min(z0, t.Z[i]); z1 = Math.max(z1, t.Z[i]); } const k = 88 / Math.max(x1 - x0, z1 - z0), ox = 50 + (x0 + x1) / 2 * k, oy = 50 + (z0 + z1) / 2 * k; let d = ''; for (let i = 0; i < t.n; i += 3) d += (i ? 'L' : 'M') + (ox - t.X[i] * k).toFixed(1) + ' ' + (oy - t.Z[i] * k).toFixed(1); paths.set(key, { d: d + 'Z', s: [ox - t.X[0] * k, oy - t.Z[0] * k], a: Math.atan2(-t.TZ[0], -t.TX[0]) * 180 / Math.PI, len: t.len }); } return paths.get(key);
 }
 export const trackMap = (id, rev) => { const p = trackPath(id, rev), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('class', 'tmap'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="${p.d}"/><g transform="translate(${p.s.map((v) => v.toFixed(1)).join(' ')}) rotate(${p.a.toFixed(0)})"><path class="ar" d="M-3.5 -4.6 5.5 0 -3.5 4.6z"/></g>`; return s; };
 // Wheel pictures are shot from the real wheels; a car's own set shows that car's wheel.

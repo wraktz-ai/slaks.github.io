@@ -16,10 +16,12 @@ const picture = (url) => { let i = images.get(url); if (!i) { i = new Image(); i
 function gradient(g, s, x, y, w, h) {
   const rep = s.startsWith('repeating'), p = split(s.slice(s.indexOf('(') + 1, s.lastIndexOf(')')), ','); let a = Math.PI, k = 0; const f = p[0];
   if (/^-?[\d.]+deg/.test(f)) { a = num(f) * Math.PI / 180; k = 1; } else if (f.startsWith('to ')) { const X = /right/.test(f) - /left/.test(f), Y = /top/.test(f) - /bottom/.test(f); a = X && Y ? Math.atan2(X * h, Y * w) : Math.atan2(X, Y); k = 1; }
-  const L = Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)), cx = x + w / 2, cy = y + h / 2, dx = Math.sin(a) * L / 2, dy = -Math.cos(a) * L / 2, stops = []; if (rep || !L) return null;
+  // a round one spreads from its middle to the corner farthest away
+  const round = s.startsWith('radial'), [mx = '50%', my = '50%'] = round && / ?\bat /.test(f) ? split(f.split(/\bat /)[1], ' ') : []; if (round && /^(circle|ellipse|at |closest|farthest)/.test(f)) k = 1;
+  const cx = x + (round ? len(mx, w) : w / 2), cy = y + (round ? len(my, h) : h / 2), L = round ? Math.hypot(Math.max(cx - x, x + w - cx), Math.max(cy - y, y + h - cy)) : Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)), dx = Math.sin(a) * L / 2, dy = -Math.cos(a) * L / 2, stops = []; if (rep || !L) return null;
   for (const t of p.slice(k)) { const q = split(t, ' '), col = q[0], at = q.slice(1); if (!at.length) stops.push([col, null]); else for (const v of at) stops.push([col, len(v, L) / L]); }
   if (!stops.length) return null; stops[0][1] ??= 0; stops[stops.length - 1][1] ??= 1; for (let i = 1; i < stops.length; i++) if (stops[i][1] == null) { let j = i; while (stops[j][1] == null) j++; const p0 = stops[i - 1][1]; for (let q = i; q < j; q++) stops[q][1] = p0 + (stops[j][1] - p0) * (q - i + 1) / (j - i + 1); }
-  const G = g.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy); let last = 0; for (const [c, v] of stops) { last = Math.max(last, Math.min(1, Math.max(0, v))); G.addColorStop(last, c === 'transparent' ? 'rgba(0,0,0,0)' : c); } return G;
+  const G = round ? g.createRadialGradient(cx, cy, 0, cx, cy, L) : g.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy); let last = 0; try { for (const [c, v] of stops) { last = Math.max(last, Math.min(1, Math.max(0, v))); G.addColorStop(last, c === 'transparent' ? 'rgba(0,0,0,0)' : c); } } catch { return null; } return G; // a kind of colouring this drawing does not know is left out
 }
 // Even stripes, as on a tick scale: every colour runs from one length to the next, and the last length is where it starts again.
 function stripes(g, t, x, y, w, h) {

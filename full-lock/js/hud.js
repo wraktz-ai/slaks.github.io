@@ -18,7 +18,7 @@ export class Calls {
 }
 export class Hud extends Calls {
   constructor(s) {
-    super(); this.s = s; const { cfg } = s, m = cfg.mode, pos = m === 'race' && s.others.length, scored = m === 'drift' || m === 'free';
+    super(); this.s = s; const { cfg } = s, m = cfg.mode, pos = m === 'race' && s.others.length, scored = m === 'drift' || m === 'free' || m === 'stunt';
     this.el = h('div.hud.m-' + m);
     this.tl = h('div.h-tl', pos ? h('div.h-pos', this.pos = h('b'), this.ofs = h('i')) : null, h('div.h-info', this.lap = h('span.h-lap'), this.time = h('span.h-time'), this.best = h('span.h-best')), h('div.h-mini', this.map(), (this.plan = new Plan(s)).el));
     this.sc = scored ? h('div.h-score', this.total = h('b', '0'), h('div.h-run', this.run = h('span'), this.mult = h('em'))) : m === 'tandem' ? this.duel() : m === 'time' ? h('div.h-score.t', this.big = h('b', '0:00.00'), this.delta = h('span.h-delta')) : null;

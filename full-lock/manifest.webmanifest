@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Full Lock",
   "short_name": "Full Lock",
-  "description": "A drift, touge and drag racing game for your phone. Tune real cars, paint your own liveries and go sideways.",
+  "description": "A drift, touge and drag racing game for your phone. Tune your cars, paint your own liveries and go sideways.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

@@ -10,7 +10,7 @@ import { EDGE, BAYS, ISLANDS, PAD } from './lotplan.js';
 import { clamp, deg, money } from './util.js';
 
 // Everything a driver can say. Only the number travels between players.
-export const LINES = ['Hello!', 'Nice car!', 'Nice slide!', 'Follow me', 'Line up?', 'One more?', 'Good race', 'Too close!', 'Thanks!', 'Be right back', 'Yes', 'No'];
+export const LINES = ['Hello!', 'Nice ride!', 'Nice slide!', 'Follow me', 'Line up?', 'One more?', 'Good race', 'Too close!', 'Thanks!', 'Be right back', 'Yes', 'No'];
 // Laps for a race that starts at a meet: about two minutes on every track.
 export const LAPS = { park: 3, minami: 2, sakura: 1, harbor: 2, neon: 1, canyon: 1, snow: 2 };
 const K = 0.82, X = (x) => 50 - (x - 0.5) * K, Y = (z) => 50 - z * K;

@@ -23,7 +23,7 @@ export class Crash {
 
   // ---------- getting a car ready ----------
   equip(e) {
-    if (e.soft) return e.soft; const { def, view, car, setup: s } = e, F = frame(view.d, def, view.pr, this.fine && !!e.me), b = e.soft = new Soft(F, { low: s.stance.height, out: s.stance.offset, kg: car.d.kg }); e.wreck = new Wreck(view, F); e.loose = new Map(); e.up = (def.drop ?? 0) + s.stance.height; e.calm = 0; e.pose = null; e.att = null; e.heat = 0; e.age = 0;
+    if (e.soft || e.def.bike) return e.soft; const { def, view, car, setup: s } = e, F = frame(view.d, def, view.pr, this.fine && !!e.me), b = e.soft = new Soft(F, { low: s.stance.height, out: s.stance.offset, kg: car.d.kg }); e.wreck = new Wreck(view, F); e.loose = new Map(); e.up = (def.drop ?? 0) + s.stance.height; e.calm = 0; e.pose = null; e.att = null; e.heat = 0; e.age = 0;
     b.hub.forEach((w, k) => { const f = k < 2 ? car.d.bal : 1 - car.d.bal, m = b.kg * f / 2, st = lerp(1.75, 2.5, car.d.stiff); w.N0 = m * G; w.ks = m * (2 * Math.PI * st) ** 2; w.cs = 0.9 * Math.sqrt(w.ks * m); }); this.cars.push(e); return b;
   }
   forget(e) { this.sleep(e); const i = this.cars.indexOf(e); if (i >= 0) this.cars.splice(i, 1); for (const p of e.loose?.values() ?? []) p.free(); e.wreck?.dispose(); e.soft = e.wreck = e.loose = null; }
@@ -36,7 +36,7 @@ export class Crash {
 
   // ---------- into the soft state ----------
   wake(e) {
-    if (!this.level || !e) return false; const s = this.equip(e); if (s.on) return true; if (this.live.length >= this.most && !e.me) return false; const c = e.car, q = e.q, along = Math.atan2(q.tx, q.tz), cs = Math.cos(c.psi - along), sn = Math.sin(c.psi - along);
+    if (!this.level || !e || e.def.bike) return false; const s = this.equip(e); if (s.on) return true; if (this.live.length >= this.most && !e.me) return false; const c = e.car, q = e.q, along = Math.atan2(q.tx, q.tz), cs = Math.cos(c.psi - along), sn = Math.sin(c.psi - along);
     // the same stance the picture has now
     const E = this._e ??= new THREE.Euler(), qa = this._a ??= new THREE.Quaternion(), qb = this._b ??= new THREE.Quaternion(), a = e.att; E.set(-Math.atan(q.slope * cs), c.psi, Math.atan(q.slope * sn), 'YXZ'); qa.setFromEuler(E); E.set(c.pitch + (a?.p ?? 0), 0, c.roll + (a?.r ?? 0), 'XYZ'); qb.setFromEuler(E); const al = (c.x - q.x) * q.tx + (c.z - q.z) * q.tz, y = q.y + q.slope * al + (a?.y ?? 0), o = turn([qa.x, qa.y, qa.z, qa.w], 0, -e.up, 0), k = qa.multiply(qb), v = [c.wx, (c.wx * q.tx + c.wz * q.tz) * q.slope, c.wz];
     s.wake([c.x + o[0], y + o[1], c.z + o[2]], [k.x, k.y, k.z, k.w], v, [0, c.r, 0]); s.on = true; s.motion(); e.wreck.show(true); this.live.push(e); e.calm = e.age = e.idle = 0; e.froze = false; e.vPrev = [...s.v]; e.crashV = Math.hypot(v[0], v[2]); e.pose = { p0: [c.x, y, c.z], q0: [...s.q], p1: [c.x, y, c.z], q1: [...s.q] }; e.pose.q0 = [...s.q]; return true;
@@ -127,7 +127,7 @@ export class Crash {
   }
   // Puts such a state on somebody else's car. It comes from outside, so anything that does not add up is left alone.
   dress(e, t) {
-    if (!this.level || (e.worn ?? '') === t) return; if (!t) { e.worn = ''; this.mend(e); return; } let B; try { B = Uint8Array.from(atob(t), (x) => x.charCodeAt(0)); } catch { return; }
+    if (!this.level || e.def.bike || (e.worn ?? '') === t) return; if (!t) { e.worn = ''; this.mend(e); return; } let B; try { B = Uint8Array.from(atob(t), (x) => x.charCodeAt(0)); } catch { return; }
     const f = frame(e.view.d, e.def, e.view.pr, false), n = f.n, m = Math.ceil(n / 8); if (B[0] !== 1 || B.length < 6 + m) return; const on = (i) => i < n && B[6 + (i >> 3)] >> (i & 7) & 1; let c = 0; for (let i = 0; i < n; i++) c += on(i); if (B.length !== 6 + m + c * 4) return;
     const s = this.equip(e), w = e.wreck; if (s.n !== n || s.on) return; const had = new Set(e.loose.keys()); this.mend(e); e.worn = t; w.show(true); let j = 6 + m; for (let i = 0; i < n; i++) if (on(i)) { for (let a = 0; a < 3; a++) s.P[i * 3 + a] = s.P0[i * 3 + a] + (B[j + a] << 24 >> 24) / 90; s.S[i] = B[j + 3] / 255 * 0.3; j += 4; }
     w.update(s); s.dressed = true; const gone = B[1] | (B[2] & 1) << 8; for (let k = 1; k < 10; k++) if (gone >> (k - 1) & 1) { w.hide(k); e.loose.set(k, { off: true, free() {} }); } else if (B[3] >> (k - 1) & 1) this.hang(e, k);

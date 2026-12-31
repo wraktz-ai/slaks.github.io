@@ -2,15 +2,17 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { Session } from './session.js';
 import { MeetHud, LINES } from './meethud.js';
-import { loadCar, CarView } from './carview.js';
+import { loadCar } from './carview.js';
+import { viewOf } from './bikeview.js';
 import { LampGlow, groundShadow, underglow } from './fx.js';
 import { DT, block, boxOf, collide, hitBlock, rating } from './physics.js';
 import { LotSolid } from './solids.js';
 import { BAYS, ISLANDS, SPAWN, beyond, near } from './lotplan.js';
+import { showOf } from './stunt.js';
 import { clamp, damp, lerp, smooth, wrapPi } from './util.js';
 
 const FLAT = { i: 0, fi: 0, s: 0, x: 0, y: 0, z: 0, tx: 0, tz: 1, k: 0, hw: 99, lat: 0, wl: 99, wr: 99, slope: 0, bank: 0 };
-const SEEN = ['Somebody takes a photo', 'Two people ask about the wheels', 'A kid presses their nose to the glass', 'Somebody wants to hear it', 'A stranger nods. That is all', 'Somebody asks what it cost', 'A small crowd gathers', 'Somebody asks to sit in it'];
+const SEEN = ['Somebody takes a photo', 'Two people ask about the wheels', 'A kid presses their nose to the glass', 'Somebody wants to hear it', 'A stranger nods. That is all', 'Somebody asks what it cost', 'A small crowd gathers', 'Somebody asks to sit in it'], SEEN2 = ['Somebody takes a photo', 'Two people ask about the tyres', 'A kid wants to know how fast it goes', 'Somebody wants to hear it', 'A stranger nods. That is all', 'Somebody asks what it cost', 'A small crowd gathers', 'Somebody asks if it ever falls over'];
 const HOLD = { steer: 0, gas: 0, brake: 0, hand: 1, nos: 0 };
 
 export class MeetSession extends Session {
@@ -51,17 +53,19 @@ export class MeetSession extends Session {
   // Flat tar with the islands, the parapet and every parked car on it.
   solids() { const S = new LotSolid({ rim: (x, y, z) => { if ((Math.abs(x) < 15 && Math.abs(z) < 46) || y > 1.05) return null; const n = this._w ??= [0, 0], d = beyond(x, z, n); return d > 0 ? [n[0], 0, n[1], n[0] * x + n[1] * z + d] : null; } }); for (const s of ISLANDS) S.box({ ...block(s.x, s.z, 0, s.hz, s.hx), top: 0.16 }); for (const o of this.others) if (o.still) S.box(Object.assign(o.box, { of: o, top: o.def.H * 0.9 })); return S; }
   // Everybody is dressed for a crash only when one happens: there are too many of them here.
-  wreck(e, b) { const C = this.crash; if (!C || C.live.length >= C.most) return false; if (e.rich) this.plain(e); if (!C.wake(e)) return false; if (b) { const i = this.blocks.indexOf(b); if (i >= 0) this.blocks.splice(i, 1); C.solid.drop(b); } if (e.still) { e.box = null; e.moved = true; e.car.in.hand = 1; if (!this.moving.includes(e)) this.moving.push(e); } return true; }
-  // Where a parked car has come to rest after somebody drove into it.
-  parkedAgain(e) { if (!e.moved || e.box || e.soft.on || e.car.speed > 0.3) return; e.box = Object.assign(boxOf(e.car), { of: e, top: e.def.H * 0.9 }); this.blocks.push(e.box); this.crash.solid.box(e.box); e.view.pose(0, {}); const i = this.moving.indexOf(e); if (i >= 0) this.moving.splice(i, 1); }
+  wreck(e, b) { const C = this.crash; if (C && e.def.bike && e.still) return this.topple(e, b); if (!C || C.live.length >= C.most) return false; if (e.rich) this.plain(e); if (!C.wake(e)) return false; if (b) { const i = this.blocks.indexOf(b); if (i >= 0) this.blocks.splice(i, 1); C.solid.drop(b); } if (e.still) { e.box = null; e.moved = true; e.car.in.hand = 1; if (!this.moving.includes(e)) this.moving.push(e); } return true; }
+  // A parked motorcycle has no soft body. It goes over and slides off.
+  topple(e, b) { const c = e.car, k = this.me.car, i = this.blocks.indexOf(b); if (!b || i < 0) return false; if (e.rich) this.plain(e); this.blocks.splice(i, 1); this.crash.solid.drop(b); e.box = null; e.moved = true; if (e.view.prop) e.view.prop.visible = false; c.safe = 0; c.setWorldVel(k.wx * 0.8, k.wz * 0.8); c.r = (Math.random() - 0.5) * 3; c.fall('hit', 4); c.tale = null; c.down = 1e9; if (!this.moving.includes(e)) this.moving.push(e); this.app.snd.piece?.('clank', 0.8); return true; }
+  // Where a parked car has come to rest after somebody drove into it. A motorcycle with a wreck on top waits until that is gone.
+  parkedAgain(e) { if (!e.moved || e.box || e.soft?.on || e.car.speed > 0.3) return; const B = e.def.bike; if (B && this.crash.live.some((o) => Math.hypot(o.car.x - e.car.x, o.car.z - e.car.z) < 4)) return; e.box = Object.assign(boxOf(e.car), { of: e, top: B ? 0.5 : e.def.H * 0.9 }); this.blocks.push(e.box); this.crash.solid.box(e.box); e.view.pose(0, B ? { car: e.car } : {}); const i = this.moving.indexOf(e); if (i >= 0) this.moving.splice(i, 1); }
 
   // ---------- simulation ----------
   place(c) { c.off = false; c.surf = 1; c.slope = 0; return 0; }
   tick() {
-    const { me, crash: C } = this, c = me.car, soft = () => me.soft?.on; this.place(c); c.guide = null; if (this.auto) this.auto.think(DT, this.cars, c); if (!soft()) { if (!this.stunt(c)) c.step(DT); this.fence(c, me); for (const b of [...this.blocks]) if (!C) hitBlock(c, b); else if (!soft()) { C.block(me, b); if (soft() && b.of) this.wreck(b.of, b); } }
+    const { me, crash: C } = this, c = me.car, soft = () => me.soft?.on; this.place(c); c.guide = null; if (this.auto) this.auto.think(DT, this.cars, c); if (!soft()) { if (c.down > 0 || !this.stunt(c)) c.step(DT); this.fence(c, me); for (const b of [...this.blocks]) if (!C) hitBlock(c, b); else if (!soft()) { C.block(me, b); if (soft() && b.of) this.wreck(b.of, b); } } if (this.bike) this.tales(c);
     for (const o of [...this.moving]) {
       if (o.ai && !o.soft?.on) { const k = o.car; o.ai.think(DT, this.cars, k); this.place(k); k.step(DT); this.fence(k, o); if (C) C.meet(me, o); else collide(c, k); k.hit = 0; } else if (o.ai) { o.ai.think(DT, this.cars, o.car); if (C) C.meet(me, o); }
-      else if (o.moved) { if (!o.soft.on) { o.car.in.hand = 1; o.car.step(DT); this.parkedAgain(o); } } else if (o.net && !o.away && o.car.speed < 2) { if (!C) hitBlock(c, boxOf(o.car)); else C.block(me, boxOf(o.car)); }
+      else if (o.moved) { if (!o.soft?.on) { o.car.in.hand = 1; o.car.step(DT); this.parkedAgain(o); } } else if (o.net && !o.away && o.car.speed < 2) { if (!C) hitBlock(c, boxOf(o.car)); else C.block(me, boxOf(o.car)); }
     }
     if (C) { // a soft car wakes the parked ones it runs into; people from elsewhere stand like rocks, their cars are theirs to bend
       C.solid.guests = this.moving.filter((o) => o.net && !o.away && o.car.speed < 2).map((o) => ({ ...boxOf(o.car), top: o.def.H * 0.9 })); for (const e of [...C.live]) { const x = e.soft.box; if (!x || e.froze) continue; for (const b of [...this.blocks]) { if (!b.of) continue; const r = Math.hypot(b.hl, b.hw) + 0.1; if (b.cx + r > x[0] && b.cx - r < x[3] && b.cz + r > x[2] && b.cz - r < x[5] && C.near(e.soft, b)) this.wreck(b.of, b); } } C.tick();
@@ -102,7 +106,7 @@ export class MeetSession extends Session {
     const c = this.cam, F = this._f ??= new THREE.Frustum(), M = this._m ??= new THREE.Matrix4(), S = this._s ??= new THREE.Sphere(), P = c.position; F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     for (const e of [this.me, ...this.others]) {
       const g = e.view.group, p = g.position, D = Math.hypot(p.x - P.x, p.z - P.z), E = this.eye ?? (this.show?.t > 7 ? this.lazy : null), eye = E?.e === e; S.center.set(p.x, 0.8, p.z); S.radius = e.size + 0.9; g.visible = !e.away && F.intersectsSphere(S) && !(E && !eye && D < e.size + 0.6); if (!g.visible) continue;
-      const far = D > 24; if (far !== e.far) { e.far = far; const v = e.view; for (const k of ['hubs', 'cals']) if (v[k]) v[k].visible = !far; for (const b of v.bolts.children) if (b.name === 'plate') b.visible = !far; }
+      const far = D > 24; if (far !== e.far) { e.far = far; const v = e.view; for (const k of ['hubs', 'cals']) if (v[k]) v[k].visible = !far; if (v.bolts) for (const b of v.bolts.children) if (b.name === 'plate') b.visible = !far; }
       if (e.still) e.glow?.set(H, e.lit ? 0.5 : 0, 0); else if (eye && !e.flash) e.glow?.set(H, 0.5, 0); else if (e.flash) e.glow?.set(H, 2.6, e.brake);
       if (e.tagS) { const hot = e === this.near, a = E ? 0 : e.net ? 1 - smooth(60, 90, D) : hot ? 1 : (1 - smooth(12, 19, D)) * 0.9; e.tagS.material.opacity = a; e.tagS.visible = a > 0.02; const s = clamp(D / 11, 0.8, 3.2); e.tagS.scale.set(1.9 * s, 0.475 * s, 1); e.tagS.position.y = e.def.H + 0.3 + 0.27 * s; }
       if (e.talk) { const t = e.talk; t.t -= dt; const s = clamp(D / 10, 0.9, 3), a = smooth(0, 0.3, t.t); t.s.material.opacity = a; t.s.scale.set(t.w * s, 0.56 * s, 1); t.s.position.y = e.def.H + 0.42 + 0.72 * s; if (t.t <= 0) this.hush1(e); }
@@ -118,7 +122,7 @@ export class MeetSession extends Session {
   // Up close a car gets its full model and its paint in full size.
   async fine(e) {
     const { app } = this, q = app.q; if (q.small || e === this.me || e.rich || e.soft?.dressed) return; try { await loadCar(e.id, e.setup, false); } catch { return; } if (this.gone || this.eye?.e !== e || e.rich) return;
-    e.lite = e.view; const v = new CarView(e.def, e.setup, { small: false, tex: q.tex * 0.75, cheap: false, shadow: q.world.shadows }); e.rich = v; this.dress(e, v);
+    e.lite = e.view; const v = viewOf(e.def, e.setup, { small: false, tex: q.tex * 0.75, cheap: false, shadow: q.world.shadows, driver: !e.still }); e.rich = v; this.dress(e, v);
   }
   plain(e) { if (!e.rich) return; const v = e.rich; e.rich = null; this.dress(e, e.lite); e.lite = null; v.dispose(); }
   // Swaps the model a car is shown with.
@@ -147,7 +151,7 @@ export class MeetSession extends Session {
   // ---------- the crowd ----------
   // Slides, burnouts and revs near people build up excitement. It pays out when the trick ends cleanly.
   crowd(dt) {
-    const c = this.me.car, ab = Math.abs(c.beta), v = c.speed, W = near(c.x, c.z), at = lerp(1, 0.3, smooth(5, 24, W)); let g = 0; if (this.eye) return; if (v > 3 && ab > 0.2 && ab < 2.5) g = v * (0.45 + Math.min(ab, 1.1)) * 6.5; else if (this.burn && this.spin > 0.6) g = 42; else if (this.rev && c.rpm > c.d.red * 0.66) g = 16;
+    const c = this.me.car, ab = Math.abs(c.beta), v = c.speed, W = near(c.x, c.z), at = lerp(1, 0.3, smooth(5, 24, W)); let g = 0; if (this.eye) return; if (v > 3 && ab > 0.2 && ab < 2.5) g = v * (0.45 + Math.min(ab, 1.1)) * 6.5; else if (this.bike && !(c.down > 0) && v > 2 && showOf(c) > 12) g = v * (0.45 + showOf(c) / 57) * 6.5; else if (this.burn && this.spin > 0.6) g = 42; else if (this.rev && c.rpm > c.d.red * 0.66) g = 16;
     this.mood = Math.min(1, this.mood + dt * 0.012); if (g) { this.run += g * at * this.mood * dt; this.lull = 0; if (this.run > 160 && Math.random() < dt * 0.9) this.app.snd.cheer(clamp(at * 0.5, 0.1, 0.5)); return; }
     if (!this.run || (this.lull += dt) < 1.2) return; const n = this.run; this.run = 0; if (n < 90) return; const pay = Math.min(2000, Math.round(n * 1.5 / 10) * 10); this.mood = Math.max(0.2, this.mood - n / 2600); this.pay(pay, n > 900 ? 'THEY GO WILD' : n > 420 ? 'THE CROWD LOVES IT' : 'NICE ONE', n > 420 ? 'gold' : 'good'); this.app.snd.cheer(clamp(n / 900, 0.3, 1)); if (n > 420) { const o = this.others.filter((q) => q.reg && !q.talk).sort((a, b) => this.dist(a) - this.dist(b))[0]; if (o && this.dist(o) < 45) this.say(o, ['Woo!', 'Again! Again!', 'That is how you do it.', 'Mind the paint!', 'Now that is a slide.'][Math.floor(Math.random() * 5)]); }
   }
@@ -157,7 +161,7 @@ export class MeetSession extends Session {
   parked(dt) {
     const { me } = this, c = me.car; if (c.speed > 0.25 || this.run || this.burn) { if (this.show && c.speed > 0.6) { this.show = null; this.hud.shown(null); } return; }
     if (!this.show) { const b = boxOf(c), at = BAYS.find((q) => Math.abs(q.x - b.cx) < 0.95 && Math.abs(q.z - b.cz) < 0.62 && Math.abs(Math.sin(c.psi - q.a)) < 0.2); if (!at) return; this.show = { bay: at, t: 0, next: 4 + Math.random() * 3, wow: this.wow(me), n: 0 }; this.hud.shown(at); this.app.snd.ui('good'); return; }
-    const S = this.show; S.t += dt; if (this.app.input.gas > 0.1 || this.app.input.brake > 0.1 || this.app.input.steer) S.t = Math.min(S.t, 0.1); if ((S.next -= dt) > 0 || (this.cfg.seen ?? 0) >= 14) return; S.next = 9 + Math.random() * 7; this.cfg.seen = (this.cfg.seen ?? 0) + 1; const n = Math.round(S.wow * lerp(0.6, 1.4, Math.random()) / 10) * 10; this.pay(n, SEEN[Math.floor(Math.random() * SEEN.length)], 'sub');
+    const S = this.show; S.t += dt; if (this.app.input.gas > 0.1 || this.app.input.brake > 0.1 || this.app.input.steer) S.t = Math.min(S.t, 0.1); if ((S.next -= dt) > 0 || (this.cfg.seen ?? 0) >= 14) return; S.next = 9 + Math.random() * 7; this.cfg.seen = (this.cfg.seen ?? 0) + 1; const n = Math.round(S.wow * lerp(0.6, 1.4, Math.random()) / 10) * 10; const W = this.bike ? SEEN2 : SEEN; this.pay(n, W[Math.floor(Math.random() * W.length)], 'sub');
   }
   // What a car is worth to the people walking past.
   wow(e) { const s = e.setup, L = s.livery ?? {}; return clamp(60 + rating(e.def, s) * 0.22 + Math.sqrt(e.def.price ?? 0) * 0.22 + (L.design && L.design !== 'none' ? 25 : 0) + Math.min(5, L.decals?.length ?? 0) * 6 + (s.glow ? 20 : 0) + (e.def.lux ? 60 : 0), 60, 520); }

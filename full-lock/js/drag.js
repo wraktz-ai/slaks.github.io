@@ -1,6 +1,6 @@
 // Drag racing: how a car leaves the line, when to change gear, the drivers in the other lane, and what a run is worth.
 import { clamp, lerp, smooth } from './util.js';
-import { Car, DT, derive } from './physics.js';
+import { make, DT, derive } from './physics.js';
 
 export const GRIP = 1.3; // glue on the start line makes the strip stickier than any road
 export const DIST = [[201.17, '1/8 mile'], [402.34, '1/4 mile'], [804.67, '1/2 mile']];
@@ -10,7 +10,7 @@ const flag = () => ({ rl: 0, clutch: 0, spin: 0, bog: 0, pw: 1 });
 
 // Engine speed for the best start, as a share of the redline. Big power on two wheels wants a gentle hand, small engines need every rev.
 export function launchPoint(d) {
-  const k = d.red * Math.PI / 30 / d.vg[0], push = d.nm * 1.06 * k * 0.88 / d.kg / 9.81, hold = d.muR * GRIP * (d.awdF ? 0.98 : 0.66), x = push / hold;
+  const k = d.red * Math.PI / 30 / d.vg[0], push = d.nm * 1.06 * k * 0.88 / d.kg / 9.81, hold = d.bike ? d.hook / 9.81 : d.muR * GRIP * (d.awdF ? 0.98 : 0.66), x = push / hold;
   return clamp(0.8 - 0.3 * smooth(0.75, 2.4, x) + (d.turbo > 0.2 ? 0.03 : 0), 0.46, 0.8);
 }
 // Where the next gear starts to pull harder than this one.
@@ -48,7 +48,7 @@ export class Pilot {
 }
 // Drives a car down the strip on paper. Returns the time and speed at each mark.
 export function run(def, setup, dist = 402.34, opt = {}) {
-  const c = new Car(def, setup, false, { auto: false, tcs: true, assist: 0 }); c.strip = flag(); c.strip.pw = opt.pw ?? 1; const p = new Pilot(c, opt); p.warm = opt.warm ?? 1; p.leave(); let t = 0; const out = { at: {}, v: 0, et: 0 }, dt = opt.dt ?? DT;
+  const c = make(def, setup, false, { auto: false, tcs: true, assist: 0 }); c.strip = flag(); c.strip.pw = opt.pw ?? 1; const p = new Pilot(c, opt); p.warm = opt.warm ?? 1; p.leave(); let t = 0; const out = { at: {}, v: 0, et: 0 }, dt = opt.dt ?? DT;
   while (c.z < dist && t < 40) { p.think(dt); const z = c.z; c.step(dt); t += dt; for (const m of MARKS) if (z < m && c.z >= m && m <= dist + 1) out.at[m] = t - (c.z - m) / Math.max(1, c.vx); }
   out.et = t - (c.z - dist) / Math.max(1, c.vx); out.v = c.vx; return out;
 }
