@@ -47,8 +47,8 @@ export class CarView {
   buildBolts(s, wide) {
     const { def, opt, d } = this, u = this.skins.u; for (const c of [...this.bolts.children]) { this.bolts.remove(c); c.geometry.dispose(); }
     const pr = this.pr = outline(d, def, wide), S = { paint: new Soup(), trim: new Soup(), chrome: new Soup(), plate: new Soup(), ...(opt.split || opt.small ? { core: new Soup() } : null), ...(opt.split ? { man: new Soup() } : null) }; u.uFl.value.set(def.WB / 2, -def.WB / 2, pr.amp[0], pr.amp[1]); u.uAr.value.set(pr.arch[0], pr.arch[1], pr.cy, Math.min(...def.out) - 0.12); u.uWing.value = s.kit.wing === 'stock' || !def.stockWing ? 1 : 0;
-    addAero(S, def, pr, { ...s.kit, wide }); addWing(S, def, pr, s.kit.wing, wide); addPlate(S, def, pr); addCore(S, def, pr, this.see, opt.small); if (opt.driver && (def.open || (this.see && !opt.small))) addDriver(S, def, opt);
-    for (const [k, soup] of Object.entries(S)) { if (soup.empty) continue; const m = new THREE.Mesh(soup.geometry(), this.mats[k] ?? this.mats.trim); m.name = k; m.castShadow = !!opt.shadow && k !== 'plate' && !(k === 'core' && opt.small); this.bolts.add(m); }
+    addAero(S, def, pr, { ...s.kit, wide }); const Q = { paint: new Soup(), trim: new Soup(), chrome: new Soup() }; addWing(Q, def, pr, s.kit.wing, wide); addPlate(S, def, pr); addCore(S, def, pr, this.see, opt.small); if (opt.driver && (def.open || (this.see && !opt.small))) addDriver(S, def, opt);
+    for (const [set, wing] of [[S, 0], [Q, 1]]) for (const [k, soup] of Object.entries(set)) { if (soup.empty) continue; const m = new THREE.Mesh(soup.geometry(), this.mats[k] ?? this.mats.trim); m.name = k; m.userData.wing = wing; m.castShadow = !!opt.shadow && k !== 'plate' && !(k === 'core' && opt.small); this.bolts.add(m); }
   }
 
   // Some wheels have their spokes deep inside. How far out the brakes may reach behind those, in widths of the tyre.
@@ -73,11 +73,17 @@ export class CarView {
     const e = this._e ??= new THREE.Euler(), q = this._q ??= new THREE.Quaternion(), q2 = this._q2 ??= new THREE.Quaternion(), p = this._p ??= new THREE.Vector3(), sc = this._s ??= new THREE.Vector3(), X = this._x ??= new THREE.Vector3(1, 0, 0), w = this.rimW;
     for (let i = 0; i < 4; i++) {
       const rear = i > 1, side = i % 2 ? -1 : 1, ax = rear ? 1 : 0, W = rear ? t.wR : t.wF, r = rear ? t.rR : t.rF, kr = r / t.rR;
-      p.set(side * (def.out[ax] + pr.amp[ax] * 0.9 - W / 2 - 0.008 + s.stance.offset), r + (st.lift?.[i] ?? 0), this.zA[ax]); e.set(0, (rear ? 0 : steer) + (side < 0 ? Math.PI : 0), cam * (rear ? 0.8 : 1), 'YXZ'); q.setFromEuler(e);
-      sc.set(1, kr, kr); this.m.compose(p, q, sc); this.cals.setMatrixAt(i, this.m); const a = rear ? st.wR ?? 0 : st.wF ?? 0; q2.setFromAxisAngle(X, side * a); q.multiply(q2); this.m.compose(p, q, sc); this.hubs.setMatrixAt(i, this.m); sc.set(W / this.ww, kr, kr); this.m.compose(p, q, sc); this.tyres.setMatrixAt(i, this.m);
-      if (this.rims) { const g = r * WHEEL_SCALE * this.rk; sc.set(W / w.wid * WHEEL_SCALE, g, g); this.m.compose(p, q, sc); this.rims.setMatrixAt(i, this.m); }
+      const h = this.bent?.[i]; p.set(side * (def.out[ax] + pr.amp[ax] * 0.9 - W / 2 - 0.008 + s.stance.offset), r + (st.lift?.[i] ?? 0), this.zA[ax]); if (h) { p.x += h.d[0]; p.z += h.d[2]; p.y += (st.lift ? h.d[1] : 0) - h.flat; } // bent: where a crash has pushed the wheels, see crash.js
+      e.set(0, (rear ? 0 : steer) + (h?.toe ?? 0) + (side < 0 ? Math.PI : 0), cam * (rear ? 0.8 : 1) + (h?.cam ?? 0), 'YXZ'); q.setFromEuler(e);
+      sc.set(1, kr, kr); this.m.compose(p, q, sc); this.cals.setMatrixAt(i, this.m); const a = rear ? st.wR ?? 0 : st.wF ?? 0; q2.setFromAxisAngle(X, side * a); q.multiply(q2); this.m.compose(p, q, sc); this.hubs.setMatrixAt(i, this.m); if (h?.off) sc.setScalar(0); else sc.set(W / this.ww, kr, kr); this.m.compose(p, q, sc); this.tyres.setMatrixAt(i, this.m);
+      if (this.rims) { const g = r * WHEEL_SCALE * this.rk; if (h?.off) sc.setScalar(0); else sc.set(W / w.wid * WHEEL_SCALE, g, g); this.m.compose(p, q, sc); this.rims.setMatrixAt(i, this.m); }
     }
     for (const k of ['rims', 'tyres', 'hubs', 'cals']) if (this[k]) this[k].instanceMatrix.needsUpdate = true;
+  }
+
+  // One wheel as a thing of its own, for when it comes off. Its axle runs along x.
+  wheel(i) {
+    if (!this.tyres) return null; const t = this.def.tyre, rear = i > 1, W = rear ? t.wR : t.wF, r = rear ? t.rR : t.rF, kr = r / t.rR, g = new THREE.Group(), put = (geo, mat, x, y) => { const m = new THREE.Mesh(geo, mat); m.scale.set(x, y, y); m.castShadow = !!this.opt.shadow; m.userData.shared = true; if (i % 2) m.rotation.y = Math.PI; g.add(m); }; put(this.tyres.geometry, this.mats.tyre, W / this.ww, kr); if (this.rims) put(this.rims.geometry, this.mats.rim, W / this.rimW.wid * WHEEL_SCALE, r * WHEEL_SCALE * this.rk); return g;
   }
 
   // Head, tail, amber and reverse lamps, brightest first.

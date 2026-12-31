@@ -1,7 +1,7 @@
 // Engines, tyres, crashes, crowds and songs are recordings: js/sounds.js says where each one sits, CREDITS.md who made it.
 // The engine drawn from maths at the top only fills in when a recording cannot be loaded.
 import { bytes, clamp, lerp, smooth, rng, TAU } from './util.js';
-import { ENG, FX, AMB, SONGS, RADIO } from './sounds.js';
+import { WRECK, ENG, FX, AMB, SONGS, RADIO } from './sounds.js';
 import { ENGINES } from './physics.js';
 
 const SR = 32000, wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
@@ -60,9 +60,9 @@ class Engine {
 }
 
 // Per track: how many people are watching, how much of the engine comes back off walls and hills, and after how long.
-const PLACE = { park: [0.5, 0.16, 0.14], minami: [1, 0.14, 0.17], sakura: [0.35, 0.16, 0.13], harbor: [0.35, 0.24, 0.15], neon: [0.4, 0.36, 0.085], canyon: [0.2, 0.3, 0.21], snow: [0.3, 0.07, 0.18], strip: [0.9, 0.15, 0.16], meet: [0.75, 0.3, 0.1], 'roam-day': [0, 0.18, 0.12], 'roam-night': [0, 0.24, 0.1], 'roam-rain': [0, 0.14, 0.12] }, ambient = (id) => 'amb_' + (AMB[id]?.[2] ?? id);
+const PLACE = { lab: [0, 0.2, 0.16], park: [0.5, 0.16, 0.14], minami: [1, 0.14, 0.17], sakura: [0.35, 0.16, 0.13], harbor: [0.35, 0.24, 0.15], neon: [0.4, 0.36, 0.085], canyon: [0.2, 0.3, 0.21], snow: [0.3, 0.07, 0.18], strip: [0.9, 0.15, 0.16], meet: [0.75, 0.3, 0.1], 'roam-day': [0, 0.18, 0.12], 'roam-night': [0, 0.24, 0.1], 'roam-rain': [0, 0.14, 0.12] }, ambient = (id) => 'amb_' + (AMB[id]?.[2] ?? id);
 // How many takes there are of each hit.
-const TAKES = { pop: 8, crash: 3, bump: 3, shift: 4, chirp: 3, tap: 2, bov: 2, cheer: 2 };
+const TAKES = { smash: 4, panel: 4, glass: 3, clank: 5, pop: 8, crash: 3, bump: 3, shift: 4, chirp: 3, tap: 2, bov: 2, cheer: 2 };
 
 export class Sound {
   constructor(vol = {}) { Object.assign(this, { vol: { master: 0.9, engine: 0.8, fx: 0.8, music: 0.5, ...vol }, cache: {}, files: {}, ready: {}, ctx: null, want: null, engines: new Set(), bags: {}, last: {}, tok: 0, song: null, onSong: null, place: null, now: null }); }
@@ -88,14 +88,14 @@ export class Sound {
     }).catch(() => { delete this.files[name]; return null; });
   }
   // Fetches the engines a race needs, and lets go of the ones nobody drives any more.
-  prep(ids, scene) { if (!this.ctx) return Promise.resolve(); const keep = new Set(ids.map((k) => 'e_' + ENGINES[k].voice)); if (scene) keep.add(ambient(scene)); for (const k of Object.keys(this.ready)) if (k !== 'fx' && !keep.has(k)) { delete this.ready[k]; delete this.files[k]; } return Promise.race([Promise.all([...keep].map((k) => this.load(k))), wait(4)]); }
+  prep(ids, scene) { if (!this.ctx) return Promise.resolve(); const keep = new Set(ids.map((k) => 'e_' + ENGINES[k].voice)); if (scene) keep.add(ambient(scene)); for (const k of Object.keys(this.ready)) if (k !== 'fx' && k !== 'wreck' && !keep.has(k)) { delete this.ready[k]; delete this.files[k]; } return Promise.race([Promise.all([...keep].map((k) => this.load(k))), wait(4)]); }
 
   // A loop from the effects file, silent until its gain is raised.
   bed(key, to, f) { const c = this.ctx, F = this.ready.fx, g = c.createGain(), b = { g, f }; g.gain.value = 0; b.s = c.createBufferSource(); if (F) { const [a, d] = FX[key]; b.s.buffer = F.buf; b.s.loop = true; b.s.loopStart = F.off + a; b.s.loopEnd = F.off + a + d; b.s.start(0, F.off + a + Math.random() * d); } else { b.s.buffer = this.buf(new Float32Array(64)); b.s.start(); } b.p = !to && c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (f) { b.s.connect(f); f.connect(g); } else b.s.connect(g); g.connect(b.p); b.p.connect(to ?? this.bus.fx); return b; }
   dress() { if (this.beds) return; this.beds = {}; for (const k of ['howl', 'screech', 'roar', 'dirt', 'snow', 'wind', 'nos', 'scrape', 'crowd', 'chime']) this.beds[k] = this.bed(k); this.beds.front = this.bed('howl'); this.beds.rival = this.bed('howl'); }
   // One-shot. Hits with several takes never play the same one twice in a row.
   hit(key, gain = 1, rate = 1, pan = 0, { at = 0, bus = 'fx' } = {}) {
-    const c = this.ctx, F = this.ready.fx; if (!c || !F || gain < 0.004) return; let k = key; if (TAKES[key]) { let i; do i = 1 + Math.floor(Math.random() * TAKES[key]); while (i === this.last[key]); this.last[key] = i; k = key + i; } const [a, d] = FX[k], s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + at; s.buffer = F.buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g);
+    const c = this.ctx; if (!c || gain < 0.004) return; let k = key; if (TAKES[key]) { let i; do i = 1 + Math.floor(Math.random() * TAKES[key]); while (i === this.last[key]); this.last[key] = i; k = key + i; } const F = FX[k] ? this.ready.fx : this.ready.wreck; if (!F) return; const [a, d] = FX[k] ?? WRECK[k], s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + at; s.buffer = F.buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g);
     if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(this.bus[bus]); } else g.connect(this.bus[bus]); s.start(t, F.off + a, d);
   }
   // Something big going past close by.
@@ -146,6 +146,12 @@ export class Sound {
   }
   bang(p = 1) { const n = Math.random() < 0.45 ? 2 : 1; for (let i = 0; i < n; i++) this.hit('pop', 0.62 * p * (i ? 0.6 : 1), 0.78 + Math.random() * 0.4, 0, { at: i * (0.05 + Math.random() * 0.06) }); }
   crash(v, pan = 0) { if (v < 1.1) return; const g = clamp(v / 11, 0.1, 1); if (v > 4.2) this.hit('crash', 0.9 * g, 0.88 + Math.random() * 0.24, pan); this.hit('bump', g, 0.85 + Math.random() * 0.3, pan); }
+  // Bodywork giving way. v: how hard, in metres a second. Metal is never hit twice the same way.
+  smash(v, pan = 0) {
+    if (!this.ready.wreck) { this.crash(v, pan); return; } const g = clamp(v / 12, 0.08, 1), r = 0.9 + Math.random() * 0.22; if (v > 6) this.hit('smash', 0.55 + 0.5 * g, r - 0.08 * g, pan); this.hit('panel', v > 6 ? 0.6 : 0.35 + g, r, pan); if (v > 3 && Math.random() < 0.7) this.hit('clank', 0.3 * g, r * 1.05, pan, { at: 0.03 + Math.random() * 0.12 }); if (v > 2) this.hit('bump', 0.7 * g, r * 0.85, pan);
+  }
+  // Something comes off, breaks or lands.
+  piece(name, g = 1) { const r = 0.88 + Math.random() * 0.26; ({ glass: () => this.hit('glass', 0.8 * g, r), clank: () => this.hit('clank', 0.55 * g, r), click: () => this.hit('clank', 0.3 * g, r * 1.35), thud: () => { this.hit('bump', 0.8 * g, 0.62 * r); this.hit('panel', 0.18 * g, 0.7 * r); }, burst: () => { this.hit('burst', g, r); this.hit('roll', 0.35 * g, r, 0, { at: 0.25 }); } })[name]?.(); }
   // Everything the car makes stops; the place stays unless we are leaving it.
   quiet(leave) { if (!this.ctx) return; const t = this.ctx.currentTime; for (const b of Object.values(this.beds ?? {})) b.g.gain.setTargetAtTime(0, t, 0.08); for (const e of this.engines) e.stop(); this.engines.clear(); this.joy = 0; if (leave) { this.still(); this.crowd = 0; this.echo.gain.setTargetAtTime(0, t, 0.2); } }
 

@@ -21,6 +21,11 @@ export const Offline = {
       await Promise.all(Array.from({ length: lanes }, lane)); return !bad;
     })().finally(() => { this.busy = null; });
   },
+  // On the very first visit the garage came in before the worker was there to keep it. So everything used until now is asked for once more. The
+  // browser still has it, so hardly anything is loaded twice.
+  async first() {
+    const w = navigator.serviceWorker; if (!w.controller) await new Promise((r) => w.addEventListener('controllerchange', r, { once: true })); await wait(1200); if (!this.can) return; const base = new URL('../', import.meta.url).href, used = new Set(performance.getEntriesByType('resource').map((e) => e.name.split(/[?#]/)[0]).filter((u) => u.startsWith(base)).map((u) => decodeURIComponent(u.slice(base.length)))); await this.save(undefined, (f) => used.has(f), 2);
+  },
   // An installed game quietly fetches its cars and tracks. Songs wait until they are played, or until the player asks for everything.
   async auto() { await wait(25000); if (!this.can || !this.installed() || navigator.connection?.saveData) return; this.save(undefined, (f) => !f.startsWith('audio/m_'), 1); },
 };

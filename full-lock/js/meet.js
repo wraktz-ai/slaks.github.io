@@ -6,6 +6,7 @@ import { loadCar } from './carview.js';
 import { viewOf } from './bikeview.js';
 import { LampGlow, groundShadow, underglow } from './fx.js';
 import { DT, block, boxOf, collide, hitBlock, rating } from './physics.js';
+import { LotSolid } from './solids.js';
 import { BAYS, ISLANDS, SPAWN, beyond, near } from './lotplan.js';
 import { showOf } from './stunt.js';
 import { clamp, damp, lerp, smooth, wrapPi } from './util.js';
@@ -31,7 +32,7 @@ export class MeetSession extends Session {
   join(e) { this.others.push(e); this.moving.push(e); }
   // Takes a car away for good.
   drop(e) { for (const L of [this.others, this.moving]) { const i = L.indexOf(e); if (i >= 0) L.splice(i, 1); } if (this.eye?.e === e) this.look(null); this.quiet(e); this.scrap(e); if (this.near === e) { this.near = null; this.hud.card(null); } this.hud.gone(e); this.met.delete(e); }
-  scrap(e) { this.hush1(e); if (e.rich) e.lite.dispose(); if (e.tagS) { e.tagS.material.map.dispose(); e.tagS.material.dispose(); } e.view.group.removeFromParent(); e.view.dispose(); }
+  scrap(e) { this.hush1(e); if (e.rich) e.lite.dispose(); if (e.tagS) { e.tagS.material.map.dispose(); e.tagS.material.dispose(); } if (e.soft) this.crash?.forget(e); e.view.group.removeFromParent(); e.view.dispose(); }
   // No engine, horn or words from a car that is not here right now.
   quiet(e) { this.toot(e, false); this.hush1(e); const v = this.rv?.get(e); if (v) { v.stop(); this.app.snd.engines.delete(v); this.rv.delete(e); } }
   toot(e, on) { if (!on && !e.horn) return; e.horn = on; const d = this.dist(e); this.app.snd.horn(e, on, e.def, 0.9 / (1 + d * d / 260), clamp(-((e.car.x - this.camP.x) * Math.cos(this.camA) - (e.car.z - this.camP.z) * Math.sin(this.camA)) / Math.max(5, d), -0.8, 0.8)); }
@@ -41,23 +42,39 @@ export class MeetSession extends Session {
   free(x, z, r = 3.4) { return !this.app.net?.taken(x, z, r) && !this.others.some((o) => !o.away && Math.hypot(o.car.x - x, o.car.z - z) < r); }
   // Drops the car in at the way in, or back there after a tangle.
   recover() {
-    const { me } = this, c = me.car, k = (this.slot ?? 0) % SPAWN.length, L = SPAWN.map((p, i) => ({ p, i, d: this.state === 'run' ? Math.hypot(p[0] - c.x, p[1] - c.z) : (i - k + SPAWN.length) % SPAWN.length })).sort((a, b) => a.d - b.d), s = (L.find(({ p }) => this.free(...p)) ?? L[0]).p; c.reset(s[0], s[1], 0); me.trail.w = [{}, {}, {}, {}]; this.camA = 0; this.run = 0;
+    const { me } = this, c = me.car, k = (this.slot ?? 0) % SPAWN.length, L = SPAWN.map((p, i) => ({ p, i, d: this.state === 'run' ? Math.hypot(p[0] - c.x, p[1] - c.z) : (i - k + SPAWN.length) % SPAWN.length })).sort((a, b) => a.d - b.d), s = (L.find(({ p }) => this.free(...p)) ?? L[0]).p; this.crash?.mend(me); c.reset(s[0], s[1], 0); me.trail.w = [{}, {}, {}, {}]; this.camA = 0; this.run = 0;
   }
   reset() {
     const { me } = this; this.state = 'count'; this.acc = 0; this.over = 0; this.fx.clear(); this.app.input.clear(); this.orb = this.orbY = 0; this.auto = null; this.eye = null; this.run = 0; this.lull = 0; this.mood = 1; this.spin = 0; this.show = null; this.swoop = 0; this.near = null;
     this.blocks = [...ISLANDS.map((s) => block(s.x, s.z, 0, s.hz, s.hx)), ...this.others.filter((o) => o.still).map((o) => o.box)]; me.q = FLAT; this.slot = this.app.net?.seat ?? 0; const at = this.cfg.at; if (at && this.free(at[0], at[1], 4.2)) { me.car.reset(...at); me.trail.w = [{}, {}, {}, {}]; this.camA = at[2]; } else this.recover(); this.state = 'run'; this.hud?.clear();
   }
 
+  // ---------- crashes ----------
+  // Flat tar with the islands, the parapet and every parked car on it.
+  solids() { const S = new LotSolid({ rim: (x, y, z) => { if ((Math.abs(x) < 15 && Math.abs(z) < 46) || y > 1.05) return null; const n = this._w ??= [0, 0], d = beyond(x, z, n); return d > 0 ? [n[0], 0, n[1], n[0] * x + n[1] * z + d] : null; } }); for (const s of ISLANDS) S.box({ ...block(s.x, s.z, 0, s.hz, s.hx), top: 0.16 }); for (const o of this.others) if (o.still) S.box(Object.assign(o.box, { of: o, top: o.def.H * 0.9 })); return S; }
+  // Everybody is dressed for a crash only when one happens: there are too many of them here.
+  wreck(e, b) { const C = this.crash; if (C && e.def.bike && e.still) return this.topple(e, b); if (!C || C.live.length >= C.most) return false; if (e.rich) this.plain(e); if (!C.wake(e)) return false; if (b) { const i = this.blocks.indexOf(b); if (i >= 0) this.blocks.splice(i, 1); C.solid.drop(b); } if (e.still) { e.box = null; e.moved = true; e.car.in.hand = 1; if (!this.moving.includes(e)) this.moving.push(e); } return true; }
+  // A parked motorcycle has no soft body. It goes over and slides off.
+  topple(e, b) { const c = e.car, k = this.me.car, i = this.blocks.indexOf(b); if (!b || i < 0) return false; if (e.rich) this.plain(e); this.blocks.splice(i, 1); this.crash.solid.drop(b); e.box = null; e.moved = true; if (e.view.prop) e.view.prop.visible = false; c.safe = 0; c.setWorldVel(k.wx * 0.8, k.wz * 0.8); c.r = (Math.random() - 0.5) * 3; c.fall('hit', 4); c.tale = null; c.down = 1e9; if (!this.moving.includes(e)) this.moving.push(e); this.app.snd.piece?.('clank', 0.8); return true; }
+  // Where a parked car has come to rest after somebody drove into it. A motorcycle with a wreck on top waits until that is gone.
+  parkedAgain(e) { if (!e.moved || e.box || e.soft?.on || e.car.speed > 0.3) return; const B = e.def.bike; if (B && this.crash.live.some((o) => Math.hypot(o.car.x - e.car.x, o.car.z - e.car.z) < 4)) return; e.box = Object.assign(boxOf(e.car), { of: e, top: B ? 0.5 : e.def.H * 0.9 }); this.blocks.push(e.box); this.crash.solid.box(e.box); e.view.pose(0, B ? { car: e.car } : {}); const i = this.moving.indexOf(e); if (i >= 0) this.moving.splice(i, 1); }
+
   // ---------- simulation ----------
   place(c) { c.off = false; c.surf = 1; c.slope = 0; return 0; }
   tick() {
-    const { me } = this, c = me.car; this.place(c); c.guide = null; if (this.auto) this.auto.think(DT, this.cars, c); if (c.down > 0 || !this.stunt(c)) c.step(DT); this.fence(c); for (const b of this.blocks) hitBlock(c, b); if (this.bike) this.tales(c);
-    for (const o of this.moving) { if (o.ai) { const k = o.car; o.ai.think(DT, this.cars, k); this.place(k); k.step(DT); this.fence(k); collide(c, k); k.hit = 0; } else if (o.net && !o.away && o.car.speed < 2) hitBlock(c, boxOf(o.car)); }
-    if (c.hit > 0.8) { this.bump(c); if (c.hit > 2.5 && this.run > 60) { this.run = 0; this.hud.pop('OOPS', 0, 'bad'); } } c.hit = 0; c.rub = c.touch ? c.speed : c.rub * 0.93; c.touch = 0;
+    const { me, crash: C } = this, c = me.car, soft = () => me.soft?.on; this.place(c); c.guide = null; if (this.auto) this.auto.think(DT, this.cars, c); if (!soft()) { if (c.down > 0 || !this.stunt(c)) c.step(DT); this.fence(c, me); for (const b of [...this.blocks]) if (!C) hitBlock(c, b); else if (!soft()) { C.block(me, b); if (soft() && b.of) this.wreck(b.of, b); } } if (this.bike) this.tales(c);
+    for (const o of [...this.moving]) {
+      if (o.ai && !o.soft?.on) { const k = o.car; o.ai.think(DT, this.cars, k); this.place(k); k.step(DT); this.fence(k, o); if (C) C.meet(me, o); else collide(c, k); k.hit = 0; } else if (o.ai) { o.ai.think(DT, this.cars, o.car); if (C) C.meet(me, o); }
+      else if (o.moved) { if (!o.soft?.on) { o.car.in.hand = 1; o.car.step(DT); this.parkedAgain(o); } } else if (o.net && !o.away && o.car.speed < 2) { if (!C) hitBlock(c, boxOf(o.car)); else C.block(me, boxOf(o.car)); }
+    }
+    if (C) { // a soft car wakes the parked ones it runs into; people from elsewhere stand like rocks, their cars are theirs to bend
+      C.solid.guests = this.moving.filter((o) => o.net && !o.away && o.car.speed < 2).map((o) => ({ ...boxOf(o.car), top: o.def.H * 0.9 })); for (const e of [...C.live]) { const x = e.soft.box; if (!x || e.froze) continue; for (const b of [...this.blocks]) { if (!b.of) continue; const r = Math.hypot(b.hl, b.hw) + 0.1; if (b.cx + r > x[0] && b.cx - r < x[3] && b.cz + r > x[2] && b.cz - r < x[5] && C.near(e.soft, b)) this.wreck(b.of, b); } } C.tick();
+    }
+    if (c.hit > 0.8) { if (!soft()) this.bump(c); if (c.hit > 2.5 && this.run > 60) { this.run = 0; this.hud.pop('OOPS', 0, 'bad'); } } c.hit = 0; c.rub = c.touch ? c.speed : c.rub * 0.93; c.touch = 0;
   }
   // Kerb and parapet round the tar.
-  fence(c) {
-    if (Math.abs(c.x) < 15 && Math.abs(c.z) < 46) return; const n = this._n ??= [0, 0], b = boxOf(c); for (const i of [1, -1]) for (const j of [1, -1]) { const x = b.cx + b.f[0] * b.hl * i + b.l[0] * b.hw * j, z = b.cz + b.f[1] * b.hl * i + b.l[1] * b.hw * j, d = beyond(x, z, n); if (d <= 0) continue; c.x += n[0] * d; c.z += n[1] * d; b.cx += n[0] * d; b.cz += n[1] * d; c.touch = 1; c.impulse(x + n[0] * d, z + n[1] * d, n[0], n[1], 0.1, 0.12); }
+  fence(c, e) {
+    if (Math.abs(c.x) < 15 && Math.abs(c.z) < 46) return; const n = this._n ??= [0, 0], b = boxOf(c); for (const i of [1, -1]) for (const j of [1, -1]) { const x = b.cx + b.f[0] * b.hl * i + b.l[0] * b.hw * j, z = b.cz + b.f[1] * b.hl * i + b.l[1] * b.hw * j, d = beyond(x, z, n); if (d <= 0) continue; if (this.crash && e && -(c.wx * n[0] + c.wz * n[1]) > 2.1 && this.wreck(e)) return; c.x += n[0] * d; c.z += n[1] * d; b.cx += n[0] * d; b.cz += n[1] * d; c.touch = 1; c.impulse(x + n[0] * d, z + n[1] * d, n[0], n[1], 0.1, 0.12); }
   }
   // Tricks on the spot: revs with the handbrake up, a burnout with gas and brake together.
   stunt(c) {
@@ -78,7 +95,7 @@ export class MeetSession extends Session {
     if (!this.auto) Object.assign(c.in, this.eye ? { ...HOLD, brake: c.speed > 1.2 ? 1 : 0, hand: c.speed > 1.2 ? 0 : 1 } : this.inp); if (this.eye && (I.gas > 0.5 || I.brake > 0.5)) { if (this.eye.t > 0.6) this.look(null); }
     this.acc = Math.min(this.acc + dt, DT * 11); while (this.acc >= DT) { this.tick(); this.acc -= DT; }
     this.horn(!!(this.hornOn || K.has('KeyH'))); this.flash = !!(this.flashOn || K.has('KeyF')); app.net?.frame?.(this, dt); this.crowd(dt); this.parked(dt); this.around(dt); this.chat(dt);
-    this.view(dt, this.acc / DT, H); this.fx.update(dt); this.hud.update(dt); this.world.update(dt, this.cam, this.eye ? this.eye.e.view.group.position : me.view.group.position, H ?? 800); this.sounds(dt);
+    this.view(dt, this.acc / DT, H); this.crash?.frame(dt); this.fx.update(dt); this.hud.update(dt); this.world.update(dt, this.cam, this.eye ? this.eye.e.view.group.position : me.view.group.position, H ?? 800); this.sounds(dt);
   }
   view(dt, k, H = 800) {
     // parked cars never change, so only the moving ones are posed
@@ -104,7 +121,7 @@ export class MeetSession extends Session {
   step1(d) { const L = this.others.filter((o) => !o.away), i = L.indexOf(this.eye?.e); if (L.length) this.look(L[(i + d + L.length) % L.length]); }
   // Up close a car gets its full model and its paint in full size.
   async fine(e) {
-    const { app } = this, q = app.q; if (q.small || e === this.me || e.rich) return; try { await loadCar(e.id, e.setup, false); } catch { return; } if (this.gone || this.eye?.e !== e || e.rich) return;
+    const { app } = this, q = app.q; if (q.small || e === this.me || e.rich || e.soft?.dressed) return; try { await loadCar(e.id, e.setup, false); } catch { return; } if (this.gone || this.eye?.e !== e || e.rich) return;
     e.lite = e.view; const v = viewOf(e.def, e.setup, { small: false, tex: q.tex * 0.75, cheap: false, shadow: q.world.shadows, driver: !e.still }); e.rich = v; this.dress(e, v);
   }
   plain(e) { if (!e.rich) return; const v = e.rich; e.rich = null; this.dress(e, e.lite); e.lite = null; v.dispose(); }

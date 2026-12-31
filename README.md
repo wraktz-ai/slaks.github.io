@@ -24,8 +24,9 @@ A 3D drift and racing game for phones, computers and VR headsets, in [`full-lock
 - 45 cars, from light coupes to supercars, limousines and classics, and 15 motorcycles, all with invented makes and models, with leaning, wheelies, stoppies and flips
 - Free roam in an open world: downtown, an expressway, a mountain pass, the coast, farmland and an old airfield. Traffic, police, time of day and weather can each be switched. Speed traps, drift zones, jumps, street races and 24 hidden dolls to find
 - VR for cars and motorcycles, with hands on the wheel or the bars
-- 7 circuits and a drag strip, a 32-event career with boss races, a 10-race drag ladder, 13 motorcycle events, and Quick Race: race, drift, tandem, time attack, stunts, drag and free run
-- Car meets online with up to 8 players, and races against each other
+- 7 circuits and a drag strip, a 32-event career with boss races, a 10-race drag ladder, 13 motorcycle events, and quick races: race, drift, tandem, time attack, stunts, drag and free run
+- Crash physics: cars are soft bodies of points and struts that bend, tear, roll and lose parts, and drive the way they are bent. A crash lab with walls, ramps, traffic and a cliff
+- Car meets online with up to 8 players, who see your car, its paint and its dents, and races against each other
 - Livery editor: designs, stickers, text, numbers, shapes, sponsor decals, your own pictures and share codes
 - Engine, turbo, tyre, suspension, diff and steering-angle upgrades, engine swaps, body kits, wheels, stance and tuning
 - Touch arrows, slider, wheel or tilt, with buttons you can move and resize; keyboard and gamepad work too

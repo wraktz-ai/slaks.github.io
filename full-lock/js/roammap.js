@@ -3,7 +3,7 @@ import { EDGE, shore } from './citymap.js';
 import { icon } from './dom.js';
 import { clamp } from './util.js';
 
-export const INK = '#14151a', SEA = '#16232f', LAND = '#2b2f36', TOWN = '#363b44', ROAD = '#dfe1e4', LOOPC = '#ffc21a', PARK = '#2e4637', HUTS = '#4b515c';
+export const INK = '#0b0d0e', SEA = '#142029', LAND = '#282d30', TOWN = '#343a3d', ROAD = '#dde2e1', LOOPC = '#ffb733', PARK = '#2c4436', HUTS = '#495154', WAY = '#5cb8ff', AMB = '#ffb733', NDL = '#ff4b27';
 const WIDE = { ave: 15, st: 10, exp: 15, ramp: 8, coast: 11, touge: 10, rural: 10, dock: 11, strip: 26 };
 // Map metres: right is east, down is south.
 export const E = (x) => -x - EDGE.e0, N = (z) => EDGE.n1 - z, X = (e) => -(e + EDGE.e0), Z = (n) => EDGE.n1 - n, SIZE = [EDGE.e1 - EDGE.e0, EDGE.n1 - EDGE.n0];
@@ -40,10 +40,10 @@ export class MiniMap {
     const { g, s, el } = this, n = el.width, P = picture(s.map), G = s.me.view.group, x = G.position.x, z = G.position.z, a = G.rotation.y, want = (s.me.car.speed > 34 ? 0.27 : 0.4) * this.k; this.z += (want - this.z) * 0.06; const k = this.z, cy = n * 0.62, sn = Math.sin(a), cs = Math.cos(a);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = SEA; g.fillRect(0, 0, n, n); g.setTransform(cs * k / P.k, sn * k / P.k, -sn * k / P.k, cs * k / P.k, n / 2, cy); g.drawImage(P.c, -E(x) * P.k, -N(z) * P.k); g.setTransform(1, 0, 0, 1, 0, 0);
     // from metres to this picture
-    const to = (px, pz) => { const u = (x - px) * k, v = (z - pz) * k; return [n / 2 + cs * u - sn * v, cy + sn * u + cs * v]; }; const W = s.way?.line; if (W?.length > 1) { g.beginPath(); W.forEach(([a1, b1], i) => { const [u, v] = to(a1, b1); if (i) g.lineTo(u, v); else g.moveTo(u, v); }); g.lineWidth = 4.4 * this.k; g.strokeStyle = '#39d5ff'; g.lineJoin = 'round'; g.stroke(); }
+    const to = (px, pz) => { const u = (x - px) * k, v = (z - pz) * k; return [n / 2 + cs * u - sn * v, cy + sn * u + cs * v]; }; const W = s.way?.line; if (W?.length > 1) { g.beginPath(); W.forEach(([a1, b1], i) => { const [u, v] = to(a1, b1); if (i) g.lineTo(u, v); else g.moveTo(u, v); }); g.lineWidth = 4.4 * this.k; g.strokeStyle = WAY; g.lineJoin = 'round'; g.stroke(); }
     const dot = (u, v, r, c, line = INK) => { g.beginPath(); g.arc(u, v, r * this.k, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 1.2 * this.k; g.strokeStyle = line; g.stroke(); };
-    s.traffic?.each?.((c) => { const [u, v] = to(c.x, c.z); if (u > 0 && v > 0 && u < n && v < n) dot(u, v, c.cop ? 3.2 : 1.7, c.cop ? '#3f8cff' : '#b9bec6'); }); for (const o of s.others) if (!o.away && !o.rail) { const [u, v] = to(o.car.x, o.car.z); dot(clamp(u, 6, n - 6), clamp(v, 6, n - 6), 3.4, o.cop ? '#3f8cff' : '#ffd400'); }
+    s.traffic?.each?.((c) => { const [u, v] = to(c.x, c.z); if (u > 0 && v > 0 && u < n && v < n) dot(u, v, c.cop ? 3.2 : 1.7, c.cop ? '#3f8cff' : '#b9bec6'); }); for (const o of s.others) if (!o.away && !o.rail) { const [u, v] = to(o.car.x, o.car.z); dot(clamp(u, 6, n - 6), clamp(v, 6, n - 6), 3.4, o.cop ? '#3f8cff' : AMB); }
     for (const p of s.pins?.() ?? []) { let [u, v] = to(p.x, p.z); const m = 9 * this.k, out = u < m || v < m || u > n - m || v > n - m; if (out && !p.keep) continue; u = clamp(u, m, n - m); v = clamp(v, m, n - m); dot(u, v, p.icon ? 7.6 : p.keep ? 5.4 : 4, p.col ?? '#fff'); if (p.icon) glyph(g, p.icon, u, v, 10.5 * this.k, p.ink ?? INK); }
-    g.save(); g.translate(n / 2, cy); g.beginPath(); const q = this.k; g.moveTo(0, -7.5 * q); g.lineTo(5.6 * q, 6 * q); g.lineTo(0, 3.2 * q); g.lineTo(-5.6 * q, 6 * q); g.closePath(); g.fillStyle = '#e0102c'; g.fill(); g.lineWidth = 1.6 * q; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.stroke(); g.restore();
+    g.save(); g.translate(n / 2, cy); g.beginPath(); const q = this.k; g.moveTo(0, -7.5 * q); g.lineTo(5.6 * q, 6 * q); g.lineTo(0, 3.2 * q); g.lineTo(-5.6 * q, 6 * q); g.closePath(); g.fillStyle = NDL; g.fill(); g.lineWidth = 1.6 * q; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.stroke(); g.restore();
   }
 }

@@ -14,10 +14,10 @@ export const BIKE_ENGINES = {
 };
 // What can be bought for a motorcycle. Same keys as the car parts where they do the same job.
 export const BIKE_PARTS = {
-  engine: { name: 'Engine', jp: 'エンジン', fx: 'Power', cost: 0.12, base: 500, lv: ['Stock', 'Cams + Head', 'Big Bore', 'Race Engine', 'Superbike Engine'] }, ecu: { name: 'Exhaust + ECU', jp: '排気', fx: 'Power, louder', cost: 0.05, base: 250, lv: ['Stock', 'Slip-on', 'Full System', 'Race Map'] },
-  gearbox: { name: 'Gearbox', jp: '変速機', fx: 'Shift speed', cost: 0.05, base: 300, lv: ['Stock', 'Quickshifter', 'Race Shift', 'Seamless Box'] }, weight: { name: 'Weight Cut', jp: '軽量化', fx: 'Lighter, tips in faster', cost: 0.08, base: 350, lv: ['Stock', 'Light Battery', 'Carbon Bodywork', 'Magnesium Wheels'] },
-  tyres: { name: 'Tyres', jp: 'タイヤ', fx: 'Grip, more lean', cost: 0.05, base: 250, lv: ['Street', 'Sport', 'Supersport', 'Slick', 'Race Slick'] }, susp: { name: 'Suspension', jp: '足回り', fx: 'Steadier, quicker to turn', cost: 0.06, base: 350, lv: ['Stock', 'Fork Kit', 'Race Shock', 'Factory Set-up'] },
-  brakes: { name: 'Brakes', jp: 'ブレーキ', fx: 'Stopping power', cost: 0.04, base: 200, lv: ['Stock', 'Pads', 'Big Discs', 'Carbon'] }, nitro: { name: 'Nitro', jp: 'ニトロ', fx: 'Boost button', cost: 0.08, base: 600, lv: ['None', '15 Shot', '30 Shot', '60 Shot'] },
+  engine: { name: 'Engine', fx: 'Power', cost: 0.12, base: 500, lv: ['Stock', 'Cams + Head', 'Big Bore', 'Race Engine', 'Superbike Engine'] }, ecu: { name: 'Exhaust + ECU', fx: 'Power, louder', cost: 0.05, base: 250, lv: ['Stock', 'Slip-on', 'Full System', 'Race Map'] },
+  gearbox: { name: 'Gearbox', fx: 'Shift speed', cost: 0.05, base: 300, lv: ['Stock', 'Quickshifter', 'Race Shift', 'Seamless Box'] }, weight: { name: 'Weight Cut', fx: 'Lighter, tips in faster', cost: 0.08, base: 350, lv: ['Stock', 'Light Battery', 'Carbon Bodywork', 'Magnesium Wheels'] },
+  tyres: { name: 'Tyres', fx: 'Grip, more lean', cost: 0.05, base: 250, lv: ['Street', 'Sport', 'Supersport', 'Slick', 'Race Slick'] }, susp: { name: 'Suspension', fx: 'Steadier, quicker to turn', cost: 0.06, base: 350, lv: ['Stock', 'Fork Kit', 'Race Shock', 'Factory Set-up'] },
+  brakes: { name: 'Brakes', fx: 'Stopping power', cost: 0.04, base: 200, lv: ['Stock', 'Pads', 'Big Discs', 'Carbon'] }, nitro: { name: 'Nitro', fx: 'Boost button', cost: 0.08, base: 600, lv: ['None', '15 Shot', '30 Shot', '60 Shot'] },
 };
 const HP = [1, 1.1, 1.22, 1.36, 1.52], EC = [1, 1.04, 1.08, 1.13], KG = [1, 0.965, 0.92, 0.87], STEER = rad(33);
 

@@ -95,7 +95,9 @@ function drawSponsor(c, sp) { // fills a 1 x 0.32 box
 }
 
 const imgCache = new Map();
+const NONE = { img: null, ready: false, done: Promise.resolve(false) };
 export function loadImage(src) {
+  if (!src) return NONE; // a picture that is on another device of the player
   let e = imgCache.get(src);
   if (!e) { e = { img: new Image(), ready: false }; e.done = new Promise((res) => { e.img.onload = () => { e.ready = true; res(true); }; e.img.onerror = () => res(false); }); e.img.src = src; imgCache.set(src, e); }
   return e;

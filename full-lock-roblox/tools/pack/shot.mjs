@@ -1,0 +1,4 @@
+// A tiny file server for the web game, so the packer can open it in a browser.
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; const ROOT = new URL('../../../', import.meta.url).pathname;
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
+export const serve = () => new Promise((r) => { const s = http.createServer((q, a) => { let f = path.join(ROOT, path.normalize(decodeURIComponent(q.url.split('?')[0]))); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { if (e) { a.writeHead(404); a.end(); return; } a.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); a.end(d); }); }).listen(0, () => r(s)); });

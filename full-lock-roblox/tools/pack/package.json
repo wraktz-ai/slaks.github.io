@@ -1,0 +1,1 @@
+{ "name": "full-lock-pack", "private": true, "type": "module", "dependencies": { "meshoptimizer": "*", "playwright": "*" } }

@@ -1,0 +1,9 @@
+node_modules
+Game/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.p8
+*.p12
+*.mobileprovision

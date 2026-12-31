@@ -1,0 +1,48 @@
+# Sends a new build of Full Lock to App Store Connect, where it shows up under TestFlight. Started by hand, see full-lock-ios/README.md.
+# Needs four secrets of this repository: ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (an App Store Connect API key with the role Admin) and APPLE_TEAM_ID.
+name: Full Lock to App Store Connect
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, for example 1.0.0
+        required: true
+        default: 1.0.0
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: full-lock-ios
+    env:
+      VERSION: ${{ inputs.version }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that everything needed is here
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::The version has to look like 1.0.0"; exit 1; }
+          for n in TEAM KEY_ID ISSUER; do [ -n "${!n}" ] || { echo "::error::A secret is missing. See full-lock-ios/README.md"; exit 1; }; done
+      - name: Make the game folder
+        run: node tools/build.mjs --store
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive -project FullLock.xcodeproj -scheme FullLock -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/FullLock.xcarchive" CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" 2>&1 | grep -E 'error:|warning:|ARCHIVE'
+          # The real signature comes with the upload. This one only carries what the app is allowed to ask for.
+          codesign --force --sign - --entitlements Config/FullLock.entitlements --generate-entitlement-der "$RUNNER_TEMP/FullLock.xcarchive/Products/Applications/FullLock.app"
+      - name: Sign with Apple's own key service and upload
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8"
+          cp Config/ExportOptions.plist "$RUNNER_TEMP/options.plist"; plutil -insert teamID -string "$TEAM" "$RUNNER_TEMP/options.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/FullLock.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/options.plist" -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+      - name: Throw the key away
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"

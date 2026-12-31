@@ -11,6 +11,7 @@ import { grime, tyreMat, fenceMat, loadRocks } from './props.js';
 // moon: where its haze sits in the photograph: turn from the middle, height in degrees. haze: colour of the far distance. ground: picture set. lamp: street light colour, null by day.
 export const ENVS = {
   park: { pic: 'park', M: 2.611, sun: [0.66, 32.4], beam: [4.75, 4.1, 2.85], amb: [0.78, 0.997, 1.138], gnd: [0.12, 0.112, 0.092], haze: [0.42, 0.5, 0.55], fog: [80, 3600], exp: 1.25, ground: 'lot', road: 'lot', wall: 'block', tyres: 1, verge: '#5e6064', flat: 1, dirt: [0.13, 0.115, 0.09] },
+  lab: { pic: 'park', M: 2.611, sun: [0.66, 32.4], beam: [4.75, 4.1, 2.85], amb: [0.78, 0.997, 1.138], gnd: [0.12, 0.112, 0.092], haze: [0.42, 0.5, 0.55], fog: [80, 3600], exp: 1.25, ground: 'lot', road: 'lot', wall: 'block', tyres: 1, verge: '#5e6064', flat: 1, dirt: [0.13, 0.115, 0.09] },
   day: { pic: 'day', M: 1.632, sun: [2.47, 42.1], beam: [4.1, 3.85, 3.5], amb: [0.45, 0.63, 0.98], gnd: [0.1, 0.115, 0.05], haze: [0.3, 0.38, 0.5], fog: [90, 4600], exp: 1.5, ground: 'grass', road: 'circuit', wall: 'armco', tyres: 1, verge: 'grass', kerb: ['#d8202c', '#f2f2ee'], amp: 9, seed: 8, dirt: [0.12, 0.11, 0.06] },
   sakura: { pic: 'sakura', M: 8, sun: [-0.63, 17], beam: [6.6, 5.6, 4.3], amb: [1.45, 1.7, 2.15], gnd: [0.12, 0.11, 0.075], haze: [0.62, 0.64, 0.68], fog: [50, 2300], exp: 1.05, ground: 'forest', road: 'touge', wall: 'rail', verge: '#6d6a62', amp: 34, seed: 5, air: 'petals', dirt: [0.15, 0.125, 0.085] },
   harbor: { pic: 'harbor', moon: [0.262, 18.2], M: 0.402, tint: [0.62, 0.7, 0.95], sun: [-2.25, 32], beam: [0.12, 0.16, 0.26], amb: [0.12, 0.15, 0.24], gnd: [0.03, 0.027, 0.024], haze: [0.045, 0.05, 0.065], fog: [40, 1500], exp: 1.35, ground: 'conc', road: 'dock', wet: 0.6, wall: 'jersey', stripe: ['#e8b21a', '#17181a'], verge: '#3c3d41', flat: 1, lamp: '#ffddb2', lampGap: 30, lampH: 9, night: 1, seed: 12, tar: [0.06, 0.062, 0.07], refl: [5, 3.2, 1.6, 1] },
@@ -79,7 +80,7 @@ export class World {
   glow(x, y, z, i) { if (!this.lampIx) return null; const o = [0, 0, 0]; for (const l of this.lampIx[this.track.idx(Math.round(i) || 0)]) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, k = l.I * dy * dy / (d2 * Math.sqrt(d2)) * 5.2 / (1 + d2 * 0.004); o[0] += l.c[0] * k; o[1] += l.c[1] * k; o[2] += l.c[2] * k; } const b = this.extraGlow; if (b) for (const l of b) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 900) continue; const k = l.I / (6 + d2); o[0] += l.c[0] * k; o[1] += l.c[1] * k; o[2] += l.c[2] * k; } return o; }
 
   // Sweeps a cross-section along the lap. prof(i) → [[lateral, height], ...]; uv(i, j, k, s) → [u, v]; col(i, j) → rgb.
-  sweep(prof, mat, { uv = () => [0, 0], col = () => [1, 1, 1], skip, chunk = 90, cast = false, recv = true, from = this.track.open?.[0] ?? 0, to = this.track.open?.[1] ?? this.track.n, order, hard } = {}) {
+  sweep(prof, mat, { uv = () => [0, 0], col = () => [1, 1, 1], skip, keep, chunk = 90, cast = false, recv = true, from = this.track.open?.[0] ?? 0, to = this.track.open?.[1] ?? this.track.n, order, hard } = {}) {
     const t = this.track, out = []; chunk = Math.round(chunk * (this.q.chunk ?? 1));
     for (let a = from; a < to; a += chunk) {
       const M = new Mesher(), b = Math.min(to, a + chunk); let prev = null;
@@ -87,12 +88,12 @@ export class World {
         if (skip?.(t.idx(i))) { prev = null; continue; } const pr = prof(t.idx(i)), row = []; const q = t.idx(i), T = [t.TX[q], t.SL[q], t.TZ[q]], s = i * t.step;
         for (let j = 0; j < pr.length - 1; j++) {
           const A = this.P(i, pr[j][0], pr[j][1]), B = this.P(i, pr[j + 1][0], pr[j + 1][1]), e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], n = [T[1] * e[2] - T[2] * e[1], T[2] * e[0] - T[0] * e[2], T[0] * e[1] - T[1] * e[0]], l = Math.hypot(...n) || 1, c = col(q, j, i), u0 = uv(q, j, 0, s), u1 = uv(q, j, 1, s);
-          const put = (k) => [M.v(...A, n[0] / l, n[1] / l, n[2] / l, ...u0, k, this.glow(...A, q)), M.v(...B, n[0] / l, n[1] / l, n[2] / l, ...u1, k, this.glow(...B, q))];
+          const put = (k) => { const v = [M.v(...A, n[0] / l, n[1] / l, n[2] / l, ...u0, k, this.glow(...A, q)), M.v(...B, n[0] / l, n[1] / l, n[2] / l, ...u1, k, this.glow(...B, q))]; if (keep) for (const x of v) (M.at ??= [])[x] = q; return v; };
           if (hard) { const end = prev ? put(prev[j].c) : null; if (end) M.i.push(prev[j][0], end[0], prev[j][1], prev[j][1], end[0], end[1]); } const a = put(c); a.c = c; row.push(a);
         }
         if (prev && !hard) row.forEach(([p, r], j) => { const [p0, r0] = prev[j]; M.i.push(p0, p, r0, r0, p, r); }); prev = row;
       }
-      if (M.i.length) out.push(this.add(M.geometry(), mat, { cast, recv, order }));
+      if (M.i.length) { const m = this.add(M.geometry(), mat, { cast, recv, order }); if (keep) this.bends.push({ m, at: Int32Array.from(M.at), s: keep, a: t.idx(a), b: t.idx(b) }); out.push(m); }
     }
     return out;
   }
@@ -125,7 +126,7 @@ export class World {
   }
   grid(x0, z0, x1, z1, cell, H, flat) {
     const { e, night } = this, nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell), hs = new Float32Array((nx + 1) * (nz + 1)), ix = (i, j) => j * (nx + 1) + i;
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) hs[ix(i, j)] = H(x0 + i * cell, z0 + j * cell);
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) hs[ix(i, j)] = H(x0 + i * cell, z0 + j * cell); this.land = { x0, z0, cell, nx, nz, hs };
     const mat = this.groundMat = this.mat(groundMaterial(this, e.ground)), CH = 24;
     for (let cj = 0; cj < nz; cj += CH) for (let ci = 0; ci < nx; ci += CH) {
       const M = new Mesher(), ei = Math.min(nx, ci + CH), ej = Math.min(nz, cj + CH), W = ei - ci + 1;
@@ -149,12 +150,12 @@ export class World {
 
   // ---------- barriers ----------
   buildWalls() {
-    const { track: t, e } = this, kind = e.wall, near = new Uint8Array(t.n); for (const c of t.corners) { const N = t.idx(c.i1 - c.i0); for (let j = -10; j < N + 4; j++) near[t.idx(c.i0 + j)] = c.dir > 0 ? 2 : 1; }
-    const side = (s, prof, mat, o) => this.sweep((i) => { const b = s > 0 ? t.WL[i] : t.WR[i], p = prof(i); return s > 0 ? p.map(([a, h]) => [b + a, h]) : p.map(([a, h]) => [-b - a, h]).reverse(); }, mat, { cast: true, ...o });
+    const { track: t, e } = this, kind = e.wall, near = new Uint8Array(t.n); this.bends = []; for (const c of t.corners) { const N = t.idx(c.i1 - c.i0); for (let j = -10; j < N + 4; j++) near[t.idx(c.i0 + j)] = c.dir > 0 ? 2 : 1; }
+    const side = (s, prof, mat, o) => this.sweep((i) => { const b = s > 0 ? t.WL[i] : t.WR[i], p = prof(i); return s > 0 ? p.map(([a, h]) => [b + a, h]) : p.map(([a, h]) => [-b - a, h]).reverse(); }, mat, { cast: true, keep: s, ...o });
     // steel rails: beams given by the height of their lower edge; back(i) moves them behind the tyres
     const back = (i, s) => (e.tyres && near[i] === (s > 0 ? 1 : 2) ? 0.74 : 0), rail = (lows, post, top) => {
       const m = this.surface({ std: true, grime: 0.5, p: { vertexColors: true, roughness: 0.42, metalness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.9 } }), W = lin('#c9cccf'), D = lin('#8f9498'); for (const s of [1, -1]) for (const y of lows) side(s, (i) => [[0.06, 0], [0.005, 0.05], [0, 0.1], [0.075, 0.145], [0.075, 0.175], [0, 0.22], [0.005, 0.27], [0.06, 0.32]].map(([a, h]) => [a + back(i, s), y + h]), m, { col: (i, j) => (j === 3 ? D : W), skip: null });
-      const p = []; for (let i = 0; i < t.n; i += post) for (const s of [1, -1]) p.push([i, s * ((s > 0 ? t.WL[i] : t.WR[i]) + 0.15 + back(i, s))]); this.posts(p, 0.12, top, '#83888d'); };
+      const p = []; for (let i = 0; i < t.n; i += post) for (const s of [1, -1]) p.push([i, s * ((s > 0 ? t.WL[i] : t.WR[i]) + 0.15 + back(i, s))]); this.bends.push({ posts: this.posts(p, 0.12, top, '#83888d'), list: p }); };
     const slab = (prof, len, col) => { const map = this.art.wall_c, m = this.surface({ grime: 0.7, p: { map, vertexColors: true, side: THREE.DoubleSide } }); for (const s of [1, -1]) { const pr = (i) => prof.map(([a, h]) => [a + back(i, s), h]), L = [0]; prof.forEach(([a, h], k) => { if (k) L.push(L[k - 1] + Math.hypot(a - prof[k - 1][0], h - prof[k - 1][1])); }); side(s, pr, m, { hard: true, uv: (i, j, k, q) => [q / 4.2, (s > 0 ? L[j + k] : L[prof.length - 1 - j - k]) / 4.2], col: (q, j, i) => col(q, s > 0 ? j : prof.length - 2 - j, i, s) }); }
       // joints between the blocks: thin dark strips that follow the shape
       const M = new Mesher(), n = Math.max(1, Math.round(len / t.step)), K = [0.02, 0.02, 0.022]; for (let i = 0; i < t.n; i += n) for (const s of [1, -1]) { const b = (s > 0 ? t.WL[i] : t.WR[i]) + back(i, s), q = t.idx(i), pt = (k, d) => { const [a, h] = prof[k], [x, y, z] = this.P(q, s * (b + a - 0.006)); return [x + t.TX[q] * d, y + h + (h > 0.5 ? 0.005 : 0), z + t.TZ[q] * d]; }; for (let k = 0; k < prof.length - 2; k++) { const A = pt(k, -0.014 * s), B = pt(k, 0.014 * s), C = pt(k + 1, 0.014 * s), D = pt(k + 1, -0.014 * s); M.quad(B, A, D, C, K); } } this.add(M.geometry(), this.surface({ p: { vertexColors: true, side: THREE.DoubleSide } }), { recv: false }); };
@@ -167,9 +168,17 @@ export class World {
     }
     if (e.tyres) { const m = this.mat(tyreMat(this)), K = [0.02, 0.02, 0.02], R = lin('#b81c26'), W = lin('#dadad6'), P = [[0, -0.02], [0, 0.88], [0.62, 0.9], [0.62, 0]]; for (const s of [1, -1]) side(s, () => P, m, { hard: true, skip: (i) => near[i] !== (s > 0 ? 1 : 2), uv: (i, j, k, q) => [q, [0, 0.89, 0.9, 0.9][s > 0 ? j + k : 3 - j - k]], col: (q, j, i) => ((s > 0 ? j : 2 - j) === 0 ? ((i >> 1) & 1 ? R : W) : K) }); }
   }
+  // Pushes the barriers out where cars have struck them. give: metres for every sample, on the left and on the right.
+  bend(give, i0 = null, r = 0) {
+    const { track: t } = this, near = (i) => { if (i0 == null) return true; let d = Math.abs(i - i0); if (d > t.n / 2) d = t.n - d; return d <= r; };
+    for (const b of this.bends ?? []) {
+      if (b.posts) { const m = b.posts, o = this._bo ??= new THREE.Matrix4(); let hit = false; b.list.forEach(([i, lat], k) => { if (!near(i)) return; const s = lat > 0 ? 1 : -1, g = give[s > 0 ? 0 : 1][i], [x, y, z] = this.P(i, lat + s * g); o.makeRotationAxis(this._ba ??= new THREE.Vector3(), 0); this._ba.set(t.TX[i], 0, t.TZ[i]); o.makeRotationAxis(this._ba, -s * Math.min(0.5, g * 0.7)); o.setPosition(x, y, z); m.setMatrixAt(k, o); hit = true; }); if (hit) m.instanceMatrix.needsUpdate = true; continue; }
+      if (i0 != null) { const mid = Math.round((b.at[0] + b.at[b.at.length - 1]) / 2); let d = Math.abs(mid - i0); if (d > t.n / 2) d = t.n - d; if (d > r + 110 * Math.max(1, this.q.chunk ?? 1)) continue; } const p = b.m.geometry.attributes.position, A = p.array, G = give[b.s > 0 ? 0 : 1]; let hit = false; b.base ??= A.slice(); for (let v = 0; v < p.count; v++) { const i = b.at[v]; if (!near(i)) continue; const g = G[i] * b.s, y = b.base[v * 3 + 1] - t.Y[i], f = 0.55 + 0.45 * Math.min(1, Math.max(0, y) / 0.7); A[v * 3] = b.base[v * 3] + t.TZ[i] * g * f; A[v * 3 + 2] = b.base[v * 3 + 2] - t.TX[i] * g * f; hit = true; } if (hit) p.needsUpdate = true;
+    }
+  }
   // Wire fence on posts behind the barrier from sample a to b.
   fence(a, b, s, h = 3.4) { const { track: t } = this, m = (this.wire ??= fenceMat(this)), o = 0.95; this.sweep((i) => { const w = (s > 0 ? t.WL[i] : t.WR[i]) + o, p = [[w, 0.1], [w, h], [w - 0.35, h + 0.45]]; return s > 0 ? p : p.map(([x, y]) => [-x, y]).reverse(); }, m, { from: a, to: b, hard: false, uv: (i, j, k, q) => [q / 0.4, (s > 0 ? j + k : 2 - j - k) * h / 0.8], recv: false, order: 2 }); const M = new Mesher(), c = lin('#7d8287'); for (let i = a; i <= b; i += Math.max(1, Math.round(4 / t.step))) { const [x, y, z] = this.P(i, s * ((s > 0 ? t.WL[t.idx(i)] : t.WR[t.idx(i)]) + o)); M.box(x, y - 0.3, z, 0.075, h + 0.3, 0.075, 0, c); } this.add(M.geometry(), this.surface({ p: { vertexColors: true } }), { cast: !this.night, recv: false }); }
-  posts(list, w, h, col) { const g = new THREE.BoxGeometry(w, h, w); g.translate(0, h / 2 - 0.05, 0); this.instances(g, this.mat(new THREE.MeshLambertMaterial({ color: col })), list.map(([i, lat]) => { const [x, y, z] = this.P(i, lat); return [x, y, z, 0, 1]; }), { cast: false }); }
+  posts(list, w, h, col) { const g = new THREE.BoxGeometry(w, h, w); g.translate(0, h / 2 - 0.05, 0); return this.instances(g, this.mat(new THREE.MeshLambertMaterial({ color: col })), list.map(([i, lat]) => { const [x, y, z] = this.P(i, lat); return [x, y, z, 0, 1]; }), { cast: false }); }
   // list: [x, y, z, turn, scale | [sx, sy, sz], colour?]
   instances(geo, mat, list, { cast = false, recv = false, chunk = 0 } = {}) {
     if (!list.length) return null; if (chunk) { chunk *= this.q.chunk ?? 1; const by = new Map(); for (const l of list) { const k = Math.floor(l[0] / chunk) + ',' + Math.floor(l[2] / chunk); if (!by.has(k)) by.set(k, []); by.get(k).push(l); } for (const l of by.values()) this.instances(geo, mat, l, { cast, recv }); return null; }

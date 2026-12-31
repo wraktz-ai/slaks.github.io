@@ -20,5 +20,9 @@ export function ride(c, x, z, psi, m, dt) {
   c.gear = clamp(f >> GEAR, 0, c.d.vg.length - 1); c.reverse = !!(f & FLAG.back); c.nosOn = !!(f & FLAG.nos); c.in.gas = f & FLAG.gas ? 1 : 0; c.in.brake = f & FLAG.brake; c.beta = v > 1 && vx > -v * 0.5 ? Math.atan2(-vy, Math.max(0.01, vx)) : 0;
   c.dist += v * dt; c.angF += vx / c.def.tyre.rF * dt; c.angR += c.wr / c.def.tyre.rR * dt; c.boost = damp(c.boost, c.in.gas * 0.6, 3, dt); c.roll = damp(c.roll, clamp(-vx * r * 0.004, -0.06, 0.06), 6, dt); c.pitch = damp(c.pitch, clamp(ax * 0.003, -0.03, 0.03), 5, dt); if (c.d.bike) tip(c, m, ax, dt);
 }
+// A car that tumbles comes with its height and the way it lies, a and b being two messages in a row and u the way between them.
+export function tumble(e, a, b, u) {
+  if (!a) { e.lies = null; return; } const q = a.q, z = b?.q ?? q, d = q.reduce((s, v, i) => s + v * z[i], 0) < 0 ? -1 : 1, m = q.map((v, i) => v + (z[i] * d - v) * u), l = Math.hypot(...m) || 1; e.lies = { y: a.y + ((b?.y ?? a.y) - a.y) * u, q: m.map((v) => v / l) };
+}
 // Whether a list from outside is nothing but plain numbers.
 export const numbers = (f, lo, hi) => Array.isArray(f) && f.length >= lo && f.length <= hi && f.every(Number.isFinite);

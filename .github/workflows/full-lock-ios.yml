@@ -1,0 +1,53 @@
+# Builds the iPhone and iPad app of Full Lock and lets it test itself in the simulator. Nothing is signed or uploaded here.
+name: Full Lock for iPhone, build and test
+on:
+  workflow_dispatch:
+  push:
+    # the app is made out of the web game, so a change there counts as well
+    paths: ['full-lock-ios/**', 'full-lock/**', '.github/workflows/full-lock-ios.yml']
+permissions:
+  contents: read
+concurrency:
+  group: full-lock-ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: xcode-27, device: 'iPhone 18 Pro Max', name: phone }
+          - { on: xcode-27, device: 'iPad Pro 13-inch', name: tablet }
+          - { on: macos-26, device: 'iPhone 17 Pro', name: phone-26 }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: full-lock-ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the game folder
+        run: node tools/build.mjs
+      - name: Build for the simulator
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild build -project FullLock.xcodeproj -scheme FullLock -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|note: ' || { tail -60 build.log; exit 1; }
+      - name: Let the app test itself
+        run: tools/simtest.sh "${{ matrix.device }}" "$RUNNER_TEMP/results"
+      - name: Build the version for real devices, unsigned
+        if: matrix.name != 'tablet'
+        run: |
+          set -o pipefail
+          xcodebuild archive -project FullLock.xcodeproj -scheme FullLock -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/FullLock.xcarchive" -derivedDataPath build-device CODE_SIGNING_ALLOWED=NO 2>&1 | tee archive.log | grep -E 'error:|warning:|ARCHIVE|note: ' || { tail -60 archive.log; exit 1; }
+          APP="$RUNNER_TEMP/FullLock.xcarchive/Products/Applications/FullLock.app"
+          du -sh "$APP"; ls "$APP"; plutil -p "$APP/Info.plist" | head -60
+          codesign --force --sign - --entitlements Config/FullLock.entitlements --generate-entitlement-der "$APP"; codesign -d --entitlements - "$APP"
+          ! strings "$APP/FullLock" | grep -q FLTEST
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.name }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore

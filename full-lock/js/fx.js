@@ -103,6 +103,8 @@ export class LampGlow {
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { H: { value: 800 }, lv: { value: new THREE.Vector2(1, 1) } }, vertexShader: LAMP.v, fragmentShader: LAMP.f }); this.mesh = new THREE.Points(g, this.m); this.mesh.renderOrder = 6; this.mesh.frustumCulled = false; this.mesh.userData.free = () => { g.dispose(); this.m.dispose(); }; view.body.add(this.mesh);
   }
   set(H, on, brake) { this.m.uniforms.H.value = H; this.m.uniforms.lv.value.set(+on, brake ? 1.35 : on ? 0.42 : 0); }
+  // Lamp k is broken: 0 and 1 at the front, 2 and 3 at the back, left one first. Without k all of them shine again.
+  kill(k) { const a = this.mesh.geometry.attributes.size; this.full ??= a.array.slice(); if (k == null) a.array.set(this.full); else a.array[k] = 0; a.needsUpdate = true; }
 }
 
 // Underglow: a coloured pool of light on the road.
@@ -131,9 +133,9 @@ export class Trail {
   update(dt, q, far) {
     const c = this.car, { fx, view: v } = this, s = Math.sin(c.psi), k = Math.cos(c.psi), sp = c.speed, W = c.def.tyre, hB = c.d.WB / 2; this.dens = 0;
     for (let i = 0; i < 4; i++) {
-      const rear = i > 1, side = i & 1 ? -1 : 1; if (v.bike && side < 0) continue; const lx = v.bike ? 0 : side * (v.half[rear ? 1 : 0] - 0.1), lz = rear ? -hB : hB, x = c.x + k * lx + s * lz, z = c.z - s * lx + k * lz, y = q.y + (q.slope ?? 0) * ((x - q.x) * q.tx + (z - q.z) * q.tz), sl = rear ? c.slipR : c.slipF * 0.55, dirt = c.off, a = clamp((sl - 2.2) / 7, 0, 1) * clamp(sp / 3 + (rear ? Math.abs(c.wr) / 14 : 0), 0, 1);
+      const rear = i > 1, side = i & 1 ? -1 : 1; if (v.bike && side < 0) continue; const lx = v.bike ? 0 : side * (v.half[rear ? 1 : 0] - 0.1), lz = rear ? -hB : hB, x = c.x + k * lx + s * lz, z = c.z - s * lx + k * lz, y = q.y + (q.slope ?? 0) * ((x - q.x) * q.tx + (z - q.z) * q.tz), sl = rear ? c.slipR : c.slipF * 0.55, dirt = c.off, a = this.air?.[i] ? 0 : clamp((sl - 2.2) / 7, 0, 1) * clamp(sp / 3 + (rear ? Math.abs(c.wr) / 14 : 0), 0, 1); // air: wheels off the ground after a crash
       if (this.marks) fx.skids.lay(this.w[i], x, y + 0.012, z, k, -s, (rear ? W.wR : W.wF) * 0.46, dirt || !a ? 0 : (fx.snow ? 0.55 : 0.28 + a * 0.5) * (rear ? 1 : 0.7));
-      if (far) continue; let em = dirt ? clamp(sp / 16, 0, 1) * 0.8 : a * (rear ? 1 : 0.35); if (fx.snow) em = Math.max(em * 0.75, clamp(sp / 45, 0, 0.3)); if (rear) this.dens = Math.max(this.dens, a);
+      if (far || this.air?.[i]) continue; let em = dirt ? clamp(sp / 16, 0, 1) * 0.8 : a * (rear ? 1 : 0.35); if (fx.snow) em = Math.max(em * 0.75, clamp(sp / 45, 0, 0.3)); if (rear) this.dens = Math.max(this.dens, a);
       this.acc[i] += em * dt * (rear ? 34 : 22) * this.rate; let n = 0;
       while (this.acc[i] >= 1 && n++ < 3) {
         this.acc[i]--; const L = fx.light(x, y + 0.8, z, q.i ?? q.fi), r = Math.random, out = rear ? -1 : 0, spin = rear ? clamp(c.wr - c.vx, 0, 16) : 0, bx = c.wx * 0.3 - s * spin * 0.22, bz = c.wz * 0.3 - k * spin * 0.22;

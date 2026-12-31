@@ -38,6 +38,7 @@ export class RoamSession extends Session {
   async build(step) { await step(0.14, 'Unfolding the map'); const m = cityMap(); await step(0.3, 'Raising the city'); const w = await City.make(m, this.app.r, this.app.q.world, `roam-${this.set.time}-${this.set.sky}`); return [w.track, w]; }
   points() { return new (this.bike ? Tricks : Skill)(); }
   lines() {}
+  wrecks() {}
   dials() { return new RoamHud(this); }
   async load(step) { await super.load(step); this.traffic = await Traffic.make(this); if (this.gone) { this.traffic?.dispose(); return; } this.jobs = new Jobs(this); this.police = new Police(this); if (this.set.cops) await this.police.set(true); if (this.gone) return; this.cam.near = 0.3; this.cam.far = 6500; this.cam.updateProjectionMatrix(); }
   async addCar(o) { const e = await super.addCar(o); e.land = new Ground(this.map, e.car); e.q = e.land.q; e.lift = e.land.lift; return e; }
@@ -76,7 +77,7 @@ export class RoamSession extends Session {
   follow(dt) {
     const W = this.way; if (!W) return; W.t += dt; const c = this.me.car; if (Math.hypot(W.x - c.x, W.z - c.z) < (W.r ?? 16)) { this.hud.say(`${W.name ?? 'Your pin'}, right here`, 1.8); this.app.snd.ui('good'); this.way = null; return; } if (W.t < 0.4) return; let k = 0, d0 = 1e9; for (let i = 0; i < Math.min(W.line.length, 60); i++) { const d = (W.line[i][0] - c.x) ** 2 + (W.line[i][1] - c.z) ** 2; if (d < d0) { d0 = d; k = i; } } if (k > 0) W.line.splice(0, k); if (d0 > 45 * 45 || W.t > 5) { if (d0 > 28 * 28) this.plot(); } if (W.t > 5) W.t = 0.4;
   }
-  pins() { const W = this.way, P = this.jobs?.pins() ?? []; if (W) P.push({ x: W.x, z: W.z, icon: 'pin', col: '#39d5ff', keep: true }); return P; }
+  pins() { const W = this.way, P = this.jobs?.pins() ?? []; if (W) P.push({ x: W.x, z: W.z, icon: 'pin', col: '#5cb8ff', keep: true }); return P; }
 
   // ---------- simulation ----------
   tick() {

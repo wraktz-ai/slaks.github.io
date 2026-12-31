@@ -1,4 +1,4 @@
-// Three ways to reach the other players. Each carries two states per player: a slow one (who they are, their car, what they
+// Ways to reach the other players. Each carries two states per player: a slow one (who they are, their car, what they
 // say) and a fast one (where the car is). Only whole states are sent, so a lost message never matters for long.
 //   on: { slow(id, obj), fast(id, list), gone(id), state('on' | 'lost' | 'off', why) }
 import { wait } from './dom.js';
@@ -7,7 +7,7 @@ import { wait } from './dom.js';
 const RELAYS = ['bucket.coracle.social', 'fanfares.nostr1.com', 'nostr.overmind.lol', 'nostr.azzamo.net', 'no.str.cr', 'relay.ditto.pub', 'nostr-01.yakihonne.com', 'relay.angor.io', 'nostrelay.circum.space'].map((h) => 'wss://' + h);
 const APP = 'full-lock-meet-1';
 
-// Inside claude.ai: the page's own live room, for the people the owner has invited. It is one room for all lots, and a player's
+/*web*/// Inside claude.ai: the page's own live room, for the people the owner has invited. It is one room for all lots, and a player's
 // state always travels whole, so the long text that describes a car is left out except when somebody in the lot needs it.
 const short = (t) => { let k = 2166136261; for (let i = 0; i < t.length; i++) k = Math.imul(k ^ t.charCodeAt(i), 16777619); return (k >>> 0).toString(36); }, OVER = ['not_permitted', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed', 'transform_error'], EMPTY = { lot: null, k: null, c: null, w: null, s: null, b: null, f: null };
 class LinkWire {
@@ -32,7 +32,7 @@ class LinkWire {
   // k and b count the slow and the fast states, c names the car, w says that we are missing somebody's car. Nobody is asked for long: their page may be asleep.
   put() {
     const { room, lot, k, c, s, b, f, until, lack } = this, now = performance.now(); if (this.shut || !s) return; let w = null; for (const t of lack.values()) if (now - t < 8000) w = 1;
-    room.presence({ lot, k, c, w, s: now < until ? s : { ...s, l: 0 }, b, f: f ?? null }).catch(() => {});
+    room.presence({ lot, k, c, w, s: now < until ? { ...s, w: undefined } : { ...s, l: 0 }, b, f: f ?? null }).catch(() => {});
   }
   slow(s) { const c = short(s.l); this.s = s; this.k++; if (c !== this.c) { this.c = c; this.until = Math.max(this.until, performance.now() + 2500); } this.put(); }
   fast(f) { this.f = f; this.b++; this.put(); }
@@ -44,13 +44,13 @@ class LinkWire {
   close() { if (this.shut) return; this.shut = true; clearTimeout(this.t); for (const f of this.off) f(); if (LinkWire.now === this) { LinkWire.now = null; this.room.presence(EMPTY).catch(() => {}); } }
 }
 
-// On a normal web page: straight from phone to phone. Public relays only help the players find each other.
+/*end*/// Straight from phone to phone. Public relays only help the players find each other.
 class DirectWire {
   static async open(name, on, secret) {
     if (typeof RTCPeerConnection !== 'function' || !globalThis.crypto?.subtle) { const e = new Error('no rtc'); e.never = true; throw e; } const L = await import('../vendor/trystero.js'), w = new DirectWire(); Object.assign(w, { L, on, name, secret, here: new Set(), at: performance.now() }); w.join(); return w;
   }
   join() {
-    const { on, L, here } = this, r = this.r = L.joinRoom({ appId: APP, identity: 'none', maxReceiveBytes: 40000, ...(this.secret ? { password: this.secret } : null), relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, this.name); this.s = r.makeAction('slow'); this.f = r.makeAction('fast');
+    const { on, L, here } = this, r = this.r = L.joinRoom({ appId: APP, identity: 'none', maxReceiveBytes: 40000, ...(this.secret ? { password: this.secret } : null), relayConfig: { urls: RELAYS, warnOnRelayFailure: false }/*web*//*app , rtcConfig: { iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] } end*/ }, this.name); this.s = r.makeAction('slow'); this.f = r.makeAction('fast');
     this.s.onMessage((d, { peerId }) => on.slow(peerId, d)); this.f.onMessage((d, { peerId }) => on.fast(peerId, d)); r.onPeerJoin(({ peerId }) => { here.add(peerId); this.say('on'); if (this.last) this.put(this.s, this.last, peerId); }); r.onPeerLeave(({ peerId }) => { here.delete(peerId); on.gone(peerId); }); r.onError(() => {});
     this.iv = setInterval(() => this.look(), 700);
   }
@@ -63,7 +63,7 @@ class DirectWire {
   close() { clearInterval(this.iv); try { this.r.leave()?.catch?.(() => {}); } catch {} }
 }
 
-// Between tabs of one browser. Only used to try things out, with ?net=local in the address.
+/*dev*/// Between tabs of one browser. Only used to try things out, with ?net=local in the address.
 class TabWire {
   static async open(name, on) {
     const w = new TabWire(), id = w.id = Math.random().toString(36).slice(2), c = w.c = new BroadcastChannel(APP + '/' + name), here = w.here = new Set(); w.lag = +new URLSearchParams(location.search).get('lag') || 0;
@@ -75,7 +75,7 @@ class TabWire {
   close() { if (this.shut) return; this.shut = true; this.c.postMessage(['bye', this.id]); this.c.close(); removeEventListener('pagehide', this.bye); }
 }
 
-const local = () => new URLSearchParams(location.search).get('net') === 'local';
-// 'link', 'direct' or 'tabs': which of the three this page can use.
-export const how = () => (local() ? 'tabs' : typeof self.claude?.use === 'function' ? 'link' : 'direct');
-export const connect = (name, on, secret) => ({ tabs: TabWire, link: LinkWire, direct: DirectWire })[how()].open(name, on, secret);
+const local = () => new URLSearchParams(location.search).get('net') === 'local';/*end*/
+// Which way this page can use: 'link', 'direct' or 'tabs'.
+export const how = () => (/*dev*/local() ? 'tabs' : /*end*//*web*/typeof self.claude?.use === 'function' ? 'link' : /*end*/'direct');
+export const connect = (name, on, secret) => ({ /*dev*/tabs: TabWire, /*end*//*web*/link: LinkWire, /*end*/direct: DirectWire })[how()].open(name, on, secret);
