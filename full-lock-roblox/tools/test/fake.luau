@@ -204,7 +204,7 @@ method("DataModel", "IsLoaded", function()
 end)
 prop("DataModel", "PlaceId", function() return Fake.placeId or 0 end, function() end)
 prop("DataModel", "GameId", function() return Fake.placeId or 0 end, function() end)
-prop("DataModel", "JobId", function() return "fake-server" end, function() end)
+prop("DataModel", "JobId", function() return if Fake.unpublished then "" else "fake-server" end, function() end)
 prop("DataModel", "PrivateServerId", function() return "" end, function() end)
 
 -- places that are worked out from the CFrame
@@ -422,7 +422,14 @@ local function data(v, path)
 		assert(v == v, "NaN in save at " .. path)
 	end
 end
+-- A file opened in Studio that was never published: Roblox refuses to hand out any store.
+local function published()
+	if Fake.unpublished then
+		error("You must publish this place to the web to access DataStore.")
+	end
+end
 method("DataStoreService", "GetDataStore", function(self, name)
+	published()
 	Fake.disk[name] = Fake.disk[name] or {}
 	local D = Fake.disk[name]
 	return {
@@ -432,6 +439,7 @@ method("DataStoreService", "GetDataStore", function(self, name)
 	}
 end)
 method("DataStoreService", "GetOrderedDataStore", function(self, name)
+	published()
 	Fake.disk[name] = Fake.disk[name] or {}
 	local D = Fake.disk[name]
 	return {
@@ -741,7 +749,7 @@ local ASK = {
 	LocalPlayer = function() return if side == "client" then me else nil end,
 	DisplayName = function(p) return p.Name end,
 	UserId = function(p) return kept(p, "uid") or 1 end,
-	JobId = function() return Fake.job or "fake-server" end,
+	JobId = function() return if Fake.unpublished then "" else Fake.job or "fake-server" end,
 	VREnabled = function() return Fake.vr == true end,
 	ViewportSize = function() return Fake.view end,
 	TouchEnabled = function() return Fake.touch end,

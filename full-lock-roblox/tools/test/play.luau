@@ -10,7 +10,7 @@ F.log = process.env.LOG ~= nil
 if process.env.SAVE then
 	F.disk.FullLock1 = { p1 = { data = require("@lune/serde").decode("json", fs.readFile(process.env.SAVE)) } }
 end
-F.offline, F.vr = process.env.OFFLINE ~= nil, process.env.VR ~= nil
+F.offline, F.vr, F.unpublished = process.env.OFFLINE ~= nil, process.env.VR ~= nil, process.env.UNPUBLISHED ~= nil
 fs.writeDir(out)
 F.install(root)
 F.script("server", F.server["Main"])
