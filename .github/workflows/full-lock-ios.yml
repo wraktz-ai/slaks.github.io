@@ -31,9 +31,6 @@ jobs:
         working-directory: full-lock-ios
     steps:
       - uses: actions/checkout@v4
-      - name: Take another version of the game
-        if: ${{ matrix.game }}
-        run: git fetch -q --depth 1 origin ${{ matrix.game }} && rm -rf ../full-lock && git checkout FETCH_HEAD -- ../full-lock && git status --short | head -30
       - name: Make the game folder
         run: node tools/build.mjs
       - name: Build for the simulator
