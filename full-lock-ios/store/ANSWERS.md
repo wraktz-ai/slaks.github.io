@@ -20,6 +20,8 @@
 | Contests | **Infrequent** (players can challenge each other to a race; nothing of real value is won) |
 | Simulated gambling, gambling, loot boxes | None |
 
+About violence: cars bend and lose parts in a crash, but nobody in the game is ever hurt, and Apple's question is about people or animals being harmed. Should a reviewer see it differently, change that line to Infrequent; the rating then becomes 9+.
+
 The result should be 4+, in some countries higher because of the online part. You may choose a higher age yourself; since online play starts at 13, that is a reasonable choice if you want to be careful.
 
 ## App privacy

@@ -22,7 +22,9 @@ It is a simulation: iOS does not allow real Windows or native shells, so everyth
 A 3D drift and racing game for phones, in [`full-lock/`](full-lock/). Open `full-lock/` on the site and add it to the Home Screen to play full-screen and offline.
 
 - 29 real cars, from the AE86 and Silvia S15 to the Lamborghini Huracán and Countach LPI 800-4
-- 7 circuits and a drag strip, a 32-event career with boss races, a 10-race drag ladder, and Quick Race: race, drift, tandem, time attack, drag and free run
+- 7 circuits and a drag strip, a 32-event career with boss races, a 10-race drag ladder, and quick races: race, drift, tandem, time attack, drag and free run
+- Crash physics: cars are soft bodies of points and struts that bend, tear, roll and lose parts, and drive the way they are bent. A crash lab with walls, ramps, traffic and a cliff
+- Car meets, offline or with other players, who see your car, its paint and its dents
 - Livery editor: designs, stickers, text, numbers, shapes, sponsor decals, your own pictures and share codes
 - Engine, turbo, tyre, suspension, diff and steering-angle upgrades, engine swaps, body kits, wheels, stance and tuning
 - Touch arrows, slider, wheel or tilt, with buttons you can move and resize; keyboard and gamepad work too

@@ -31,6 +31,9 @@ Names on the App Store are taken one by one. If this one is gone, App Store Conn
 > DRIVE
 > Eight places to drive: a mountain pass in blossom, a city expressway at night, container docks in the rain, a desert canyon, a snow pass, a circuit, a practice lot and a drag strip. Race, drift for points, chase another car in tandem, beat the clock or run the quarter mile on a pro tree.
 >
+> CRASH
+> Every car is built from hundreds of points and struts that bend, buckle and tear. Bonnets fold, doors swing open, wheels come off, and a bent car drives like one. In the crash lab you pick the wall, the ramp or the cliff, set the speed, slow time down and read the damage. Rather race without it? Turn it off.
+>
 > COLLECT
 > 23 cars from a light little coupé to a sixteen-cylinder monster. Win a boss race and take the keys home.
 >
@@ -50,7 +53,7 @@ Names on the App Store are taken one by one. If this one is gone, App Store Conn
 
 **Keywords** (100, no spaces after the commas)
 
-`drifting,racing,car,tuning,livery,garage,touge,japan,race,drag strip,turbo,customize,offline,slide`
+`drifting,racing,car,crash,tuning,livery,garage,touge,japan,race,drag strip,turbo,offline,slide,wreck`
 
 **Support URL** `https://wraktz-ai.github.io/slaks.github.io/full-lock-app/`
 
