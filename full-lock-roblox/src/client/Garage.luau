@@ -65,7 +65,7 @@ function Garage.new(app)
 			p.CFrame = CFrame.new(V(-6 + k * 0.32 * 10, Y + 0.4 + h * 0.72, -16.2) * S)
 		end
 	end
-	w:board(CFrame.new(V(0, Y + 5, 16.6) * S), 12, 2.4, "SLIDE CO. WORKSHOP", rgb(224, 16, 44), rgb(255, 255, 255), 0.7)
+	w:board(CFrame.new(V(-7.5, Y + 5, 16.6) * S), 9.5, 1.9, "SLIDE CO. WORKSHOP", rgb(224, 16, 44), rgb(255, 255, 255), 0.7)
 	w:board(CFrame.new(V(0, Y + 5, -16.6) * S) * CFrame.Angles(0, pi, 0), 12, 2.4, "FULL LOCK", rgb(224, 16, 44), rgb(255, 255, 255), 1)
 	for i, sp in World.SPONSORS do
 		if i > 1 and i < 8 then

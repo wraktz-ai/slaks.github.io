@@ -6,7 +6,7 @@ export async function draw(file, gui, onlyGui) {
   const J = await (await fetch(file)).json(), W = innerWidth, H = innerHeight, sc = new T.Scene(), L = J.light, night = L.clock < 5.5 || L.clock > 18.2;
   let info = '';
   if (!onlyGui) {
-    const r = new T.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.95 * 2 ** L.exposure; r.shadowMap.enabled = !night; r.shadowMap.type = T.PCFSoftShadowMap; document.body.append(r.domElement); r.domElement.style.cssText = 'position:fixed;left:0;top:0';
+    const r = new T.WebGLRenderer({ antialias: true }); r.setPixelRatio(devicePixelRatio); r.setSize(W, H); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.95 * 2 ** L.exposure; r.shadowMap.enabled = !night; r.shadowMap.type = T.PCFSoftShadowMap; document.body.append(r.domElement); r.domElement.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px`;
     const M = (a) => { const [x, y, z, a0, a1, a2, b0, b1, b2, c0, c1, c2] = a; return new T.Matrix4().set(a0, a1, a2, x, b0, b1, b2, y, c0, c1, c2, z, 0, 0, 0, 1); }, col = (k) => new T.Color().setRGB(k[0], k[1], k[2], T.SRGBColorSpace);
     const cam = new T.PerspectiveCamera(J.cam.fov, W / H, 0.3, 20000); cam.matrixAutoUpdate = false; cam.matrix.copy(M(J.cam.f)); cam.matrixWorldNeedsUpdate = true; cam.updateMatrixWorld(true); const eye = new T.Vector3().setFromMatrixPosition(cam.matrix), look = new T.Vector3(0, 0, -1).transformDirection(cam.matrix);
     // sky: a gradient with a sun, also used for reflections
