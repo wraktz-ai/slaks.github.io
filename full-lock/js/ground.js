@@ -1,6 +1,7 @@
 // What the open world adds to a car: springs, slopes, kerbs, walls from any side, and leaving the ground.
 // The usual physics moves the car over the map; this keeps track of its height and of how it lies on the land.
-import { G, block, hitBlock } from './physics.js';
+import { DT, G, block, hitBlock } from './physics.js';
+import { WAKE } from './soft.js';
 import { EDGE } from './citymap.js';
 import { clamp, damp } from './util.js';
 
@@ -37,8 +38,28 @@ export class Ground {
     for (let i = 0; i < 4; i++) { const o = W[i], d = on ? clamp(o.h - (low + this.a * o.f + this.b * o.l), -0.07, 0.11) : -0.02; this.lift[i] = damp(this.lift[i], d, 40, dt); }
   }
 
+  // While the crash physics have the car: what is below it, and how high above that it is. y: where its wheels stand, vy: how fast that changes, on: does it touch the ground.
+  trace(dt, y, vy, on, grip = 1) {
+    const { c, map: M, w: W, q } = this, s = Math.sin(c.psi), k = Math.cos(c.psi), fb = c.d.WB / 2, hw = c.d.W / 2 - 0.16, H = [0, 0, 0, 0]; let g = 0; for (let i = 0; i < 4; i++) { const f = i < 2 ? fb : -fb, l = i & 1 ? -hw : hw, o = M.stand(c.x + s * f + k * l, c.z + k * f - s * l, y - 0.5, W[i]); o.f = f; o.l = l; o.on = on && y - o.h < 0.5; g += o.grip; H[i] = o.h; }
+    const m = Math.max(...H) - 1.4; for (let i = 0; i < 4; i++) H[i] = Math.max(H[i], m); const a = clamp((H[0] + H[1] - H[2] - H[3]) / (4 * fb), -1.2, 1.2), b = clamp((H[0] + H[2] - H[1] - H[3]) / (4 * hw), -1, 1), h = (H[0] + H[1] + H[2] + H[3]) / 4, gx = a * s + b * k, gz = a * k - b * s, sl = Math.hypot(gx, gz);
+    this.floor = h; this.y = y; this.vh = vy; this.a = a; this.b = b; this.land = this.flew = 0; this.air = on ? 0 : this.air + dt; this.top = on ? y : Math.max(this.top, y); this.load = 1; this.at = null; this.kind = on ? W[0].kind : 'air'; c.slope = 0; c.bank = 0; c.off = false; c.heave = 0; c.surf = g / 4 * grip;
+    q.x = c.x; q.z = c.z; q.y = h; q.slope = sl; if (sl > 1e-5) { q.tx = gx / sl; q.tz = gz / sl; } else { q.tx = s; q.tz = k; } this.lift.fill(0);
+  }
+
   // ---------- things in the way ----------
-  solid() { this.walls(); this.boxes(); this.trunks(); this.edge(); }
+  // With crash physics on, a hard hit hands the car over to them just before it happens.
+  solid() { const { C, e, c } = this, t = c.touch; if (C && c.speed > WAKE && this.ahead() && C.wake(e)) return; this.walls(); this.boxes(); if (e?.soft?.on) return; this.trunks(); this.edge(); if (C && c.touch && !t) C.rub(e); }
+  // Will the car run into something hard within this step?
+  ahead() {
+    const { c, y, map: M } = this, f = c.d.WB / 2 + c.d.FO, b = c.d.L - f, w = c.d.W / 2, s = Math.sin(c.psi), k = Math.cos(c.psi), high = (e, l) => y + this.a * e + this.b * l; let hit = false;
+    const face = (px, pz, nx, nz, gap) => { const v = -((c.wx + c.r * (pz - c.z)) * nx + (c.wz - c.r * (px - c.x)) * nz); if (v > WAKE && gap < v * DT * 1.6 + 0.02) hit = true; };
+    const post = (x, z, r, top) => { const dx = x - c.x, dz = z - c.z, u = dx * s + dz * k, l = dx * k - dz * s; if (u > f + r + 1 || u < -b - r - 1 || Math.abs(l) > w + r + 1) return; const cu = clamp(u, -b, f), cl = clamp(l, -w, w); if (high(cu, cl) > top) return; const nu = cu - u, nl = cl - l, d = Math.hypot(nu, nl); if (d < 1e-3) { hit = true; return; } face(c.x + s * cu + k * cl, c.z + k * cu - s * cl, (s * nu + k * nl) / d, (k * nu - s * nl) / d, d - r); };
+    M.hW.each(c.x, c.z, 4, (o) => {
+      if (hit) return; const lo = Math.min(o.ya, o.yb), top = Math.max(o.ya, o.yb) + o.h - 0.12; if (y > top + 2.6 || y + 1.25 < lo - (o.kind === 'deck' ? 1.4 : 0.5)) return; if (o.e0) post(o.x0, o.z0, 0.06, top); if (o.e1) post(o.x1, o.z1, 0.06, top); const dx = o.x1 - o.x0, dz = o.z1 - o.z0, L = Math.hypot(dx, dz); if (L < 0.05) return; let nx = dz / L, nz = -dx / L; const d = (c.x - o.x0) * nx + (c.z - o.z0) * nz; if (Math.abs(d) > 4) return; if (d < 0) { nx = -nx; nz = -nz; }
+      for (const [l, e] of [[w, f], [-w, f], [w, -b], [-w, -b]]) { if (high(e, l) > top) continue; const px = c.x + k * l + s * e, pz = c.z - s * l + k * e, t = ((px - o.x0) * dx + (pz - o.z0) * dz) / L; if (t > -0.05 && t < L + 0.05) face(px, pz, nx, nz, (px - o.x0) * nx + (pz - o.z0) * nz - 0.06); } if (o.nook) { post(o.x0, o.z0, 0.06, top); post(o.x1, o.z1, 0.06, top); }
+    });
+    if (!hit) M.hP.each(c.x, c.z, 4, (t) => { if (t.k < M.grown && y < t.y + 5) post(t.x, t.z, t.rad, 1e3); }); return hit;
+  }
   // Straight pieces of barrier. A car is stopped from whichever side it comes, unless it is flying over or driving underneath. Every corner counts at its own height, so a nose that is over the lip of a ramp is free.
   walls() {
     const { c, y } = this, f = c.d.WB / 2 + c.d.FO, b = c.d.L - f, hw = c.d.W / 2; this.map.hW.each(c.x, c.z, 3.2, (w) => {
@@ -57,7 +78,7 @@ export class Ground {
     const cf = clamp(f, -B, F), cl = clamp(l, -W, W); if (this.y + this.a * cf + this.b * cl > top) return null; let nf = cf - f, nl = cl - l, d = Math.hypot(nf, nl), pen; if (d > 1e-4) { if (d >= r) return null; pen = r - d; nf /= d; nl /= d; } else { const L = [F - f, f + B, W - l, l + W], i = L.indexOf(Math.min(...L)); pen = L[i] + r; [nf, nl] = [[-1, 0], [1, 0], [0, -1], [0, 1]][i]; }
     const nx = s * nf + k * nl, nz = k * nf - s * nl; c.x += nx * pen; c.z += nz * pen; c.touch = 1; c.impulse(x, z, nx, nz, e, 0.1); return pen;
   }
-  boxes() { const { c, y } = this; this.box = false; this.map.hB.each(c.x, c.z, 3.2, (b) => { if (y > b.y + b.h - 0.5) { this.box = true; return; } if (y + 1.2 < b.y) return; hitBlock(c, (b.blk ??= block(b.x, b.z, b.r, b.d / 2, b.w / 2))); }); }
+  boxes() { const { c, y } = this; this.box = false; this.map.hB.each(c.x, c.z, 3.2, (b) => { if (y > b.y + b.h - 0.5) { this.box = true; return; } if (y + 1.2 < b.y) return; const q = (b.blk ??= block(b.x, b.z, b.r, b.d / 2, b.w / 2)); if (this.C) this.C.block(this.e, q); else hitBlock(c, q); }); }
   trunks() { const { c, y, map: M } = this; M.hP.each(c.x, c.z, 3.2, (t) => { if (t.k >= M.grown || y > t.y + 5) return; this.post(t.x, t.z, t.rad); }); }
   // The world ends somewhere.
   edge() { const c = this.c, E = EDGE; for (const [v, lo, hi, ax] of [[-c.x, E.e0 + 16, E.e1 - 22, 0], [c.z, E.n0 + 16, E.n1 - 22, 1]]) { const o = v < lo ? lo - v : v > hi ? hi - v : 0; if (!o) continue; this.at = 'edge'; const sg = Math.sign(o); if (ax) { c.z += o; if (c.wz * sg < 0) c.setWorldVel(c.wx * 0.98, -c.wz * 0.1); } else { c.x -= o; if (-c.wx * sg < 0) c.setWorldVel(-c.wx * 0.1, c.wz * 0.98); } } }

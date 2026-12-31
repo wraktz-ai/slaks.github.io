@@ -42,7 +42,8 @@ enum SelfTest {
         say("held \(when) " + (await js(web, "if (!self.__eye) { self.__eye = 1; FL.canvas.addEventListener('webglcontextlost', () => sessionStorage.setItem('lost', (sessionStorage.getItem('lost') ?? '') + Math.round(performance.now() / 1000) + 's ')); } const m = FL.r.info; return JSON.stringify({ shapes: m.memory.geometries, pictures: m.memory.textures, programs: m.programs.length, up: Math.round(performance.now() / 1000) })")))
     }
 
-    private static let hold = "if (self.__hold) return 0; const R = requestAnimationFrame.bind(self); self.__q = null; self.requestAnimationFrame = (f) => (self.__q ? (self.__q.push(f), 0) : R((t) => (self.__q ? self.__q.push(f) : f(t)))); self.__hold = (on) => { if (on) self.__q ??= []; else { const L = self.__q ?? []; self.__q = null; for (const f of L) R(f); } }; return 1"
+    /// "-calm YES" leaves a pause between two pictures. The computer that plays the phone has to do everything else as well.
+    private static let hold = "if (self.__hold) return 0; const own = requestAnimationFrame.bind(self), R = \(UserDefaults.standard.bool(forKey: "calm")) ? (f) => own(() => setTimeout(() => f(performance.now()), 70)) : own; self.__q = null; self.requestAnimationFrame = (f) => (self.__q ? (self.__q.push(f), 0) : R((t) => (self.__q ? self.__q.push(f) : f(t)))); self.__hold = (on) => { if (on) self.__q ??= []; else { const L = self.__q ?? []; self.__q = null; for (const f of L) R(f); } }; return 1"
 
     private static func turn(_ controller: UIViewController, _ way: UIInterfaceOrientationMask) async {
         controller.view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: way)) { say("turning failed: \($0.localizedDescription)") }
@@ -78,11 +79,13 @@ enum SelfTest {
             _ = await js(web, "FL.leave('home'); return 1")
             try? await Task.sleep(for: .seconds(1))
         }
-        _ = await js(web, "FL.store.pick(FL.store.kind(false)); return 1")
-        say("online " + (await js(web, """
-        const { meetCfg } = await import('./js/lobby.js'), p = FL.toMeet(null, meetCfg(FL, 'code')); FL.net.open('code', 'SELFTEST'); await p; const seen = new Set(); for (let i = 0; i < 40; i++) { seen.add(FL.net.status + (FL.net.why ? ':' + FL.net.why : '')); await new Promise((r) => setTimeout(r, 500)); } return JSON.stringify({ states: [...seen], cars: FL.session.others.length });
-        """)))
-        await shot(web, "lot")
+        if wanted("online") {
+            _ = await js(web, "FL.store.pick(FL.store.kind(false)); return 1")
+            say("online " + (await js(web, """
+            const { meetCfg } = await import('./js/lobby.js'), p = FL.toMeet(null, meetCfg(FL, 'code')); FL.net.open('code', 'SELFTEST'); await p; const seen = new Set(); for (let i = 0; i < 40; i++) { seen.add(FL.net.status + (FL.net.why ? ':' + FL.net.why : '')); await new Promise((r) => setTimeout(r, 500)); } return JSON.stringify({ states: [...seen], cars: FL.session.others.length });
+            """)))
+            await shot(web, "lot")
+        }
         await load(web, "at the end")
         say("graphics lost " + (await js(web, "return sessionStorage.getItem('lost') ?? 'never'")))
         say("kept " + (await js(web, "FL.leave('home'); FL.store.earn(1234); FL.store.flush(); return JSON.stringify({ cash: FL.store.cash, stored: localStorage.getItem('fulllock.v1')?.length })")))

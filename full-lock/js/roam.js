@@ -2,6 +2,7 @@
 // traffic.js fills the streets and jobs.js has something to do in them.
 import { Session } from './session.js';
 import { CityMap } from './citymap.js';
+import { CitySolid } from './citysolid.js';
 import { City } from './city.js';
 import { Ground } from './ground.js';
 import { RoamHud } from './roamhud.js';
@@ -14,11 +15,11 @@ import { find, points } from './route.js';
 import { STARTS, TRAFFIC, nameOf, roamSet } from './roamplan.js';
 import { Racer } from './ai.js';
 import { store } from './store.js';
-import { DT, collide } from './physics.js';
-import { clamp, damp, lerp, wrapPi } from './util.js';
+import { DT, boxOf, collide, hitBlock } from './physics.js';
+import { clamp, damp, lerp, smooth, wrapPi } from './util.js';
 
 let MAP = null; export const cityMap = () => (MAP ??= new CityMap()); // half a second of work, done once
-const NONE = { corners: [], n: 1, idx: () => 0 };
+const NONE = { corners: [], n: 1, idx: () => 0 }, FALL = 8.5; // FALL: coming down this hard (metres a second) bends the car
 
 // Points for driving well. A chain stays alive for a moment after each trick, whatever kind it was.
 class Skill extends DriftScore {
@@ -38,22 +39,45 @@ export class RoamSession extends Session {
   async build(step) { await step(0.14, 'Unfolding the map'); const m = cityMap(); await step(0.3, 'Raising the city'); const w = await City.make(m, this.app.r, this.app.q.world, `roam-${this.set.time}-${this.set.sky}`); return [w.track, w]; }
   points() { return new (this.bike ? Tricks : Skill)(); }
   lines() {}
-  wrecks() {}
   dials() { return new RoamHud(this); }
   async load(step) { await super.load(step); this.traffic = await Traffic.make(this); if (this.gone) { this.traffic?.dispose(); return; } this.jobs = new Jobs(this); this.police = new Police(this); if (this.set.cops) await this.police.set(true); if (this.gone) return; this.cam.near = 0.3; this.cam.far = 6500; this.cam.updateProjectionMatrix(); }
-  async addCar(o) { const e = await super.addCar(o); e.land = new Ground(this.map, e.car); e.q = e.land.q; e.lift = e.land.lift; return e; }
+  async addCar(o) { const e = await super.addCar(o); e.land = new Ground(this.map, e.car); e.q = e.land.q; e.lift = e.land.lift; this.guard(e); return e; }
+  // ---------- crashes ----------
+  solids() { return new CitySolid(this.map); }
+  wrecks() { super.wrecks(); this.guard(this.me); }
+  // From now on a hard hit hands this car over to the crash physics.
+  guard(e) { const C = this.crash; if (!C || e.def.bike) return; e.land.C = C; e.land.e = e; if (e.cop) C.equip(e); }
+  get crashCars() { return [this.me, ...this.others, ...(this.traffic?.wrecked ?? [])]; }
+  // Two cars that may touch. Gives how hard they did.
+  clash(a, b) {
+    const C = this.crash, A = a.car, B = b.car; if (!C) return collide(A, B); if (a.soft?.on && b.soft?.on) return a.foe?.e === b && C.t - a.foe.t < DT * 1.5 ? Math.max(a.soft.hit, b.soft.hit) : 0; if (a.lies || b.lies) return this.against(a, b); const m = A.hit, n = B.hit; A.hit = B.hit = 0; C.meet(a, b); const h = Math.max(A.hit, B.hit); A.hit = Math.max(A.hit, m); B.hit = Math.max(B.hit, n); return h;
+  }
+  // One of them is a wreck that lies still: it stays put for a light touch and wakes for a hard one.
+  against(a, b) { const w = a.lies ? a : b, o = a.lies ? b : a, k = o.car, dx = w.car.x - k.x, dz = w.car.z - k.z, d = Math.hypot(dx, dz) || 1, v = (k.wx * dx + k.wz * dz) / d; if (d > 7) return 0; if (o.lies) return 0; if ((v > 1.2 || o.soft?.on) && d < (k.d.L + w.car.d.L) / 2 + 0.6) { if (this.crash.wake(w)) return 0; } return o.soft?.on ? 0 : hitBlock(k, boxOf(w.car)); }
+  // Everything near a wreck that has no soft body of its own stands in its way, and gets pushed.
+  around() {
+    const C = this.crash, hot = C.live.filter((e) => !e.froze), G = []; if (!hot.length) return G; const near = (k) => hot.some((e) => (e.car.x - k.x) ** 2 + (e.car.z - k.z) ** 2 < 90), put = (k, y, top, o) => G.push({ ...boxOf(k), y, top, body: { x: k.x, z: k.z, wx: k.wx, wz: k.wz, r: k.r, im: o?.e?.lies ? 0 : 1 / k.d.kg, iI: o?.e?.lies ? 0 : 1 / k.I, hit: 0, k, o } });
+    for (const e of [this.me, ...this.others]) if (!e.away && !e.soft?.on && near(e.car)) put(e.car, e.land.q.y, e.def.H); this.traffic?.around(near, put); return G;
+  }
+  pushed(G) { for (const { body: b } of G) if (b.hit > 0) { const k = b.k; k.setWorldVel(b.wx, b.wz); k.r = b.r; if (b.hit > k.hit) { k.hit = b.hit; k.hitX = b.hx; k.hitZ = b.hz; } if (b.o) this.traffic.loosen(b.o, b.hit); } }
+  // A car that is out of it: a rival is put back on the road after a moment, a police car stays where it is.
+  rescue(o, dt) {
+    const c = o.car, bad = o.lies || (o.soft.on && c.speed < 1.2) || o.dead; o.down = bad ? (o.down ?? 0) + dt : 0; if (o.down < 3.2) return; if (o.cop) { this.police.out(o); return; } const R = this.jobs?.race; if (!o.racer || !R) return;
+    const q = R.t.fill({}, o.rq.fi), lat = clamp(o.rq.lat, 1.5 - q.hw, q.hw - 1.5), x = q.x + q.tz * lat, z = q.z - q.tx * lat; if ([this.me, ...this.others].some((k) => k !== o && !k.away && Math.hypot(k.car.x - x, k.car.z - z) < 6)) return; o.down = 0; this.put(o, x, z, Math.atan2(q.tx, q.tz), q.y, 7); o.racer.stuck = 0;
+  }
+
   // Takes a car away for good.
-  scrap(e) { e.tagS?.material.map.dispose(); e.tagS?.material.dispose(); e.view.group.removeFromParent(); e.view.dispose(); }
+  scrap(e) { if (e.soft) this.crash?.forget(e); e.tagS?.material.map.dispose(); e.tagS?.material.dispose(); e.view.group.removeFromParent(); e.view.dispose(); }
 
   // ---------- where everyone is ----------
   // Sets a car down at height y, or on the ground below it.
-  put(e, x, z, psi, y = null, v = 0) { e.car.reset(x, z, psi, v); e.land.drop(y ?? this.map.stand(x, z, -1e3, {}).h); e.trail.w = [{}, {}, {}, {}]; if (e.me) { this.camA = psi; this.cy = null; this.ck = 1; this.score?.drop(); this.tk = 1; this.zk = 0; this.stuck = 0; this.kept = null; } }
+  put(e, x, z, psi, y = null, v = 0) { this.crash?.mend(e); e.down = 0; e.car.reset(x, z, psi, v); e.land.drop(y ?? this.map.stand(x, z, -1e3, {}).h); e.trail.w = [{}, {}, {}, {}]; if (e.me) { this.camA = psi; this.cy = null; this.ck = 1; this.score?.drop(); this.tk = 1; this.zk = 0; this.stuck = 0; this.kept = null; } }
   start() {
     const { cfg, set, map } = this; if (cfg.at) return cfg.at; if (set.from === 'last' && set.last?.length === 4 && set.last.every(Number.isFinite)) return set.last;
     const [, , [e, n], deg, y] = STARTS.find((s) => s[0] === set.from) ?? STARTS[0], p = map.spot(-e, n, -deg * Math.PI / 180, y ?? null); return [p.x, p.z, p.psi, p.y];
   }
   reset() {
-    this.state = 'run'; this.T = this.acc = this.over = this.stuck = this.dip = 0; this.fx.clear(); this.app.input.clear(); this.orb = this.orbY = this.swoop = 0; this.auto = null; this.score = this.points(); this.jobs?.stop(); this.wayTo(null); const p = this.start(); this.put(this.me, ...p); this.safe = p; this.hud?.clear();
+    this.state = 'run'; this.T = this.acc = this.over = this.stuck = this.dip = this.slowT = 0; this.slowAt = -9; this.fx.clear(); this.app.input.clear(); this.orb = this.orbY = this.swoop = 0; this.auto = null; this.score = this.points(); this.jobs?.stop(); this.wayTo(null); const p = this.start(); this.put(this.me, ...p); this.safe = p; this.hud?.clear();
   }
   // Back on the road, facing along it. After a swim, or when there is no road near, back to the last good place.
   recover() {
@@ -61,7 +85,7 @@ export class RoamSession extends Session {
   }
   clear1(x, z) { this.traffic?.clear(x, z, 16); }
   // Where the drive can be taken up again later.
-  get here() { const c = this.me.car, L = this.me.land; return L.air > 0.3 || this.dip > 0 ? this.safe : [c.x, c.z, c.psi, L.y]; }
+  get here() { const c = this.me.car, L = this.me.land; return L.air > 0.3 || this.dip > 0 || this.me.soft?.on ? this.safe : [c.x, c.z, c.psi, L.y]; }
   keep() { this.set.last = this.here.map((v) => Math.round(v * 100) / 100); store.save(); }
 
   // ---------- going somewhere ----------
@@ -81,10 +105,10 @@ export class RoamSession extends Session {
 
   // ---------- simulation ----------
   tick() {
-    const { me, others } = this, c = me.car, R = this.jobs?.course, wait = !!this.jobs?.race && !this.jobs.race.go; c.guide = this.drift ? this.lean(c) : null; const hold = (k) => { k.px = k.x; k.pz = k.z; k.ppsi = k.psi; k.reverse = false; k.gear = 0; }; if (wait) { hold(c); const u = c.in.gas > 0.5 && R?.cd < 1.2; c.rpm = damp(c.rpm, lerp(c.d.idle, c.d.red * 0.93, c.in.gas) * (1 + Math.sin(this.clock * 60) * 0.012), 7, DT); c.angR += u ? 22 * DT : 0; c.slipR = u ? 6 : 0; } else { if (this.auto) this.auto.think(DT, [c], c); else if (!this.drift) this.help(c, R); c.step(DT); } this.settle(me);
-    const cars = [c, ...others.map((o) => o.car)]; for (const o of others) { if (o.away) continue; const k = o.car; if (wait) { hold(k); this.settle(o); continue; } if (o.racer) o.racer.think(DT, cars, c); else if (o.ai) o.ai.think(DT, this); else Object.assign(k.in, { steer: 0, gas: 0, brake: 0.6, hand: k.speed < 2 ? 1 : 0, nos: 0 }); if (!o.rail) k.step(DT); this.settle(o); if (Math.abs(o.land.y - me.land.y) < 1.6) { const h = collide(c, k); if (h > 0.3) o.ai?.struck?.(h); } }
-    for (let i = 0; i < others.length; i++) for (let j = i + 1; j < others.length; j++) if (!others[i].away && !others[j].away && Math.abs(others[i].land.y - others[j].land.y) < 1.6) collide(others[i].car, others[j].car); this.jobs?.tick(DT); for (const o of others) { if (o.car.hit > 3 && Math.hypot(o.car.x - c.x, o.car.z - c.z) < 60) this.fx.sparks(o.car.hitX, o.q.y + 0.4, o.car.hitZ, o.car.wx, o.car.wz, 6); o.car.hit = 0; }
-    this.traffic?.tick(DT); if (c.hit > 0.8) this.bump(c); if (this.bike) this.tales(c); this.score.update(DT, c, me.q, c.hit); for (const e of this.score.ev) this.event(e); this.score.ev.length = 0; c.hit = 0; c.rub = c.touch ? c.speed : c.rub * 0.93; c.touch = 0; this.T += DT;
+    const { me, others, crash: C } = this, c = me.car, R = this.jobs?.course, wait = !!this.jobs?.race && !this.jobs.race.go; c.guide = this.drift ? this.lean(c) : null; const hold = (k) => { k.px = k.x; k.pz = k.z; k.ppsi = k.psi; k.reverse = false; k.gear = 0; }; if (wait) { hold(c); const u = c.in.gas > 0.5 && R?.cd < 1.2; c.rpm = damp(c.rpm, lerp(c.d.idle, c.d.red * 0.93, c.in.gas) * (1 + Math.sin(this.clock * 60) * 0.012), 7, DT); c.angR += u ? 22 * DT : 0; c.slipR = u ? 6 : 0; } else { if (this.auto) this.auto.think(DT, [c], c); else if (!this.drift) this.help(c, R); if (!me.soft?.on) c.step(DT); } this.settle(me);
+    const cars = [c, ...others.map((o) => o.car)]; for (const o of others) { if (o.away) continue; const k = o.car; if (wait) { hold(k); this.settle(o); continue; } if (o.racer) { if (o.soft?.on || o.lies) o.racer.stuck = 0; o.racer.think(DT, cars, c); } else if (o.ai) o.ai.think(DT, this); else Object.assign(k.in, { steer: 0, gas: 0, brake: 0.6, hand: k.speed < 2 ? 1 : 0, nos: 0 }); if (o.lies) { k.px = k.x; k.pz = k.z; k.ppsi = k.psi; } else if (!o.rail && !o.soft?.on) k.step(DT); if (C && o.racer) this.shy(o); this.settle(o); if (o.soft?.on || o.lies || o.dead) this.rescue(o, DT); if (Math.abs(o.land.y - me.land.y) < 1.6) { const h = this.clash(me, o); if (h > 0.3) o.ai?.struck?.(h); if (o.rail && o.soft?.on) this.police.wake(o.unit); } }
+    for (let i = 0; i < others.length; i++) for (let j = i + 1; j < others.length; j++) if (!others[i].away && !others[j].away && Math.abs(others[i].land.y - others[j].land.y) < 1.6) this.clash(others[i], others[j]); this.jobs?.tick(DT); for (const o of others) { if (o.car.hit > 3 && !o.soft?.on && Math.hypot(o.car.x - c.x, o.car.z - c.z) < 60) this.fx.sparks(o.car.hitX, o.q.y + 0.4, o.car.hitZ, o.car.wx, o.car.wz, 6); o.car.hit = 0; }
+    this.traffic?.tick(DT); if (C) { const G = (C.solid.guests = this.around()); C.tick(); this.pushed(G); if (this.dip > 0 && me.soft?.on) this.sink(me.soft); } if (c.hit > 0.8 && !me.soft?.on) this.bump(c); if (this.bike) this.tales(c); this.score.update(DT, c, me.q, c.hit); for (const e of this.score.ev) this.event(e); this.score.ev.length = 0; c.hit = 0; c.rub = c.touch ? c.speed : c.rub * 0.93; c.touch = 0; this.T += DT;
   }
   // With driving help on, the car follows the bends of the road, as it does in a race. With full help it also keeps its line once nobody has steered for a moment. In a street race it slows for corners it could not make instead.
   help(c, R) {
@@ -103,9 +127,14 @@ export class RoamSession extends Session {
     const q = this.road; if (!H.e || q?.e === H.e) return q; const p = this.map.on(H.e, Math.round(H.fi), c.x, c.z, this._f ??= {}); return Math.abs(p.lat) < p.hw && p.fi > 3 && p.fi < H.e.n - 4 && Math.abs(p.y - this.me.land.y) < 2 ? p : q;
   }
   settle(e) {
-    const L = e.land, c = e.car; L.step(DT, false, this.wetGrip ??= { rain: 0.84, mist: 0.96 }[this.set.sky] ?? 1); L.solid(); if (c.d.bike) c.fly = L.air > 0.05; else if (L.air > 0.05) c.slipF = c.slipR = 0;
+    const L = e.land, c = e.car, C = this.crash, g = (this.wetGrip ??= { rain: 0.84, mist: 0.96 }[this.set.sky] ?? 1), v = L.vh; if (e.soft?.on) { this.trace(e, g); return; } if (e.lies) return; L.step(DT, false, g);
+    // a long drop, or a hillside met head on
+    if (C && L.land > FALL && !c.d.bike) { const w = L.vh; L.vh = v; if (C.wake(e)) { L.land = L.flew = 0; return; } L.vh = w; } L.solid(); if (c.d.bike) c.fly = L.air > 0.05; else if (L.air > 0.05) c.slipF = c.slipR = 0;
     if (!e.me) return; if (L.land > 0.4) this.landed(L.land); if (L.flew) { if (L.flew > 0.55) this.score.say('air', Math.round(L.flew * 220 / 10) * 10); L.flew = 0; }
   }
+  trace(e, g) { const s = e.soft, y = e.pose.p1[1], b = s.box ? s.box[1] + 0.3 : y, on = s.floor > 0 || s.hub.some((w) => !w.off && w.N > 0); e.land.trace(DT, clamp(y, b - 0.25, b + 0.25), s.v ? s.v[1] : 0, on, g); }
+  // Water carries most of a car's weight and slows it down.
+  sink(s) { const { V } = s, k = 1 - 2.4 * DT, up = 9.81 * 0.8 * DT; for (let i = 0; i < V.length; i += 3) { V[i] *= k; V[i + 1] = V[i + 1] * k + up; V[i + 2] *= k; } }
   landed(v) {
     if (this.bike && v > 9 + this.me.car.opt.assist * 5) this.me.car.fall('hit', 4); const { me } = this, c = me.car, k = clamp((v - 0.6) / 7, 0, 1); if (k <= 0) return; this.app.snd.crash(1.2 + v * 0.55); this.kick = Math.min(1, this.kick + k); if (this.app.opt.buzz && k > 0.15) navigator.vibrate?.(Math.round(20 + 40 * k)); if (v < 2) return; const s = Math.sin(c.psi), t = Math.cos(c.psi), L = this.fx.light(c.x, me.q.y + 0.6, c.z, 0);
     for (let i = 0; i < 14 * k + 4; i++) { const a = Math.random() * 6.28, r = 1.1; this.fx.smoke.add(c.x + Math.sin(a) * r, me.q.y + 0.15, c.z + Math.cos(a) * r, c.wx * 0.4 + Math.sin(a) * 2.4, 0.5, c.wz * 0.4 + Math.cos(a) * 2.4, 0.7 + Math.random() * 0.5, 0.3, 1.3, 0.34, L[0] * 0.8, L[1] * 0.77, L[2] * 0.7, me.q.y); } if (v > 4.5) this.fx.sparks(c.x - s, me.q.y + 0.1, c.z - t, c.wx, c.wz, Math.round(v * 2));
@@ -127,22 +156,23 @@ export class RoamSession extends Session {
 
   // ---------- each frame ----------
   frame(dt, H) {
+    if (this.slowT > 0) { this.slowT -= dt; dt *= lerp(1, 0.22, smooth(0, 0.55, this.slowT)); }
     const { app, me } = this, I = app.input.read(dt), c = me.car; this.clock += dt; this.inp = { steer: I.steer, gas: I.gas, brake: I.brake, hand: I.hand, nos: I.nos }; if (!this.auto) Object.assign(c.in, this.inp); if (this.dip > 0) c.in.gas = 0; if (this.police?.held) Object.assign(c.in, { gas: 0, brake: c.speed > 0.5 ? 0.8 : 0, hand: 1, nos: 0 });
     this.acc = Math.min(this.acc + dt, DT * 11); while (this.acc >= DT) { this.tick(); this.acc -= DT; }
     this.stuck = c.speed < 1 && I.gas > 0.5 && this.clock > 3 && !me.land.air && !(c.down > 0) ? this.stuck + dt : 0; if (this.stuck > 3.4) this.recover(); this.surroundings(dt); this.police?.update(dt); this.traffic?.update(dt, H); this.jobs?.update(dt); this.follow(dt);
-    this.view(dt, this.acc / DT, H); this.fx.update(dt); this.hud.update(dt); this.world.update(dt, this.cam, me.view.group.position, H ?? 800); this.sounds(dt);
+    this.view(dt, this.acc / DT, H); this.crash?.frame(dt); this.fx.update(dt); this.hud.update(dt); this.world.update(dt, this.cam, me.view.group.position, H ?? 800); this.sounds(dt);
   }
   // Which road this is, which part of the map, and whether the car is swimming. A few times a second is enough.
   surroundings(dt) {
     const { me, map } = this, c = me.car, L = me.land; if (this.dip > 0) { this.dip += dt; if (this.dip > 1.7) this.recover(); return; }
     if (L.y < -0.75 && L.floor < -0.6) { this.dip = 0.01; c.setWorldVel(c.wx * 0.25, c.wz * 0.25); this.splash(); return; }
     if ((this.tk = (this.tk ?? 0) + dt) < 0.04) return; this.tk = 0; const q = map.near(c.x, c.z, L.y, 26, this.near1) ?? null; this.road = q && Math.abs(q.lat) < q.hw + 0.4 ? q : null;
-    if (this.road && L.air < 0.05 && Math.abs(c.beta) < 0.7 && q.fi > 1 && q.fi < q.e.n - 2) { const d = Math.cos(c.psi) * q.tz + Math.sin(c.psi) * q.tx >= 0 ? 1 : -1; this.safe = [c.x, c.z, Math.atan2(d * q.tx, d * q.tz), L.y]; }
+    if (this.road && L.air < 0.05 && !me.soft?.on && Math.abs(c.beta) < 0.7 && q.fi > 1 && q.fi < q.e.n - 2) { const d = Math.cos(c.psi) * q.tz + Math.sin(c.psi) * q.tx >= 0 ? 1 : -1; this.safe = [c.x, c.z, Math.atan2(d * q.tx, d * q.tz), L.y]; }
     if ((this.zk = (this.zk ?? 0) + 1) % 12 === 1) { const n = map.zone(c.x, c.z, L.y); if (n !== this.place1) { this.place1 = n; this.hud.zone(n); } } if ((this.kk = (this.kk ?? 0) + 1) > 250) { this.kk = 0; this.keep(); }
   }
   splash() { const { me } = this, c = me.car; this.app.snd.crash(3); this.app.snd.hit?.('deep', 0.9, 0.6); this.score.drop(); this.hud.say('That is the sea', 1.8); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, u = 1 + Math.random() * 4; this.fx.smoke.add(c.x + Math.sin(a) * 1.4, 0.1, c.z + Math.cos(a) * 1.4, Math.sin(a) * u, 3 + Math.random() * 5, Math.cos(a) * u, 0.8 + Math.random() * 0.6, 0.25, 1.1, 0.5, 0.75, 0.8, 0.85, -5); } }
   view(dt, k, H) {
-    const all = this.others; this.others = all.filter((o) => !o.away); super.view(dt, k, H); for (const e of [this.me, ...this.others]) if (e.sh) { const up = clamp(e.land.y - e.land.floor, 0, 30); e.sh.position.y = (e.shY ??= e.sh.position.y) - (up > 0.12 ? up : 0); e.sh.visible = up < 12; } this.others = all;
+    const all = this.others; this.others = all.filter((o) => !o.away); super.view(dt, k, H); for (const e of [this.me, ...this.others]) if (e.sh && !e.soft?.on) { const up = clamp(e.land.y - e.land.floor, 0, 30); e.sh.position.y = (e.shY ??= e.sh.position.y) - (up > 0.12 ? up : 0); e.sh.visible = up < 12; } this.others = all;
   }
   // Keeps the camera out of buildings, hillsides and bridge decks.
   tuck(P, g, dt) {

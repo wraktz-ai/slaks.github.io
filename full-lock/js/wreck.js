@@ -40,11 +40,24 @@ function regions(view, F) {
   return F.reg = R;
 }
 
+// How far every knot of the grid has moved along with the skeleton, and how hard the metal round it has been worked.
+export class Shifts {
+  constructor(F, H) { this.F = F; const G = (this.G = gridOf(F, H)); this.shift = new Float32Array(G.n * 4); this.Q = new Float64Array(F.n * 3); this.dm = new Float32Array(F.n); this.worst = 0; }
+  carry(soft) {
+    const { F, G, Q, dm, shift } = this, { idx, wt, sh, K, n } = G, P0 = soft.P0, o = [0, 0, 0], X = soft.X, live = soft.on; for (let i = 0; i < F.n; i++) { const j = i * 3; if (live) { back(soft.q, X[j] - soft.t[0], X[j + 1] - soft.t[1], X[j + 2] - soft.t[2], o); Q[j] = o[0] - P0[j]; Q[j + 1] = o[1] - P0[j + 1]; Q[j + 2] = o[2] - P0[j + 2]; } else { Q[j] = soft.P[j] - P0[j]; Q[j + 1] = soft.P[j + 1] - P0[j + 1]; Q[j + 2] = soft.P[j + 2] - P0[j + 2]; } dm[i] = Math.min(1, soft.S[i] / 0.3); }
+    let top = 0; for (let g = 0; g < n; g++) { let x = 0, y = 0, z = 0, w = 0; for (let k = g * K, e = k + K; k < e; k++) { const i = idx[k], j = i * 3, f = wt[k]; x += Q[j] * f; y += Q[j + 1] * f; z += Q[j + 2] * f; w += dm[i] * sh[k]; } const q = g * 4; shift[q] = x; shift[q + 1] = y; shift[q + 2] = z; shift[q + 3] = w; if (w > top) top = w; } this.worst = top; return top;
+  }
+  // The shift at any point of the car.
+  at(x, y, z, o = [0, 0, 0, 0]) {
+    const { N, lo, cell } = this.G, S = this.shift, u = clamp((x - lo[0]) / cell[0], 0, N[0] - 1.001), v = clamp((y - lo[1]) / cell[1], 0, N[1] - 1.001), w = clamp((z - lo[2]) / cell[2], 0, N[2] - 1.001), i = u | 0, j = v | 0, k = w | 0, a = u - i, b = v - j, c = w - k; o[0] = o[1] = o[2] = o[3] = 0; for (let q = 0; q < 8; q++) { const g = (((k + (q >> 2)) * N[1] + j + ((q >> 1) & 1)) * N[0] + i + (q & 1)) * 4, f = (q & 1 ? a : 1 - a) * (q & 2 ? b : 1 - b) * (q & 4 ? c : 1 - c); o[0] += S[g] * f; o[1] += S[g + 1] * f; o[2] += S[g + 2] * f; o[3] += S[g + 3] * f; } return o;
+  }
+}
+
 // ---------- one car's damage on screen ----------
-export class Wreck {
+export class Wreck extends Shifts {
   constructor(view, F) {
-    this.view = view; this.F = F; const G = this.G = gridOf(F, view.def.H), R = this.R = regions(view, F), [a, b, c] = G.N, tex = (data, type, f) => { const t = new THREE.Data3DTexture(data, a, b, c); t.format = THREE.RGBAFormat; t.type = type; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 4; t.generateMipmaps = false; t.needsUpdate = true; void f; return t; };
-    this.shift = new Float32Array(G.n * 4); this.lat = tex(new Uint16Array(G.n * 4), THREE.HalfFloatType); this.scf = tex(new Uint8Array(G.n * 4), THREE.UnsignedByteType); this.Q = new Float64Array(F.n * 3); this.dm = new Float32Array(F.n); this.on = false; this.loose = new Map(); this.gone = 0; this.panes = [0, 0, 0, 0]; this.lit = [1, 1, 1, 1];
+    super(F, view.def.H); this.view = view; const G = this.G, R = this.R = regions(view, F), [a, b, c] = G.N, tex = (data, type, f) => { const t = new THREE.Data3DTexture(data, a, b, c); t.format = THREE.RGBAFormat; t.type = type; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 4; t.generateMipmaps = false; t.needsUpdate = true; void f; return t; };
+    this.lat = tex(new Uint16Array(G.n * 4), THREE.HalfFloatType); this.scf = tex(new Uint8Array(G.n * 4), THREE.UnsignedByteType); this.on = false; this.loose = new Map(); this.gone = 0; this.panes = [0, 0, 0, 0]; this.lit = [1, 1, 1, 1];
     const v = (x, y, z, w) => new THREE.Vector4(x, y, z, w), x = this.x = { uLat: { value: this.lat }, uScf: { value: this.scf }, uLo: { value: new V3(...G.lo.map((q, k) => q - G.cell[k] / 2)) }, uLs: { value: new V3(...G.cell.map((q, k) => 1 / (q * G.N[k]))) }, uRg: { value: R.rg.map((q) => v(...q)) }, uHd: { value: R.hd.map((q) => new THREE.Vector2(...q)) }, uGone: { value: 0 }, uOnly: { value: 0 }, uGz: { value: new THREE.Vector2(...R.gz) }, uPn: { value: v(0, 0, 0, 0) }, uPc: { value: [0, 1, 2, 3].map(() => new V3()) }, uLit: { value: v(1, 1, 1, 1) } };
     this.u = { ...view.skins.u, ...x }; this.mats = this.dress(this.u);
     if (!view.opt.small || F.hi) { const m = this.bay = new THREE.Mesh(F.bay ??= bay(view.def, view.pr, F), this.mats.guts); m.name = 'bay'; m.userData.shared = true; m.visible = false; view.body.add(m); }
@@ -59,16 +72,8 @@ export class Wreck {
     if (on === this.on) return; this.on = on; const skin = this.view.body.children.find((m) => m.name === 'skin'); if (on && skin) { const b = this.back = new THREE.Mesh(skin.geometry, this.mats.under); b.name = 'under'; b.scale.copy(skin.scale); b.userData.shared = true; this.view.body.add(b); } else { this.back?.removeFromParent(); this.back = null; } if (this.bay && !on) this.bay.visible = false; const { view, mats } = this, to = (m) => { if (on) { m.userData.own ??= m.material; m.material = mats[(m.name === 'core' || m.name === 'man' ? 'trim' : m.name) + (m.userData.wing ? '1' : '')] ?? m.material; if (m.customDepthMaterial) { m.userData.dep ??= m.customDepthMaterial; m.customDepthMaterial = mats.depth; } } else { if (m.userData.own) m.material = m.userData.own; if (m.userData.dep) m.customDepthMaterial = m.userData.dep; } };
     for (const m of view.body.children) if (m.isMesh && !['shade', 'bay', 'under'].includes(m.name)) to(m); for (const m of view.bolts.children) to(m);
   }
-  // Moves the grid along with the skeleton.
-  update(soft) {
-    const { F, G, Q, dm, shift } = this, { idx, wt, sh, K, n } = G, P0 = soft.P0, o = [0, 0, 0], X = soft.X, live = soft.on; for (let i = 0; i < F.n; i++) { const j = i * 3; if (live) { back(soft.q, X[j] - soft.t[0], X[j + 1] - soft.t[1], X[j + 2] - soft.t[2], o); Q[j] = o[0] - P0[j]; Q[j + 1] = o[1] - P0[j + 1]; Q[j + 2] = o[2] - P0[j + 2]; } else { Q[j] = soft.P[j] - P0[j]; Q[j + 1] = soft.P[j + 1] - P0[j + 1]; Q[j + 2] = soft.P[j + 2] - P0[j + 2]; } dm[i] = Math.min(1, soft.S[i] / 0.3); }
-    const D = this.lat.image.data; let top = 0; for (let g = 0; g < n; g++) { let x = 0, y = 0, z = 0, w = 0; for (let k = g * K, e = k + K; k < e; k++) { const i = idx[k], j = i * 3, f = wt[k]; x += Q[j] * f; y += Q[j + 1] * f; z += Q[j + 2] * f; w += dm[i] * sh[k]; } const q = g * 4; shift[q] = x; shift[q + 1] = y; shift[q + 2] = z; shift[q + 3] = w; D[q] = half(clamp(x, -9, 9)); D[q + 1] = half(clamp(y, -9, 9)); D[q + 2] = half(clamp(z, -9, 9)); D[q + 3] = half(w); if (w > top) top = w; }
-    this.lat.needsUpdate = true; this.worst = top; if (this.bay) this.bay.visible = this.on && (this.gone > 0 || top > 0.35); return top;
-  }
-  // The shift at any point of the car, as the graphics chip works it out.
-  at(x, y, z, o = [0, 0, 0, 0]) {
-    const { N, lo, cell } = this.G, S = this.shift, u = clamp((x - lo[0]) / cell[0], 0, N[0] - 1.001), v = clamp((y - lo[1]) / cell[1], 0, N[1] - 1.001), w = clamp((z - lo[2]) / cell[2], 0, N[2] - 1.001), i = u | 0, j = v | 0, k = w | 0, a = u - i, b = v - j, c = w - k; o[0] = o[1] = o[2] = o[3] = 0; for (let q = 0; q < 8; q++) { const g = (((k + (q >> 2)) * N[1] + j + ((q >> 1) & 1)) * N[0] + i + (q & 1)) * 4, f = (q & 1 ? a : 1 - a) * (q & 2 ? b : 1 - b) * (q & 4 ? c : 1 - c); o[0] += S[g] * f; o[1] += S[g + 1] * f; o[2] += S[g + 2] * f; o[3] += S[g + 3] * f; } return o;
-  }
+  // Moves the grid along with the skeleton, for the graphics chip as well.
+  update(soft) { const top = this.carry(soft), { shift: S } = this, D = this.lat.image.data; for (let q = 0; q < S.length; q += 4) { D[q] = half(clamp(S[q], -9, 9)); D[q + 1] = half(clamp(S[q + 1], -9, 9)); D[q + 2] = half(clamp(S[q + 2], -9, 9)); D[q + 3] = half(S[q + 3]); } this.lat.needsUpdate = true; if (this.bay) this.bay.visible = this.on && (this.gone > 0 || top > 0.35); return top; }
   // Scrapes the paint round a point of the unbent car.
   scrape(x, y, z, amount, r = 0.24) {
     const { N, lo, cell } = this.G, D = this.scf.image.data, a = [x, y, z].map((v, k) => Math.max(0, Math.ceil((v - r - lo[k]) / cell[k]))), b = [x, y, z].map((v, k) => Math.min(N[k] - 1, Math.floor((v + r - lo[k]) / cell[k]))); let any = false;

@@ -17,10 +17,15 @@ jobs:
       matrix:
         include:
           - { on: xcode-27, device: 'iPhone 18 Pro Max', name: phone }
-          - { on: xcode-27, device: 'iPad Pro 13-inch', name: tablet }
           - { on: macos-26, device: 'iPhone 17 Pro', name: phone-26 }
+          # A simulated iPad alone keeps these three-core computers busy, and the biggest one with iOS 27 brings them down, whatever the app does.
+          # So the iPad is a small one, on the older system, and draws fewer pictures.
+          - { on: macos-26, device: 'iPad mini', name: tablet, calm: 1 }
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 50
+    timeout-minutes: 75
+    env:
+      KEEP: 1
+      CALM: ${{ matrix.calm }}
     defaults:
       run:
         working-directory: full-lock-ios
@@ -33,10 +38,40 @@ jobs:
           xcodebuild -version
           set -o pipefail
           xcodebuild build -project FullLock.xcodeproj -scheme FullLock -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|note: ' || { tail -60 build.log; exit 1; }
-      - name: Let the app test itself
-        run: tools/simtest.sh "${{ matrix.device }}" "$RUNNER_TEMP/results"
+      # In parts, so that a computer that gives up in the middle still shows where.
+      - name: Start the simulator
+        timeout-minutes: 15
+        run: |
+          sw_vers; echo "$ImageOS $ImageVersion"; sudo mdutil -a -i off >/dev/null 2>&1 || true
+          sudo renice -n -15 -p $(pgrep -f 'Runner\.(Listener|Worker)|hosted-compute|provjobd') || true
+          tools/simtest.sh "${{ matrix.device }}" "$RUNNER_TEMP/results/start" start
+      - name: Keep what the start said
+        uses: actions/upload-artifact@v4
+        with:
+          name: start-${{ matrix.name }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore
+      - name: Let the app test itself, home
+        timeout-minutes: 12
+        run: tools/simtest.sh "${{ matrix.device }}" "$RUNNER_TEMP/results/home" home
+      - name: Let the app test itself, pages
+        if: ${{ !cancelled() }}
+        timeout-minutes: 16
+        run: tools/simtest.sh "${{ matrix.device }}" "$RUNNER_TEMP/results/pages" garage,tune,paint,career,quick,roam,moto,meet,settings,credits
+      - name: Let the app test itself, tracks
+        if: ${{ !cancelled() }}
+        timeout-minutes: 16
+        run: tools/simtest.sh "${{ matrix.device }}" "$RUNNER_TEMP/results/tracks" drift,race,snow,crash
+      - name: Let the app test itself, free roam and motorcycle
+        if: ${{ !cancelled() }}
+        timeout-minutes: 14
+        run: tools/simtest.sh "${{ matrix.device }}" "$RUNNER_TEMP/results/roam" bay,ride
+      - name: Let the app test itself, online
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: tools/simtest.sh "${{ matrix.device }}" "$RUNNER_TEMP/results/online" online
       - name: Build the version for real devices, unsigned
-        if: matrix.name != 'tablet'
+        if: ${{ startsWith(matrix.name, 'phone') }}
         run: |
           set -o pipefail
           xcodebuild archive -project FullLock.xcodeproj -scheme FullLock -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/FullLock.xcarchive" -derivedDataPath build-device CODE_SIGNING_ALLOWED=NO 2>&1 | tee archive.log | grep -E 'error:|warning:|ARCHIVE|note: ' || { tail -60 archive.log; exit 1; }

@@ -1,9 +1,10 @@
-// Everyday traffic in the open world: the vehicles as you see them, what happens when one is hit, and parked cars. How they drive is in lanes.js.
+// Everyday traffic in the open world: the vehicles as you see them, what happens when one is hit, and parked cars. How they drive is in lanes.js, how they bend in hulk.js.
 import * as THREE from '../vendor/three.module.min.js';
 import { MeshoptDecoder as D } from '../vendor/meshopt_decoder.js';
 import { Lanes, Flow } from './lanes.js';
 import { Ground } from './ground.js';
-import { Car, G, collide } from './physics.js';
+import { Car, DT, G, collide } from './physics.js';
+import { Hulk, ready, shape } from './hulk.js';
 import { picture } from './look.js';
 import { canvas, texture } from './world.js';
 import { clamp, damp, lerp, mesh, rng, smooth, wrapPi } from './util.js';
@@ -26,19 +27,19 @@ async function files() {
 }
 export const trafficArt = () => (art ??= files().catch((e) => { art = null; throw e; }));
 
-const HEAD = 'attribute vec4 aN, aC, iS, iP, iL; attribute vec3 iC; attribute vec2 aT; uniform vec4 uAx; varying vec2 vT; varying vec4 vC; varying vec3 vI, vG; varying vec2 vS; flat varying float vK; varying float vAo;\n';
+const HEAD = 'attribute vec4 aN, aC, iS, iP, iL; attribute vec3 iC; attribute vec2 aT; attribute float aB; uniform vec4 uAx; varying float vB; varying vec3 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vI, vG; varying vec2 vS; flat varying float vK; varying float vAo;\n';
 // Wheels turn and steer; the body leans over them. The last number of a vertex tells what it is made of (0 solid, 1 paint, 2 glass, 3 metal, 4 and 5 lamps) and whether it is part of a front or rear wheel.
 const SHAPE = (k) => `float ck = floor(aC.w*255. + .5), wh = floor(ck/8.); vec3 P0 = position.xyz/${k.toFixed(1)}, N0 = aN.xyz*2. - 1.;
  if (wh > .5) { vec2 c = vec2(uAx.z, wh < 1.5 ? uAx.x : uAx.y), q = P0.yz - c, m = N0.yz; float s = sin(iS.x), t = cos(iS.x); P0.yz = vec2(q.x*t - q.y*s, q.x*s + q.y*t) + c; N0.yz = vec2(m.x*t - m.y*s, m.x*s + m.y*t);
   if (wh < 1.5) { vec2 h = vec2(sign(P0.x)*uAx.w, c.y), g = P0.xz - h, l = N0.xz; s = sin(iS.y); t = cos(iS.y); P0.xz = vec2(g.x*t + g.y*s, g.y*t - g.x*s) + h; N0.xz = vec2(l.x*t + l.y*s, l.y*t - l.x*s); } } else P0.y += P0.z*iP.x + P0.x*iP.y;\n`;
-const FRAG = 'uniform sampler2D uTex; uniform float uLit; varying vec2 vT; varying vec4 vC; varying vec3 vI, vG; varying vec2 vS; flat varying float vK; varying float vAo;\n';
+const FRAG = 'uniform sampler2D uTex; uniform float uLit; varying float vB; varying vec3 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vI, vG; varying vec2 vS; flat varying float vK; varying float vAo;\n';
 function skin(t, A, tex, lit) {
   const m = new THREE.MeshStandardMaterial(), u = { uAx: { value: new THREE.Vector4(t.zf, t.zr, t.r, t.xw) }, uTex: { value: tex }, uLit: { value: lit } };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <beginnormal_vertex>', SHAPE(A.scale) + 'vec3 objectNormal = N0;').replace('#include <begin_vertex>', 'vec3 transformed = P0; vT = aT; vC = aC; vI = iC; vG = iL.rgb; vS = iS.zw; vK = ck - wh*8.; vAo = aN.w*aN.w;');
+    Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <beginnormal_vertex>', SHAPE(A.scale) + 'vec3 objectNormal = N0;').replace('#include <begin_vertex>', 'vec3 transformed = P0; vT = aT; vC = aC; vI = iC; vG = iL.rgb; vS = iS.zw; vK = ck - wh*8.; vAo = aN.w*aN.w; vB = aB; vQ = P0;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG)
-      .replace('#include <color_fragment>', 'vec3 tx = texture2D(uTex, vT).rgb; float gl = vK < .5 ? smoothstep(.02, .05, tx.b - tx.r) : 0.; diffuseColor.rgb = tx*pow(vC.rgb, vec3(2.2)); if (abs(vK - 1.) < .5) diffuseColor.rgb *= vI;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vK < .5 ? mix(.7, .07, gl) : vK < 1.5 ? .3 : vK < 2.5 ? .05 : vK < 3.5 ? .25 : .16;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vK < .5 ? 0. : vK < 1.5 ? .12 : vK > 2.5 && vK < 3.5 ? .85 : 0.;')
+      .replace('#include <color_fragment>', 'vec3 tx = texture2D(uTex, vT).rgb; float gl = vK < .5 ? smoothstep(.02, .05, tx.b - tx.r) : 0.; diffuseColor.rgb = tx*pow(vC.rgb, vec3(2.2)); if (abs(vK - 1.) < .5) diffuseColor.rgb *= vI; float br = vB > .5 && (gl > .5 || abs(vK - 2.) < .5) ? 1. : 0.; if (br > .5) { vec3 cq = floor(vQ*42.); float ch = fract(sin(dot(cq, vec3(12.9, 78.2, 37.7)))*43758.5), cg = fract(sin(dot(floor(vQ*7.), vec3(26.7, 41.3, 71.9)))*24634.6); diffuseColor.rgb = vB < 1.5 ? mix(diffuseColor.rgb, vec3(.27, .31, .31), step(.42 + .3*cg, ch)*(.45 + .5*ch)) : ch > .74 + .45*cg ? vec3(.3, .35, .34)*ch : vec3(.012); gl *= vB < 1.5 ? .5 : 0.; }')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = br > .5 ? .55 : vK < .5 ? mix(.7, .07, gl) : vK < 1.5 ? .3 : vK < 2.5 ? .05 : vK < 3.5 ? .25 : .16;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vK < .5 ? 0. : vK < 1.5 ? .12 : vK > 2.5 && vK < 3.5 ? .85 : 0.;')
       .replace('#include <emissivemap_fragment>', 'if (vK > 3.5) totalEmissiveRadiance += vK < 4.5 ? (tx*.7 + .3)*vS.x*vec3(2.6, 2.4, 2.1) : (tx + vec3(.3, 0., 0.))*vec3(1., .1, .06)*(vS.x*.8 + vS.y*3.4); totalEmissiveRadiance += gl*uLit*vec3(.34, .22, .11);')
       .replace('#include <aomap_fragment>', 'float up = dot(normal, (viewMatrix*vec4(0., 1., 0., 0.)).xyz); reflectedLight.indirectDiffuse += vG*diffuseColor.rgb*(.3 + .7*max(0., up))*.5; reflectedLight.indirectDiffuse *= vAo; { float dnv = saturate(dot(normal, normalize(vViewPosition))), so = clamp(pow(dnv + vAo, exp2(-16.*roughnessFactor - 1.)) - 1. + vAo, 0., 1.); reflectedLight.indirectSpecular *= so; }');
   }; m.customProgramCacheKey = () => 'traffic'; return m;
@@ -79,6 +80,12 @@ class Fleet {
     if (c.taxi && this.signs.count < 16 && d < 140) { const n = this.signs.count++, B = this.signs.instanceMatrix.array, w = n * 16, [px, py, pz] = P([0, t.H + 0.05, -0.1], 1); B.set([lx, ly, lz, 0, ux, uy, uz, 0, fx, fy, fz, 0, px, py, pz, 1], w); }
     if (d < FAR) { const blink = (c.haz || c.sig) && (clock * 1.45 + c.id * 0.37) % 1 < 0.52; for (const f of [1, -1]) { if (on) { const p = P(t.head, f); this.dot(p[0] + fx * 0.1, p[1], p[2] + fz * 0.1, 1, 0.95, 0.84, 1.35, fx, fz); } if (on || br) { const p = P(t.tail, f), v = br ? 1.3 : 0.4; this.dot(p[0] - fx * 0.1, p[1], p[2] - fz * 0.1, v, v * 0.05, v * 0.03, 0.75, -fx, -fz); } if (blink && d < 120 && (c.haz || c.sig === f)) for (const e of [1, -1]) { const p = P([t.W * 0.46, 0.62, 0], f); this.dot(p[0] + fx * e * t.L * 0.49, p[1], p[2] + fz * e * t.L * 0.49, 1.1, 0.5, 0.04, 0.55, fx * e, fz * e); } } }
   }
+  // A bent one, standing where its body is. It still has its warning lights on, if the lamps have survived.
+  hulk(o, d, clock) {
+    const { view: { group: g }, wreck: w, tilt } = o.e, { t } = o, on = !o.off2 && w.lit.some((v) => v) ? this.lit : 0; g.visible = d < FAR; if (!g.visible) return; w.iS.setXYZW(0, 0, 0, on, w.lit[2] || w.lit[3] ? 1 : 0); w.iS.needsUpdate = true; const G = o.glow; if (G) { w.iL.setXYZW(0, G[0], G[1], G[2], 0); w.iL.needsUpdate = true; } if ((tilt ?? 1) < 0.9) return; g.updateMatrix(); const e = g.matrix.elements, P = (x, y, z) => [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]];
+    if (d < 150 && this.blobs.count < 96 && Math.abs(e[13] - (o.land?.floor ?? e[13])) < 0.3) { const W = t.W + 0.75, L = t.L + 0.7, [x, y, z] = P(0, 0.02, -t.mid); this.blobs.instanceMatrix.array.set([e[0] * W, e[1] * W, e[2] * W, 0, e[4], e[5], e[6], 0, e[8] * L, e[9] * L, e[10] * L, 0, x, y, z, 1], this.blobs.count++ * 16); }
+    if (o.haz && d < 120 && (clock * 1.45 + o.id * 0.37) % 1 < 0.52) for (const f of [1, -1]) for (const k of [1, -1]) if (w.lit[(k > 0 ? 0 : 2) + (f > 0 ? 0 : 1)]) { const p = P(t.W * 0.46 * f, 0.62, t.L * 0.49 * k - t.mid); this.dot(...p, 1.1, 0.5, 0.04, 0.55, e[8] * k, e[10] * k); }
+  }
   end() {
     for (const S of this.sets) for (const b of S) { b.m.visible = b.m.count > 0; if (!b.m.count) continue; for (const a of [b.m.instanceMatrix, ...Object.values(b.I)]) { a.clearUpdateRanges(); a.addUpdateRange(0, b.m.count * a.itemSize); a.needsUpdate = true; } } for (const o of [this.blobs, this.beams, this.signs, this.pools]) if (o) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; }
     const g = this.dots.geometry; g.setDrawRange(0, this.nd); this.dots.visible = this.nd > 0; for (const a of Object.values(g.attributes)) a.needsUpdate = true;
@@ -87,9 +94,9 @@ class Fleet {
 }
 
 // ---------- being hit ----------
-// A vehicle that is no longer driving but sliding: tyres, brakes and whatever ran into it.
+// A vehicle that is no longer driving but sliding: tyres, brakes and whatever ran into it. Hit really hard it becomes a soft body, see crash.js.
 class Body {
-  constructor(t) { this.d = { kg: t.kg, L: t.L, W: t.W, WB: t.WB, FO: t.FO }; this.I = t.kg * (t.L * t.L + t.W * t.W) / 12; this.J = this.I / t.kg; Object.assign(this, { x: 0, z: 0, psi: 0, vx: 0, vy: 0, r: 0, hit: 0, hitX: 0, hitZ: 0, touch: 0, surf: 1, heave: 0, slope: 0, bank: 0, off: false, mud: 0 }); }
+  constructor(t) { this.d = { kg: t.kg, L: t.L, W: t.W, WB: t.WB, FO: t.FO, bal: t.kg > 3000 ? 0.5 : 0.59, stiff: 0.25 }; this.in = { steer: 0, gas: 0, brake: 1, hand: 1, nos: 0 }; this.pitch = this.roll = 0; this.I = t.kg * (t.L * t.L + t.W * t.W) / 12; this.J = this.I / t.kg; Object.assign(this, { x: 0, z: 0, psi: 0, vx: 0, vy: 0, r: 0, hit: 0, hitX: 0, hitZ: 0, touch: 0, surf: 1, heave: 0, slope: 0, bank: 0, off: false, mud: 0 }); }
   get speed() { return Math.hypot(this.vx, this.vy); }
   // A bump: the driver has a foot on the brake, the tyres fight every slide.
   step(dt) {
@@ -98,9 +105,15 @@ class Body {
 }
 for (const k of ['wx', 'wz']) Object.defineProperty(Body.prototype, k, Object.getOwnPropertyDescriptor(Car.prototype, k)); Body.prototype.setWorldVel = Car.prototype.setWorldVel; Body.prototype.impulse = Car.prototype.impulse;
 
+// The part a vehicle of the traffic plays for the crash physics. B: how it moves, fleet: where its looks come from.
+function actor(o, B, fleet) {
+  const S = shape(o.t, fleet.A.scale), b = fleet.by.get(o.t)[0].m, group = new THREE.Group(), view = { ...S, S, group, body: group, opt: {}, bent: null, tint: o.tint ?? lin('#ffffff'), mat: b.material, depth: b.customDepthMaterial ?? null, scale: fleet.A.scale, spin: 0, steer: 0 };
+  return { o, id: o.t.id, name: '', def: S.def, car: B, view, land: o.land, q: o.land.q, setup: { stance: { height: 0, offset: 0 }, livery: { colors: [`#${view.tint.getHexString()}`] } }, hulk: (v, F) => { v.spin = o.spin % (Math.PI * 2); v.steer = o.steer ?? 0; fleet.g.add(group); return new Hulk(v, F); } };
+}
+
 // ---------- the streets ----------
 export class Traffic {
-  static async make(s) { try { return new Traffic(s, await trafficArt()); } catch (e) { console.warn('no traffic', e); return null; } }
+  static async make(s) { try { const A = await trafficArt(); if (s.crash) await ready(A); return s.gone ? null : new Traffic(s, A); } catch (e) { console.warn('no traffic', e); return null; } }
   constructor(s, A) {
     this.s = s; this.map = s.map; if (made?.map !== s.map) made = new Lanes(s.map); this.L = made; this.flow = new Flow(made); this.fleet = new Fleet(A, s.world, s.app.q.world); s.scene.add(this.fleet.g); this.types = Object.fromEntries(A.list.map((t) => [t.id, t])); this.parked = []; this.off = false; this.wait = 0; this.clock = 0; this.toots = new Map(); this.k = 0; this.map.time ??= 0; this.park(); this.restart();
   }
@@ -113,7 +126,9 @@ export class Traffic {
   *all() { yield* this.flow.cars; yield* this.parked; }
 
   // ---------- coming and going ----------
-  drop(c) { this.flow.drop(c); this.horn(c, false); if (c.cop) { c.cop.f = null; c.cop = null; } }
+  drop(c) { this.flow.drop(c); this.horn(c, false); if (c.e) this.junk(c); if (c.cop) { c.cop.f = null; c.cop = null; } }
+  // Takes the soft body of a vehicle away, and with it the bent copy.
+  junk(o) { const e = o.e; o.e = null; if (e.soft) this.s.crash?.forget(e); e.view.group.removeFromParent(); }
   // Everyone away, then new people all round.
   restart() { for (const c of [...this.flow.cars]) this.drop(c); this.fill(true); }
   // For a street race the roads are closed.
@@ -141,26 +156,36 @@ export class Traffic {
     const n = this.count, w = this.want; if (n > w) { const o = this.flow.cars.find((o) => !o.cop && !this.seen(o.x, o.y, o.z)); if (o) this.drop(o); } else if (n < w) for (let i = 0; i < 5 && this.count < w; i++) this.spawn(false);
   }
 
+  // ---------- crash physics ----------
+  get wrecked() { const L = []; for (const o of this.flow.cars) if (o.e?.soft) L.push(o.e); return L; }
+  around(near, put) { for (const o of this.all()) if (!o.cop && !o.e?.soft?.on && near(o)) put(this.body(o), o.y, o.t.H * 0.92, o); }
+  // A car against a vehicle that may bend. e: the car, or a vehicle that has come loose. Gives how hard they touched.
+  meet(e, o) {
+    const { s } = this, B = this.body(o), c = e.car, R = (c.d.L + o.t.L) / 2 + 1.6; if ((c.x - B.x) ** 2 + (c.z - B.z) ** 2 > R * R) return 0; const v = Math.hypot(c.wx - B.wx, c.wz - B.wz); if (o.e?.soft?.on) return s.clash(e, o.e);
+    if (!o.e) { o.land ??= new Ground(this.map, B); o.e = actor(o, B, this.fleet); } if (!o.loose) o.land.trace(0, o.y + 0.02, (o.sl ?? 0) * (o.v ?? 0), true, 1); const h = s.clash(e, o.e); if (o.e.soft?.on && !o.loose) { this.loosen(o, v); o.stun = 9; return v; } return h;
+  }
+
   // ---------- simulation ----------
   tick(dt) {
     const { s, flow } = this, me = s.me, c = me.car; this.clock += dt; this.map.time += dt; const T = this.things ??= []; T.length = 0; const add = (e, k) => { const o = (e._t ??= { L: k.d.L, W: k.d.W }); o.x = k.x; o.z = k.z; o.psi = k.psi; o.y = e.land.y; o.wx = k.wx; o.wz = k.wz; o.me = e.me; T.push(o); }; add(me, c); for (const o of s.others) if (!o.away && !o.rail) add(o, o.car);
     flow.step(dt, T, this.map.time); const R = [me, ...s.others.filter((o) => !o.away && !o.rail)]; for (const o of flow.cars) if (o.loose) this.slide(o, dt);
     for (const e of R) for (const o of this.near(e.car)) if (Math.abs(o.y - e.land.y) < 1.8) this.touch(e, o, dt);
-    if ((this.k++ & 3) === 0) for (const a of flow.cars) if (a.loose && a.body.speed > 0.5) for (const b of this.near(a.body)) if (b !== a && Math.abs(a.y - b.y) < 1.8) { const B = this.body(b), h = collide(a.body, B); if (h > 0.5) this.loosen(b, h); }
+    if ((this.k++ & 3) === 0) for (const a of flow.cars) if (a.loose && a.body.speed > 0.5) for (const b of this.near(a.body)) if (b !== a && Math.abs(a.y - b.y) < 1.8) { let h; if (s.crash) { if (!a.e) a.e = actor(a, a.body, this.fleet); h = this.meet(a.e, b); } else h = collide(a.body, this.body(b)); if (h > 0.5) this.loosen(b, h); }
   }
   *near(c) { for (const o of this.flow.cars) { if (o.cop) continue; const r = 4 + o.t.L / 2; if ((o.x - c.x) ** 2 + (o.z - c.z) ** 2 < r * r) yield o; } for (const o of this.parked) if ((o.x - c.x) ** 2 + (o.z - c.z) ** 2 < 36) yield o; }
   body(o) { const B = (o.body ??= new Body(o.t)); if (!o.loose) { B.x = o.x; B.z = o.z; B.psi = o.psi; B.r = 0; B.setWorldVel(Math.sin(o.psi) * (o.v ?? 0), Math.cos(o.psi) * (o.v ?? 0)); B.hit = 0; } return B; }
   // The car e against one vehicle: knocked away, or missed by a hair.
   touch(e, o, dt) {
-    const c = e.car, B = this.body(o), h = collide(c, B); if (h > 0) { o.near = null; o.cold = 4; if (h > 0.35 || o.loose) this.loosen(o, h); if (e.me && h > 2.5) { o.toot = 1; this.s.police?.saw('crash', o, h); } return; } if (!e.me || o.loose || o.parked) return; if (o.cold > 0) { o.cold -= dt; return; }
+    const c = e.car, B = this.body(o), h = this.s.crash && !e.def.bike ? this.meet(e, o) : collide(c, B); if (h > 0) { o.near = null; o.cold = 4; if (h > 0.35 || o.loose) this.loosen(o, h); if (e.me && h > 2.5) { o.toot = 1; this.s.police?.saw('crash', o, h); } return; } if (!e.me || o.loose || o.parked) return; if (o.cold > 0) { o.cold -= dt; return; }
     const s = Math.sin(o.psi), k = Math.cos(o.psi), dx = c.x - o.x, dz = c.z - o.z, f = dx * s + dz * k, l = dx * k - dz * s, t = c.psi - o.psi, hw = Math.abs(Math.cos(t)) * c.d.W / 2 + Math.abs(Math.sin(t)) * c.d.L / 2, side = Math.abs(l) - o.t.W / 2 - hw, along = Math.abs(f) < (o.t.L + c.d.L) / 2; const rel = Math.hypot(c.wx - s * o.v, c.wz - k * o.v);
     if (along && side < 1) { o.near = Math.min(o.near ?? 9, side); o.fast = Math.max(o.fast ?? 0, rel); } else if (o.near != null) { if (c.speed > 14 && o.fast > 8) { const p = clamp(1 - o.near, 0, 1); this.s.score.say('near', Math.round((60 + 120 * p + c.speed * 2) / 10) * 10); this.s.app.snd.whoosh?.(0.5, clamp(-l * 0.4, -0.8, 0.8)); if (Math.random() < 0.45) o.toot = 1; this.s.police?.saw('near', o, c.speed); } o.near = null; o.fast = 0; o.cold = 3; }
   }
+  // Out of the driver's hands from now on, moving with the push it has just been given.
   loosen(o, h) {
-    if (o.loose) { o.stun = Math.max(o.stun, h); o.calm = 0; return; } const B = this.body(o); if (o.parked) { this.parked.splice(this.parked.indexOf(o), 1); this.flow.cars.push(o); o.parked = 0; o.v = 0; } o.loose = true; o.land = new Ground(this.map, B); o.land.drop(o.y); o.age = 0; o.calm = 0; o.stun = h; o.T0 = !!o.T; if (h > 1.5) { o.haz = 1; o.off2 = 0; } if (h > 3.5) o.toot = 1;
+    if (o.loose) { o.stun = Math.max(o.stun, h); o.calm = 0; return; } const B = o.body ?? this.body(o); if (o.parked) { this.parked.splice(this.parked.indexOf(o), 1); this.flow.cars.push(o); o.parked = 0; o.v = 0; } o.loose = true; o.land ??= new Ground(this.map, B); if (!o.e?.soft?.on) o.land.drop(o.y); o.age = 0; o.calm = 0; o.stun = h; o.T0 = !!o.T; if (h > 1.5) { o.haz = 1; o.off2 = 0; } if (h > 3.5) o.toot = 1;
   }
   slide(o, dt) {
-    const B = o.body; o.age += dt; if (o.calm < 2) { B.step(dt); o.land.step(dt, false, this.s.wetGrip ?? 1); if (this.near1(o)) o.land.solid(); } o.x = B.x; o.z = B.z; o.psi = B.psi; o.y = o.land.q.y; o.sl = o.land.a; o.bank = o.land.b; o.v = 0; o.brake = 1; o.spin += B.vx * dt / o.t.r; o.calm = B.speed < 0.2 ? o.calm + dt : 0; if (o.calm > 1.6 && o.calm < 1.7 + dt && o.stun < 7 && o.w && !o.T0) this.rejoin(o);
+    const B = o.body, E = o.e; o.age += dt; B.hit = 0; if (E?.lies) return; if (E?.soft?.on) { this.s.trace(E, this.s.wetGrip ?? 1); o.x = B.x; o.z = B.z; o.psi = B.psi; o.y = o.land.y; o.sl = o.bank = o.v = o.calm = 0; o.brake = 1; return; } B.px = B.x; B.pz = B.z; B.ppsi = B.psi; if (o.calm < 2) { B.step(dt); o.land.step(dt, false, this.s.wetGrip ?? 1); if (this.near1(o)) o.land.solid(); } o.x = B.x; o.z = B.z; o.psi = B.psi; o.y = o.land.q.y; o.sl = o.land.a; o.bank = o.land.b; o.v = 0; o.brake = 1; o.spin += B.vx * dt / o.t.r; o.calm = B.speed < 0.2 ? o.calm + dt : 0; if (o.calm > 1.6 && o.calm < 1.7 + dt && o.stun < 7 && o.w && !o.T0 && !E?.soft) this.rejoin(o);
   }
   near1(o) { return o.body.speed > 0.05; }
   // A light bump is forgotten: straighten up and drive on.
@@ -176,7 +201,12 @@ export class Traffic {
       if (o.cop) continue;
       const d = Math.hypot(o.x - P.x, o.z - P.z); if (d > FAR + 20) continue; if (W.night && ((o.g1 = (o.g1 ?? Math.random() * 0.2) - dt) < 0 || !o.glow)) { o.g1 = 0.12 + d * 0.002; o.want = W.glow(o.x, o.y + 1, o.z) ?? [0, 0, 0]; o.glow ??= [...o.want]; } if (o.want) for (let i = 0; i < 3; i++) o.glow[i] = damp(o.glow[i], o.want[i], 9, dt);
       const a = o.parked ? 0 : o.loose ? 0 : clamp(o.a ?? 0, -6, 3); if (dt) { o.pitch = damp(o.pitch ?? 0, a * -0.0045, 5, dt); const lat = o.loose || o.parked ? 0 : clamp(o.v * o.v * Math.tan(o.steer) / o.t.WB, -5, 5); o.roll = damp(o.roll ?? 0, lat * 0.009, 5, dt); }
-      const wx = o.loose ? o.body.wx : Math.sin(o.psi) * (o.v ?? 0), wz = o.loose ? o.body.wz : Math.cos(o.psi) * (o.v ?? 0); F.put(o, o.x - wx * back, o.y - (o.sl ?? 0) * (o.v ?? 0) * back, o.z - wz * back, d, this.clock); n++; } s.police?.draw(F); F.end(); this.shown = n;
+      const wx = o.loose ? o.body.wx : Math.sin(o.psi) * (o.v ?? 0), wz = o.loose ? o.body.wz : Math.cos(o.psi) * (o.v ?? 0); if (o.e?.soft) { this.stand(o, s.acc / DT, dt); F.hulk(o, d, this.clock); n++; continue; } F.put(o, o.x - wx * back, o.y - (o.sl ?? 0) * (o.v ?? 0) * back, o.z - wz * back, d, this.clock); n++; } s.police?.draw(F); F.end(); this.shown = n;
+  }
+  // Puts the bent copy where its body is: in the hands of the crash physics, left lying, or sliding on its wheels.
+  stand(o, k) {
+    const { e } = o, C = this.s.crash, g = e.view.group; if (e.soft.on) { C.place(e, k); return; } if (e.lies) { g.position.set(e.lies.t[0], e.lies.y, e.lies.t[2]); g.quaternion.set(...e.lies.q); return; }
+    const M = (this.m1 ??= new THREE.Matrix4()), Q = (this.q1 ??= new THREE.Quaternion()), E = (this.e1 ??= new THREE.Euler()), [f, l, u] = (this.v1 ??= [0, 0, 0].map(() => new THREE.Vector3())), a = e.att; f.set(Math.sin(o.psi), o.sl ?? 0, Math.cos(o.psi)).normalize(); l.set(Math.cos(o.psi), o.bank ?? 0, -Math.sin(o.psi)).normalize(); u.crossVectors(f, l).normalize(); l.crossVectors(u, f); g.quaternion.setFromRotationMatrix(M.makeBasis(l, u, f)); g.position.set(o.x, o.y + (a?.y ?? 0), o.z); if (a) g.quaternion.multiply(Q.setFromEuler(E.set((a.p ?? 0) + o.body.pitch, 0, (a.r ?? 0) + o.body.roll))); e.tilt = u.y;
   }
   horn(o, on, gain = 1, pan = 0) { if (on === this.toots.has(o)) return; if (on) { this.toots.set(o, 0.35 + Math.random() * 0.8); this.s.app.snd.horn(o, true, { kg: o.t.kg > 3000 ? 3000 : o.t.kg + 400 }, gain, pan); } else { this.toots.delete(o); this.s.app.snd.horn?.(o, false); } }
   sounds(dt) {
@@ -184,5 +214,5 @@ export class Traffic {
     for (const o of this.flow.cars) { if (o.stuck > 3.5 && o.who?.me && !(o.cross > 0)) { o.cross = 4 + Math.random() * 5; o.toot = 1; } if (o.cross > 0) o.cross -= dt; if (!o.toot) continue; o.toot = 0; const dx = o.x - P.x, dz = o.z - P.z, d = Math.hypot(dx, dz); if (d < 90 && this.toots.size < 2) this.horn(o, true, 0.75 / (1 + d * d / 500), clamp(-(dx * rx + dz * rz) / Math.max(4, d), -0.8, 0.8)); }
   }
   hush() { for (const o of [...this.toots.keys()]) this.horn(o, false); }
-  dispose() { this.hush(); this.fleet.dispose(); }
+  dispose() { this.hush(); for (const o of this.all()) if (o.e) this.junk(o); this.fleet.dispose(); }
 }

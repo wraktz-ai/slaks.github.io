@@ -4,42 +4,45 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { DT, boxOf, collide, hitBlock, overlap } from './physics.js';
 import { frame } from './frame.js';
-import { G, Pair, Soft, advance, bounds, part, turn } from './soft.js';
+import { G, Pair, Soft, WAKE, advance, bounds, part, turn } from './soft.js';
 import { BONNET, BOOT, DOOR_L, DOOR_R, FRONT, MIRROR_L, MIRROR_R, REAR, WING, Wreck } from './wreck.js';
 import { WHEEL_SCALE } from './carmesh.js';
 import { Scrap } from './scrap.js';
 import { clamp, damp, lerp, smooth, wrapPi } from './util.js';
 
-const R = Math.random, GLASS = ['#cfe3e2', '#e8f4f2', '#a9c4c2'], DARK = ['#17181a', '#26282b', '#0d0e0f', '#3a3c40'], METAL = ['#8d9196', '#b9bdc2', '#5b5e63'], WAKE = 2.1;
+const R = Math.random, GLASS = ['#cfe3e2', '#e8f4f2', '#a9c4c2'], DARK = ['#17181a', '#26282b', '#0d0e0f', '#3a3c40'], METAL = ['#8d9196', '#b9bdc2', '#5b5e63'];
 export const LEVELS = ['off', 'light', 'full'];
 
 export class Crash {
   // level: 1 dents the car but leaves it driving as before, 2 is the whole truth. most: how many cars may be soft at once.
   constructor(ses, solid, { level = 2, most = 4, fine = true } = {}) {
     this.ses = ses; this.solid = solid; this.level = level; this.most = most; this.fine = fine; this.cars = []; this.live = []; this.pairs = new Map(); this.t = 0; this.loud = 0; this.big = 0; this.smoke = 0;
-    this.scrap = new Scrap(ses.scene, { solid, locate: (x, z, at) => this.locate(x, z, at) }); this.boxes = [];
+    this.scrap = new Scrap(ses.scene, { solid, locate: (x, z, at, y) => this.locate(x, z, at, y) }); this.boxes = [];
   }
-  locate(x, z, at) { return this.ses.track ? this.ses.track.locate(x, z, at) : at; }
+  // Where on the lap a loose piece is. Without a lap only its height counts.
+  locate(x, z, at, y) { const T = this.ses.track; if (T?.locate) return T.locate(x, z, at); at.y = y; return at; }
 
   // ---------- getting a car ready ----------
   equip(e) {
-    if (e.soft || e.def.bike) return e.soft; const { def, view, car, setup: s } = e, F = frame(view.d, def, view.pr, this.fine && !!e.me), b = e.soft = new Soft(F, { low: s.stance.height, out: s.stance.offset, kg: car.d.kg }); e.wreck = new Wreck(view, F); e.loose = new Map(); e.up = (def.drop ?? 0) + s.stance.height; e.calm = 0; e.pose = null; e.att = null; e.heat = 0; e.age = 0;
+    if (e.soft || e.def.bike) return e.soft; const { def, view, car, setup: s } = e, F = frame(view.d, def, view.pr, this.fine && !!e.me), b = e.soft = new Soft(F, { low: s.stance.height, out: s.stance.offset, kg: car.d.kg }); e.wreck = e.hulk ? e.hulk(view, F) : new Wreck(view, F); e.loose = new Map(); e.up = (def.drop ?? 0) + s.stance.height; e.calm = 0; e.pose = null; e.att = null; e.heat = 0; e.age = 0;
     b.hub.forEach((w, k) => { const f = k < 2 ? car.d.bal : 1 - car.d.bal, m = b.kg * f / 2, st = lerp(1.75, 2.5, car.d.stiff); w.N0 = m * G; w.ks = m * (2 * Math.PI * st) ** 2; w.cs = 0.9 * Math.sqrt(w.ks * m); }); this.cars.push(e); return b;
   }
   forget(e) { this.sleep(e); const i = this.cars.indexOf(e); if (i >= 0) this.cars.splice(i, 1); for (const p of e.loose?.values() ?? []) p.free(); e.wreck?.dispose(); e.soft = e.wreck = e.loose = null; }
   sleep(e) { if (!e.soft) return; e.soft.on = false; const i = this.live.indexOf(e); if (i >= 0) this.live.splice(i, 1); for (const [k, p] of this.pairs) if (p.a === e || p.b === e) this.pairs.delete(k); }
   // As good as new.
   mend(e) {
-    if (!e.soft) return; const was = e.soft.on; this.sleep(e); for (const p of e.loose.values()) p.free(); e.loose.clear(); e.soft.mend(); e.wreck.mend(); e.pose = e.att = null; e.heat = e.age = 0; e.hurtT = 0; e.car.hurt = null; e.car.crush = null; e.view.bent = null; e.lights = null; e.steam = 0; e.dead = false; e.tilt = 1; e.glow?.kill?.(); this.ses.dimmed?.(e, -1); void was;
+    if (!e.soft) return; const was = e.soft.on; this.sleep(e); for (const p of e.loose.values()) p.free(); e.loose.clear(); e.soft.mend(); e.wreck.mend(); e.pose = e.att = null; e.heat = e.age = 0; e.hurtT = 0; e.car.hurt = null; e.car.crush = null; e.view.bent = null; e.lights = null; e.steam = 0; e.dead = false; e.tilt = 1; e.lies = null; e.glow?.kill?.(); this.ses.dimmed?.(e, -1); void was;
   }
   get busy() { return this.live.length > 0; }
 
   // ---------- into the soft state ----------
+  // Makes room for one more by taking out a wreck that lies still anyway. It stays as it is, and wakes again when something hits it.
+  room() { const e = this.live.find((e) => e.froze && !e.me); if (!e) return false; const s = e.soft; s.store(); e.lies = { y: e.pose.p1[1], q: [...s.q], t: [...s.t] }; this.sleep(e); e.pose = null; return true; }
   wake(e) {
-    if (!this.level || !e || e.def.bike) return false; const s = this.equip(e); if (s.on) return true; if (this.live.length >= this.most && !e.me) return false; const c = e.car, q = e.q, along = Math.atan2(q.tx, q.tz), cs = Math.cos(c.psi - along), sn = Math.sin(c.psi - along);
+    if (!this.level || !e || e.def.bike) return false; const s = this.equip(e); if (s.on) return true; if (this.live.length >= this.most && !e.me && !this.room()) return false; const c = e.car, q = e.q, along = Math.atan2(q.tx, q.tz), cs = Math.cos(c.psi - along), sn = Math.sin(c.psi - along);
     // the same stance the picture has now
-    const E = this._e ??= new THREE.Euler(), qa = this._a ??= new THREE.Quaternion(), qb = this._b ??= new THREE.Quaternion(), a = e.att; E.set(-Math.atan(q.slope * cs), c.psi, Math.atan(q.slope * sn), 'YXZ'); qa.setFromEuler(E); E.set(c.pitch + (a?.p ?? 0), 0, c.roll + (a?.r ?? 0), 'XYZ'); qb.setFromEuler(E); const al = (c.x - q.x) * q.tx + (c.z - q.z) * q.tz, y = q.y + q.slope * al + (a?.y ?? 0), o = turn([qa.x, qa.y, qa.z, qa.w], 0, -e.up, 0), k = qa.multiply(qb), v = [c.wx, (c.wx * q.tx + c.wz * q.tz) * q.slope, c.wz];
-    s.wake([c.x + o[0], y + o[1], c.z + o[2]], [k.x, k.y, k.z, k.w], v, [0, c.r, 0]); s.on = true; s.motion(); e.wreck.show(true); this.live.push(e); e.calm = e.age = e.idle = 0; e.froze = false; e.vPrev = [...s.v]; e.crashV = Math.hypot(v[0], v[2]); e.pose = { p0: [c.x, y, c.z], q0: [...s.q], p1: [c.x, y, c.z], q1: [...s.q] }; e.pose.q0 = [...s.q]; return true;
+    const E = this._e ??= new THREE.Euler(), qa = this._a ??= new THREE.Quaternion(), qb = this._b ??= new THREE.Quaternion(), a = e.att; E.set(-Math.atan(q.slope * cs), c.psi, Math.atan(q.slope * sn), 'YXZ'); qa.setFromEuler(E); E.set(c.pitch + (a?.p ?? 0), 0, c.roll + (a?.r ?? 0), 'XYZ'); qb.setFromEuler(E); const al = (c.x - q.x) * q.tx + (c.z - q.z) * q.tz, y = q.y + q.slope * al + (a?.y ?? 0), o = turn([qa.x, qa.y, qa.z, qa.w], 0, -e.up, 0), k = qa.multiply(qb), v = [c.wx, e.land ? e.land.vh : (c.wx * q.tx + c.wz * q.tz) * q.slope, c.wz], L = e.lies;
+    if (L) { s.wake(L.t, L.q, v, [0, c.r, 0]); e.lies = null; } else s.wake([c.x + o[0], y + o[1], c.z + o[2]], [k.x, k.y, k.z, k.w], v, [0, c.r, 0]); s.on = true; s.motion(); e.wreck.show(true); this.live.push(e); e.calm = e.age = e.idle = 0; e.froze = false; e.vPrev = [...s.v]; e.crashV = Math.hypot(v[0], v[2]); const p = L ? [c.x, L.y, c.z] : [c.x, y, c.z]; e.pose = { p0: [...p], q0: [...s.q], p1: p, q1: [...s.q] }; return true;
   }
   // ---------- first contact ----------
   // Stands in for Car.walls: light touches stay as they were, hard ones wake the soft body.
@@ -50,13 +53,13 @@ export class Crash {
   }
   // Two cars that may touch.
   meet(a, b) {
-    const A = a.car, B = b.car, sa = a.soft?.on, sb = b.soft?.on, dx = B.x - A.x, dz = B.z - A.z; if (dx * dx + dz * dz > 46) return; if (sa && sb) return;
-    if (sa || sb) { const hot = sa ? a : b, cold = sa ? b : a, bx = hot.soft.box, k = boxOf(cold.car); if (!bx) return; const r = Math.hypot(k.hl, k.hw) + 0.1; if (k.cx + r < bx[0] || k.cx - r > bx[3] || k.cz + r < bx[2] || k.cz - r > bx[5]) return; if (!this.near(hot.soft, k)) return; if (!this.wake(cold)) this.lean(hot, cold); return; }
+    const A = a.car, B = b.car, sa = a.soft?.on, sb = b.soft?.on, dx = B.x - A.x, dz = B.z - A.z; if (dx * dx + dz * dz > Math.max(46, ((A.d.L + B.d.L) / 2 + 1.8) ** 2)) return; if (sa && sb) return;
+    if (sa || sb) { const hot = sa ? a : b, cold = sa ? b : a, bx = hot.soft.box, k = boxOf(cold.car); if (!bx) return; const r = Math.hypot(k.hl, k.hw) + 0.1; if (k.cx + r < bx[0] || k.cx - r > bx[3] || k.cz + r < bx[2] || k.cz - r > bx[5]) return; if (!this.near(hot.soft, k, cold.q?.y ?? 0)) return; if (!this.wake(cold) && !this.solid.moves) this.lean(hot, cold); return; }
     const p = boxOf(A), q = boxOf(B), v = (A.wx - B.wx) * dx + (A.wz - B.wz) * dz, d = Math.hypot(dx, dz) || 1, cl = v / d, pad = Math.min(0.4, Math.abs(cl) * DT * 0.9 + 0.02); if (cl > WAKE * 0.8) { p.hl += pad; p.hw += pad; q.hl += pad; q.hw += pad; const o = overlap(p, q); if (o) { const rx = o.px - A.x, rz = o.pz - A.z, tx = o.px - B.x, tz = o.pz - B.z, vn = -((A.wx + A.r * rz - B.wx - B.r * tz) * o.n[0] + (A.wz - A.r * rx - B.wz + B.r * tx) * o.n[1]); if (vn > WAKE) { const both = this.wake(a) | this.wake(b); if (both && a.soft?.on && b.soft?.on) return; } } }
     if (collide(A, B)) { for (const e of [a, b]) if (e.soft) this.rub(e); }
   }
   // Is any point of the soft car inside that box, give or take a hand's breadth?
-  near(s, k, pad = 0.12) { const { X, n } = s; for (let i = 0; i < n * 3; i += 3) { if (X[i + 1] > 1.6) continue; const x = X[i] - k.cx, z = X[i + 2] - k.cz; if (Math.abs(x * k.f[0] + z * k.f[1]) < k.hl + pad && Math.abs(x * k.l[0] + z * k.l[1]) < k.hw + pad) return true; } return false; }
+  near(s, k, y = 0, pad = 0.12) { const { X, n } = s; for (let i = 0; i < n * 3; i += 3) { if (X[i + 1] > y + 1.6 || X[i + 1] < y - 1) continue; const x = X[i] - k.cx, z = X[i + 2] - k.cz; if (Math.abs(x * k.f[0] + z * k.f[1]) < k.hl + pad && Math.abs(x * k.l[0] + z * k.l[1]) < k.hw + pad) return true; } return false; }
   // No room for another soft body: the other car is a moving block for the wreck, and gets pushed in turn.
   lean(hot, cold) { hitBlock(cold.car, { ...boxOf(hot.car), hl: hot.car.d.L / 2 - 0.3 }); }
   // Things that never move, in places without a lap: a hard hit wakes the car.
@@ -79,10 +82,12 @@ export class Crash {
   }
   // Engine, brakes and tyres of a soft car: the handling model works out the forces, the hubs pass them on.
   drive(e) {
-    const { soft: s, car: c } = e, d = c.d, f = turn(s.q, 0, 0, 1), up = turn(s.q, 0, 1, 0), v = s.v, H = s.hub; if (Math.abs(f[1]) < 0.94 && up[1] > -0.2) c.psi = c.psi + wrapPi(Math.atan2(f[0], f[2]) - c.psi); c.setWorldVel(v[0], v[2]); c.r = clamp(s.w[1], -5.5, 5.5); c.slope = 0; c.guide = null; const a = c.in; if (e.dead) { a.gas = 0; a.nos = 0; }
+    if (e.hulk) { this.skid(e); return; } const { soft: s, car: c } = e, d = c.d, f = turn(s.q, 0, 0, 1), up = turn(s.q, 0, 1, 0), v = s.v, H = s.hub; if (Math.abs(f[1]) < 0.94 && up[1] > -0.2) c.psi = c.psi + wrapPi(Math.atan2(f[0], f[2]) - c.psi); c.setWorldVel(v[0], v[2]); c.r = clamp(s.w[1], -5.5, 5.5); c.slope = 0; c.guide = null; const a = c.in; if (e.dead) { a.gas = 0; a.nos = 0; }
     const x = c.x, z = c.z, psi = c.psi; c.step(DT); c.x = x; c.z = z; c.psi = psi; const h = (i) => H[i].N / H[i].N0, kf = clamp((h(0) + h(1)) / 2, 0, 1.15), kr = clamp((h(2) + h(3)) / 2, 0, 1.15), wb = d.a + d.b, Yf = (c.mz + d.b * c.fy) / wb * kf, Yr = (c.fy - (c.mz + d.b * c.fy) / wb) * kr, Xf = c.fx * 0.5 * kf, Xr = c.fx * 0.5 * kr, S = Math.sin(psi), C = Math.cos(psi), ok = up[1] > 0.45 ? 1 : 0;
     for (let i = 0; i < 4; i++) { const w = H[i], rear = i > 1, side = i % 2 ? -1 : 1, X = rear ? Xr : Xf, Y = rear ? Yr : Yf, o = rear ? H[5 - i] : H[1 - i], sh = ok * (w.N + o.N > 1 ? w.N / (w.N + o.N) : 0), fx = (S * X + C * Y) * sh, fz = (C * X - S * Y) * sh, tr = 2 * c.def.out[rear ? 1 : 0] - w.tw, lift = ok * ((Y * w.r / tr) * side + (Xf + Xr) * w.r / wb / 2 * (rear ? -1 : 1)); w.fx = fx; w.fz = fz; w.fy = -(fx * w.gx + fz * w.gz) / Math.max(0.3, w.gy) + lift; }
   }
+  // An everyday car with somebody standing on the brake: the wheels are locked and slide.
+  skid(e) { const { soft: s, car: c } = e, ok = turn(s.q, 0, 1, 0)[1] > 0.45, grip = 0.74 * (c.surf ?? 1); for (const w of s.hub) { const i = w.h, x = s.V[i], z = s.V[i + 2], v = Math.sqrt(x * x + z * z), f = ok && w.N > 0 && v > 0.02 ? Math.min(grip * w.N / v, s.kg * 0.1 / DT) : 0; w.fx = -x * f; w.fz = -z * f; w.fy = -(w.fx * w.gx + w.fz * w.gz) / Math.max(0.3, w.gy); } }
   // Takes over where the soft body has got to, and sees to what the blow did.
   sync(e) {
     const { soft: s, car: c, pose: p } = e, o = turn(s.q, 0, e.up, 0), f = turn(s.q, 0, 0, 1), up = turn(s.q, 0, 1, 0), hit = s.hit; c.px = c.x; c.pz = c.z; c.ppsi = c.psi; p.p0 = p.p1; p.q0 = p.q1; p.p1 = [s.t[0] + o[0], s.t[1] + o[1], s.t[2] + o[2]]; p.q1 = [...s.q]; c.x = p.p1[0]; c.z = p.p1[2]; if (Math.abs(f[1]) < 0.94 && up[1] > -0.2) c.psi += wrapPi(Math.atan2(f[0], f[2]) - c.psi); c.setWorldVel(s.v[0], s.v[2]); c.r = clamp(s.w[1], -5.5, 5.5); e.tilt = up[1]; e.high = p.p1[1] - e.q.y; e.age += DT;
@@ -137,7 +142,7 @@ export class Crash {
 
   // ---------- what breaks ----------
   damage(e) {
-    const { soft: s, wreck: w } = e, F = s.F, S = s.S, hard = e.jolt ?? 0; w.update(s); e.view.bent = this.stance(e); const mean = (L) => L.reduce((a, i) => a + S[i], 0) / L.length, half = (r, m) => r.filter((i) => s.P0[i * 3] * m > 0.1), C = F.C, N = F.NR; const Q = (F.sets ??= this.sets(F)), full = this.level > 1;
+    if (e.hulk) { this.batter(e); return; } const { soft: s, wreck: w } = e, F = s.F, S = s.S, hard = e.jolt ?? 0; w.update(s); e.view.bent = this.stance(e); const mean = (L) => L.reduce((a, i) => a + S[i], 0) / L.length, half = (r, m) => r.filter((i) => s.P0[i * 3] * m > 0.1), C = F.C, N = F.NR; const Q = (F.sets ??= this.sets(F)), full = this.level > 1;
     const short = (a, b) => { const X = w.Q, P = s.P0, l0 = Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]), l = Math.hypot(P[a * 3] + X[a * 3] - P[b * 3] - X[b * 3], P[a * 3 + 1] + X[a * 3 + 1] - P[b * 3 + 1] - X[b * 3 + 1], P[a * 3 + 2] + X[a * 3 + 2] - P[b * 3 + 2] - X[b * 3 + 2]); return 1 - l / l0; };
     const nose = mean(Q.nose), tail = mean(Q.tail), v = Math.hypot(...s.v);
     // lamps, bumpers
@@ -152,6 +157,14 @@ export class Crash {
     const c = F.reg?.pane ?? (F.reg.pane = this.panes(e)); const g = [mean(Q.gf), mean(Q.gr), mean(Q.gl), mean(Q.gq)]; for (let k = 0; k < 4; k++) { const amt = clamp(g[k] / (k ? 0.075 : 0.05) + (k ? smooth(1.4, 4.5, hard) * 0.45 : smooth(0.7, 2, hard) * 0.8), 0, 3), was = w.panes[k]; if (amt < 0.35 || was >= 2) continue; const [x, y, z] = c[k]; if (k === 0) { if (amt > was + 0.25) { w.crack(0, Math.min(amt * 0.9, g[0] > 0.3 ? 2 : 1.4), x + (R() - 0.5) * 0.7, y + (R() - 0.5) * 0.2, z); if (!was) this.sound('glass', 0.35, e); } } else if (amt > 0.6) { w.crack(k, e.view.see ? 2 : 1.4, x, y, z); if (e.view.see || !was) { this.spray(e, [x, y, z], k, 34); this.sound('glass', 0.8, e); } } }
     // wheels: a kick bursts the tyre, a harder one takes the wheel off
     if (full) for (let k = 0; k < 4; k++) { const h = s.hub[k], i = h.h / 3, m = e.view.bent[k].m; if (h.off) continue; if (!h.flat && (m > 0.1 && R() < 0.25 || s.J[i] > 260)) { h.flat = 0.045; this.sound('burst', 0.9, e); } if (m > 0.4 || (s.deg[i] < 5 && m > 0.2)) this.unwheel(e, k); }
+    if ((e.hurtT = (e.hurtT ?? 0) + 1) % 8 === 0) this.hurt(e);
+  }
+  // An everyday car: its lamps go out, its windows burst and its bumpers splinter, but nothing comes off it as a whole.
+  batter(e) {
+    const { soft: s, wreck: w } = e, F = s.F, S = s.S, Q = (F.sets ??= this.sets(F)), mean = (L) => L.reduce((a, i) => a + S[i], 0) / L.length, hard = e.jolt ?? 0; w.update(s);
+    for (const [k, L] of Q.lamps.entries()) if (w.lit[k] && mean(L) > 0.045) { w.lampOut(k); this.glassAt(e, L[0], 7, 0.02); }
+    for (const [k, L] of [[FRONT, Q.nose], [REAR, Q.tail], [DOOR_L, Q.left], [DOOR_R, Q.right]]) if (!e.loose.has(k) && mean(L) > 0.13) { e.loose.set(k, { off: true, free() {} }); this.crumbs(e, L, 14); this.sound('clank', 0.6, e); }
+    const at = (F.panes ??= this.panes(e)); for (const [k, L] of [Q.gf, Q.gr, Q.gl, Q.gq].entries()) if (!w.panes[k] && mean(L) / (k ? 0.075 : 0.06) + smooth(1.6, 4.5, hard) * 0.5 > 0.8) { w.crack(k); this.spray(e, at[k], k, k ? 22 : 30); this.sound('glass', 0.7, e); }
     if ((e.hurtT = (e.hurtT ?? 0) + 1) % 8 === 0) this.hurt(e);
   }
   // Which points of the skeleton tell about which part.

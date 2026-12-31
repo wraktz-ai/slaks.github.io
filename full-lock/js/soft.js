@@ -6,7 +6,7 @@
 import { DT } from './physics.js';
 import { clamp } from './util.js';
 
-export const SUB = 16, H = DT / SUB, G = 9.81;
+export const SUB = 16, H = DT / SUB, G = 9.81, WAKE = 2.1; // WAKE: a blow of this many metres a second bends metal, less than that only rubs
 const STRENGTH = 11500, STIFF = 1.25e6, SKIN = 0.02, DEEP = 0.24;
 
 // Turns the vector (x, y, z) by the quaternion q.
@@ -27,7 +27,7 @@ export class Soft {
     this.hub = F.hubs.map((h, k) => ({ h: h * 3, r: F.r[k], tw: F.tw[k], N0: 0, N: 0, gx: 0, gy: 1, gz: 0, gd: -1e9, fx: 0, fy: 0, fz: 0, on: false, lift: 0, off: false, flat: 0, roll: true }));
     this.deg0 = new Uint8Array(n); for (const [i, j] of F.B) { this.deg0[i]++; this.deg0[j]++; } this.deg = this.deg0.slice(); // struts still holding each point
     this.S = new Float32Array(n); // how far each point's struts have been bent for good
-    this.cn = 0; this.ci = new Uint16Array(n * 3); this.cp = new Float64Array(n * 12); this.co = new Uint8Array(n * 3); this.J = new Float64Array(n); this.tc = new Uint8Array(n); this.isHub = new Int8Array(n).fill(-1); F.hubs.forEach((h, k) => { this.isHub[h] = k; }); this.hit = 0; this.hitAt = [0, 0, 0]; this.floor = 0; this.push = [0, 0]; this.pushAt = 0; this.al = () => 0; this.torn = 0; this.bent = 0; this.ax = [1, 0, 0];
+    this.cn = 0; this.ci = new Uint16Array(n * 3); this.cp = new Float64Array(n * 12); this.co = new Uint8Array(n * 3); this.cg = new Uint8Array(n * 3); this.gl = []; this.J = new Float64Array(n); this.tc = new Uint8Array(n); this.isHub = new Int8Array(n).fill(-1); F.hubs.forEach((h, k) => { this.isHub[h] = k; }); this.hit = 0; this.hitAt = [0, 0, 0]; this.floor = 0; this.push = [0, 0]; this.pushAt = 0; this.al = () => 0; this.torn = 0; this.bent = 0; this.ax = [1, 0, 0];
   }
   centre() { const { core, P, m, cw } = this; let x = 0, y = 0, z = 0, s = 0, M = 0; for (let k = 0; k < core.length; k++) { const i = core[k], w = cw[k]; x += P[i] * w; y += P[i + 1] * w; z += P[i + 2] * w; s += w; M += m[i / 3]; } this.wc = s; this.mc = M; this.c0[0] = x / s; this.c0[1] = y / s; this.c0[2] = z / s; }
 
@@ -100,16 +100,22 @@ export class Soft {
   touch(i, nx, ny, nz, deep, mu) {
     const { X, V } = this, up = Math.min(0.0035 + deep * 0.05, deep * 0.3); X[i] += nx * up; X[i + 1] += ny * up; X[i + 2] += nz * up; const vn = V[i] * nx + V[i + 1] * ny + V[i + 2] * nz; if (vn >= 0) return 0; const j = -vn; let vx = V[i] + nx * j, vy = V[i + 1] + ny * j, vz = V[i + 2] + nz * j; const vt = Math.sqrt(vx * vx + vy * vy + vz * vz), f = vt > 1e-6 ? Math.max(0, 1 - mu * j / vt) : 0; V[i] = vx * f; V[i + 1] = vy * f; V[i + 2] = vz * f; return j;
   }
+  // The same against something that gives way, like a car that has no soft body: { x, z, wx, wz, r: how it moves, im, iI: one over its weight and its inertia }.
+  shove(i, nx, ny, nz, deep, o) {
+    const { X, V } = this, k = i / 3, im = this.im[k], up = Math.min(0.0035 + deep * 0.05, deep * 0.3); X[i] += nx * up; X[i + 1] += ny * up; X[i + 2] += nz * up; const rx = X[i] - o.x, rz = X[i + 2] - o.z, ux = V[i] - o.wx - o.r * rz, uy = V[i + 1], uz = V[i + 2] - o.wz + o.r * rx, vn = ux * nx + uy * ny + uz * nz; if (vn >= 0) return 0;
+    const q = rz * nx - rx * nz, w = im + o.im * (nx * nx + nz * nz) + q * q * o.iI, j = -vn / w, tx = ux - vn * nx, ty = uy - vn * ny, tz = uz - vn * nz, vt = Math.sqrt(tx * tx + ty * ty + tz * tz), f = vt > 1e-6 ? Math.min(0.3 * j, vt / w) / vt : 0, jx = nx * j - tx * f, jy = ny * j - ty * f, jz = nz * j - tz * f;
+    V[i] += jx * im; V[i + 1] += jy * im; V[i + 2] += jz * im; o.wx -= jx * o.im; o.wz -= jz * o.im; o.r -= (rz * jx - rx * jz) * o.iI; this.J[k] += j; if (-vn > o.hit) { o.hit = -vn; o.hx = X[i]; o.hz = X[i + 2]; } return -vn;
+  }
   // The solid planes each point may meet in this tick, found beforehand by solids.js. by: 1 road, 2 barrier (18 on the right), 3 land, 4 anything else.
   planes() {
-    const { X, cn, ci, cp, co, J, m, tc } = this; for (let c = 0; c < cn; c++) {
-      const i = ci[c], p = c * 4, d = X[i] * cp[p] + X[i + 1] * cp[p + 1] + X[i + 2] * cp[p + 2] - cp[p + 3]; if (d >= 0) continue; const by = co[c], j = this.touch(i, cp[p], cp[p + 1], cp[p + 2], -d, by === 1 || by === 3 ? 0.52 : 0.34), k = i / 3; tc[k] = by; if (!j) continue; J[k] += j * m[k];
+    const { X, cn, ci, cp, co, cg, J, m, tc } = this; for (let c = 0; c < cn; c++) {
+      const i = ci[c], p = c * 4, o = cg[c] ? this.gl[cg[c] - 1] : null; if (o) cp[p + 3] += H * ((o.wx + o.r * (X[i + 2] - o.z)) * cp[p] + (o.wz - o.r * (X[i] - o.x)) * cp[p + 2]); const d = X[i] * cp[p] + X[i + 1] * cp[p + 1] + X[i + 2] * cp[p + 2] - cp[p + 3]; if (d >= 0) continue; const by = co[c], j = o ? this.shove(i, cp[p], cp[p + 1], cp[p + 2], -d, o) : this.touch(i, cp[p], cp[p + 1], cp[p + 2], -d, by === 1 || by === 3 ? 0.52 : 0.34), k = i / 3; tc[k] = by; if (!j) continue; if (!o) J[k] += j * m[k];
       if (by === 2 || by === 18) { this.push[by === 2 ? 0 : 1] += j * m[k]; this.pushAt += j * m[k] * this.al(X[i], X[i + 2]); } if (by === 1 || by === 3) { if (j > this.floor) this.floor = j; } else if (j > this.hit) { this.hit = j; this.hitAt[0] = X[i]; this.hitAt[1] = X[i + 1]; this.hitAt[2] = X[i + 2]; }
     }
   }
-  plane(i, nx, ny, nz, d, by = 1) {
+  plane(i, nx, ny, nz, d, by = 1, body = null) {
     const h = this.isHub[i], c = this.cn; if (c >= this.ci.length) return; if (h >= 0) { const w = this.hub[h]; if (w.off || by === 1 || by === 3) return; const a = this.ax, s = nx * a[0] + ny * a[1] + nz * a[2]; d += w.r * Math.sqrt(Math.max(0, 1 - s * s)) + w.tw * 0.5 * Math.abs(s); }
-    this.ci[c] = i * 3; const p = c * 4; this.cp[p] = nx; this.cp[p + 1] = ny; this.cp[p + 2] = nz; this.cp[p + 3] = d; this.co[c] = by; this.cn++;
+    this.ci[c] = i * 3; const p = c * 4; this.cp[p] = nx; this.cp[p + 1] = ny; this.cp[p + 2] = nz; this.cp[p + 3] = d; this.co[c] = by; this.cg[c] = body ? this.gl.indexOf(body) + 1 || this.gl.push(body) : 0; this.cn++;
   }
   move() { const { X, V, n } = this, N = n * 3, g = G * H; for (let i = 0; i < N; i += 3) { X[i] += V[i] * H; X[i + 1] += V[i + 1] * H; X[i + 2] += V[i + 2] * H; V[i + 1] -= g; } }
 
