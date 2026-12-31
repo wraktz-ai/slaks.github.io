@@ -38,7 +38,7 @@ Names on the App Store are taken one by one. If this one is gone, App Store Conn
 > 10 motorcycles that lean, wheelie and flip off ramps, with a career of their own.
 >
 > CRASH
-> Every car is built from hundreds of points and struts that bend, buckle and tear. Bonnets fold, doors swing open, wheels come off, and a bent car drives like one. In the crash lab you pick the wall, the ramp or the cliff, set the speed, slow time down and read the damage. Rather race without it? Turn it off.
+> Every car is built from hundreds of points and struts that bend, buckle and tear. Bonnets fold, doors swing open, wheels come off, and a bent car drives like one. In free roam the traffic crumples too. In the crash lab you pick the wall, the ramp or the cliff, set the speed, slow time down and read the damage. Rather race without it? Turn it off.
 >
 > COLLECT
 > 34 cars from a light little coupé to a sixteen-cylinder monster. Win a boss race and take the keys home.

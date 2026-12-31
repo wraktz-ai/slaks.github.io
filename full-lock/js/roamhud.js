@@ -2,14 +2,14 @@
 import { h, icon, set } from './dom.js';
 import { iconBtn, stars } from './widgets.js';
 import { Calls } from './hud.js';
-import { Dash } from './dash.js';
+import { Dash, Plan } from './dash.js';
 import { MiniMap } from './roammap.js';
 import { clamp, fmt, money } from './util.js';
 
 export class RoamHud extends Calls {
   constructor(s) {
     super(); this.s = s; const app = s.app, T = (b) => { b.addEventListener('pointerdown', (e) => e.stopPropagation()); return b; }, D = (c, label, ic, on) => { const b = h('button.ib', { type: 'button', 'aria-label': label, title: label }, icon(ic)), put = (v) => (e) => { e.preventDefault(); e.stopPropagation(); if (v) try { b.setPointerCapture(e.pointerId); } catch {} b.classList.toggle('on', v); on(v); }; b.addEventListener('pointerdown', put(true)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, put(false)); b.addEventListener('contextmenu', (e) => e.preventDefault()); return b; };
-    this.el = h('div.hud.m-roam'); this.mini = new MiniMap(s); this.tl = h('div.h-tl', h('div.h-info', this.zone1 = h('span'), this.cash1 = h('span.h-best')), this.mini.el);
+    this.el = h('div.hud.m-roam'); this.mini = new MiniMap(s); this.tl = h('div.h-tl', h('div.h-info', this.zone1 = h('span'), this.cash1 = h('span.h-best')), h('div.h-mini', this.mini.el, (this.plan = new Plan(s)).el));
     this.sc = h('div.h-score', this.job = h('div.r-job', { hidden: true }, h('div', this.jt = h('b'), this.jv = h('strong')), this.js = h('span'), h('u', this.jb = h('i'))), this.copE = h('div.r-cop', { hidden: true }, this.copL = h('em', h('i'), h('i'), h('i')), this.copT = h('b'), this.copV = h('span'), h('u', this.copB = h('i'))), h('div.h-run', this.run = h('span'), this.mult = h('em')));
     this.dash = new Dash(s);
     this.res = h('div.r-res', { hidden: true }); this.white = h('div.r-flash'); this.el.append(this.white, this.tl, h('div.h-tc', this.sc), this.dash.el, this.res, ...this.calls());
@@ -34,6 +34,6 @@ export class RoamHud extends Calls {
 
   update(dt) {
     const s = this.s, c = s.me.car; this.k++; this.dash.update(c.reverse ? 'R' : s.jobs?.race && !s.jobs.race.go ? 'N' : String(c.gear + 1), Math.abs(c.vx) < 0.3 && c.speed < 0.5 ? 0 : c.kmh, true, s.me.land.air > 0.05);
-    const D = s.score, p = D?.pending ?? 0; this.sc.classList.toggle('live', p > 40); if (p > 40) { set(this.run, '+' + fmt(D.run)); set(this.mult, '×' + D.mult); } if (this.k % 2 === 0) this.mini.draw(); this.fade(dt);
+    const D = s.score, p = D?.pending ?? 0; this.sc.classList.toggle('live', p > 40); if (p > 40) { set(this.run, '+' + fmt(D.run)); set(this.mult, '×' + D.mult); } if (this.k % 2 === 0) this.mini.draw(); this.help(this.plan.update()); this.fade(dt);
   }
 }
