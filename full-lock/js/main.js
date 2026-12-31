@@ -64,7 +64,7 @@ class App {
     const wake = () => { this.snd.unlock(); this.tune(); }; for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     /*web*/const code = new URLSearchParams(location.search).get('meet'); if (code) { try { history.replaceState(history.state, '', location.pathname); } catch {} this.ui.go('meet', { code }); } this.trap(); /*app APP.ready(this); wake(); end*/for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
     document.getElementById('boot').classList.add('gone'); setTimeout(() => document.getElementById('boot').remove(), 500); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t)); this.garage();
-    /*web*/if (isSecureContext && self === top && navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').then(() => Offline.auto(), () => {});/*end*/
+    /*web*/if (isSecureContext && self === top && navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').then(() => { Offline.first(); Offline.auto(); }, () => {});/*end*/
   }
   // A newer save turned up. While the game is starting it simply loads; later it waits for the title screen.
   async adopt(d) {
