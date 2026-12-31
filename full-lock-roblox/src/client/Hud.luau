@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local TweenService = game:GetService("TweenService")
 local Util = require(Shared.Util)
 local Drag = require(Shared.Drag)
+local Outlines = require(Shared.Data.Outlines)
 local Ui = require(script.Parent.Ui)
 local new, label, C, clamp, fmt = Ui.new, Ui.label, Ui.C, Util.clamp, Util.fmt
 local floor, max, min, sin, cos, rad, abs, ceil = math.floor, math.max, math.min, math.sin, math.cos, math.rad, math.abs, math.ceil
@@ -261,21 +262,17 @@ function Hud.new(s, class: any?)
 end
 -- The course from above with a dot for every car.
 function Hud:map()
-	local t, L = self.s.track, {}
+	local t = self.s.track
 	local x0, x1, z0, z1 = 1e9, -1e9, 1e9, -1e9
 	for i = 0, t.n - 1 do
 		local x, z = t:val("X", i), t:val("Z", i)
 		x0, x1, z0, z1 = min(x0, x), max(x1, x), min(z0, z), max(z1, z)
 	end
-	local k = 0.9 / max(x1 - x0, z1 - z0)
+	local k = 0.88 / max(x1 - x0, z1 - z0) -- the same frame as in tools/outline.luau
 	self.where = function(x: number, z: number): UDim2
 		return UDim2.fromScale(0.5 + ((x0 + x1) / 2 - x) * k, 0.5 + ((z0 + z1) / 2 - z) * k)
 	end
-	local n = min(120, t.n)
-	for j = 0, n - 1 do
-		local i = floor(j / n * t.n)
-		L[j + 1] = Path2DControlPoint.new(self.where(t:val("X", i), t:val("Z", i)))
-	end
+	local L = Ui.curve(Outlines[t.def.id].p, true)
 	local f = new("Frame", { size = { 0, 92, 0, 92 }, pos = { 0, 17, 0, 62 }, Name = "Map" })
 	for _, w in { { C.bg, 6.5, 0.45, 1 }, { C.white, 2.6, 0, 2 } } do
 		local p: any = Instance.new("Path2D")

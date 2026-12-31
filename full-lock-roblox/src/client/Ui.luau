@@ -146,7 +146,7 @@ function Ui.new(class: string, o, kids: { any }?): any
 	-- a clean start: no size, no border, no sample words or pictures
 	if i:IsA("GuiObject") then
 		i.BorderSizePixel, i.BackgroundTransparency, i.Size = 0, 1, UDim2.new()
-		if class == "TextButton" or class == "TextBox" then
+		if class:sub(1, 4) == "Text" then
 			i.Text = ""
 		elseif class == "ImageLabel" then
 			i.Image = ""
@@ -236,6 +236,23 @@ function Ui.tint(f: Instance, color: Color3)
 		end
 	end
 end
+-- A smooth line through points given as x, y pairs in shares of the frame. Roblox takes at most 100 points in one line and warns above 50.
+function Ui.curve(P: { number }, closed: boolean): { any }
+	local n, out = #P // 2, {}
+	for i = 1, n do
+		local a, b = (i - 2) % n + 1, i % n + 1
+		local x, y, ax, ay, bx, by = P[i * 2 - 1], P[i * 2], P[a * 2 - 1], P[a * 2], P[b * 2 - 1], P[b * 2]
+		if closed then
+			-- the handles point along the road and reach a third of the way to each neighbour
+			local d = max(1e-6, math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)) * 3
+			local l, r = math.sqrt((x - ax) ^ 2 + (y - ay) ^ 2) / d, math.sqrt((bx - x) ^ 2 + (by - y) ^ 2) / d
+			out[i] = Path2DControlPoint.new(UDim2.fromScale(x, y), UDim2.fromScale((ax - bx) * l, (ay - by) * l), UDim2.fromScale((bx - ax) * r, (by - ay) * r))
+		else
+			out[i] = Path2DControlPoint.new(UDim2.fromScale(x, y))
+		end
+	end
+	return out
+end
 -- The outline of a course, with an arrow at the start line.
 function Ui.course(id: string, rev: boolean?, size: number, color: Color3?, wide: number?, o): any
 	o = o or {}
@@ -244,12 +261,9 @@ function Ui.course(id: string, rev: boolean?, size: number, color: Color3?, wide
 	if not D then
 		return f
 	end
-	local p: any, pts = Instance.new("Path2D"), {}
-	for i = 1, #D.p, 2 do
-		table.insert(pts, Path2DControlPoint.new(UDim2.fromScale(D.p[i], D.p[i + 1])))
-	end
+	local p: any = Instance.new("Path2D")
 	p.Color3, p.Thickness, p.Closed = color or C.white, (wide or 2.4) * Ui.k, not D.open
-	p:SetControlPoints(pts)
+	p:SetControlPoints(Ui.curve(D.p, not D.open))
 	p.Parent = f
 	if not D.open then
 		local s = if rev then -1 else 1
